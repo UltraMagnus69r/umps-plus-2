@@ -301,13 +301,17 @@ function TextIconsLayer() {
   const modernPlateTextStroke = supportsModernDummyLayout ? MODERN_PLATE_TEXT_STROKE_COLOR : undefined
   const modernPlateTextStrokeWidth = supportsModernDummyLayout ? MODERN_PLATE_TEXT_STROKE_PX : 0
   const layoutRecipe = supportsModernDummyLayout ? getLayoutRecipe(activeLayout) : null
-  const nameManaIconSize = supportsPreModernFaceLayout
+  const battleLayout = isBattleLayout(activeLayout)
+  const nameManaIconSizeBase = supportsPreModernFaceLayout
     ? getSpellPreModernManaCostIconSizePx()
     : supportsModernDummyLayout
       ? getModernDummyManaPipSizePx()
       : MANA_COST_ICON_SIZE
+  /** Battle name-bar pips — 20% larger than Modern baseline. */
+  const nameManaIconSize = battleLayout
+    ? Math.round(nameManaIconSizeBase * 1.2)
+    : nameManaIconSizeBase
   const nameManaIconGap = supportsModernDummyLayout ? getModernDummyManaPipGapPx() : MANA_COST_ICON_GAP
-  const battleLayout = isBattleLayout(activeLayout)
   const recipeManaRect = battleLayout
     ? getBattleManaRect()
     : supportsModernDummyLayout

@@ -189,7 +189,14 @@ function PowerToughnessOverlayLayer() {
     : (manaCost ?? '')
   const identityPips = useLandFullArtManaCircle ? [] : colorIdentity
   const identityAutoColorEnabled = useLandFullArtManaCircle ? true : autoColorEnabled
-  const showPowerToughnessEffective = showPowerToughness && supportsPowerToughnessBox
+  const battleLayout = isBattleLayout(activeLayout)
+  /**
+   * Battle defense star is not the P/T box toggle — Content → Defense always drives the star.
+   * (Battle hides "Show Power/Toughness Box", so gating on showPowerToughness hid the badge.)
+   */
+  const showBattleDefenseStar = battleLayout && supportsPowerToughnessBox
+  const showPowerToughnessEffective =
+    (showPowerToughness && supportsPowerToughnessBox) || showBattleDefenseStar
   const pkmnPtSplit = isPkmnLayout(activeLayout)
   /** Space Gothic P/T pocket is cream chrome already — ink only (slash-centered), no raised plate. */
   const spaceGothicPtInk = isSpaceGothicLayout(activeLayout)
@@ -199,13 +206,13 @@ function PowerToughnessOverlayLayer() {
     cardData: { layout: activeLayout },
   })
   /** Battle: seat from Zendikar measure directly (avoid portrait-normalized contract drift). */
-  const lowerRightRect = isBattleLayout(activeLayout)
+  const lowerRightRect = battleLayout
     ? getBattleDefenseRect()
     : activeRegions.lowerRight
       ? layoutRegionToStageRect(activeRegions.lowerRight.rect)
       : null
   /** Battle defense badge stays compact at Zendikar BR — no reverse-Bezier span across rules. */
-  const effectivePtBarShape = isBattleLayout(activeLayout)
+  const effectivePtBarShape = battleLayout
     ? 'rounded'
     : resolveEffectiveNameplateShape(bezierPlateEnabled, ptBarShape)
 
@@ -224,7 +231,7 @@ function PowerToughnessOverlayLayer() {
   const ptInnerHEff = lowerRightRect?.height ?? ptInnerH
 
   const useContractPtSlot = Boolean(
-    (supportsModernDummyLayout || isBattleLayout(activeLayout)) && lowerRightRect,
+    (supportsModernDummyLayout || battleLayout) && lowerRightRect,
   )
   const ptFrameX = useContractPtSlot ? lowerRightRect!.x - BEVEL_INSET : ptXEff
   const ptFrameY = useContractPtSlot ? lowerRightRect!.y - BEVEL_INSET : ptY
@@ -492,24 +499,28 @@ function PowerToughnessOverlayLayer() {
   }
 
   const halfW = ptInnerWEff / 2
-  const battleLayout = isBattleLayout(activeLayout)
-  const battleDefenseText = String(battleDefense ?? '').trim() || String(cardToughness ?? '').trim()
+  const battleDefenseText = String(battleDefense ?? '').trim()
 
   return (
     <Layer listening={false}>
-      {/* Battle: Zendikar 8-point defense star at lower-right of rules. */}
-      {showPowerToughnessEffective && battleLayout && lowerRightRect && (
+      {/* Battle: Zendikar 8-point defense star at lower-right of rules — driven by battleDefense. */}
+      {showBattleDefenseStar && lowerRightRect ? (
         <Group listening={false}>
           <Shape
+            x={lowerRightRect.x}
+            y={lowerRightRect.y}
+            width={lowerRightRect.width}
+            height={lowerRightRect.height}
             listening={false}
+            perfectDrawEnabled={false}
             shadowColor="#000"
             shadowBlur={10}
             shadowOffset={{ x: 2, y: 3 }}
             shadowOpacity={0.55}
             sceneFunc={(ctx) => {
               const c = ctx as unknown as CanvasRenderingContext2D
-              const cx = lowerRightRect.x + lowerRightRect.width / 2
-              const cy = lowerRightRect.y + lowerRightRect.height / 2
+              const cx = lowerRightRect.width / 2
+              const cy = lowerRightRect.height / 2
               const outerR = Math.min(lowerRightRect.width, lowerRightRect.height) / 2
               const innerR = outerR * 0.52
               const points = 8
@@ -539,16 +550,19 @@ function PowerToughnessOverlayLayer() {
             height={lowerRightRect.height}
             fontFamily={ptStack}
             fontStyle="bold"
-            fontSize={Math.round(Math.min(lowerRightRect.width, lowerRightRect.height) * 0.48)}
+            fontSize={Math.round(
+              Math.min(lowerRightRect.width, lowerRightRect.height) *
+                (battleDefenseText.length >= 2 ? 0.4 : 0.48),
+            )}
             fill="#ffffff"
             verticalAlign="middle"
             align="center"
             listening={false}
           />
         </Group>
-      )}
+      ) : null}
       {/* PKMN: frame PNG already has the pill + divider — ink only, P and T in each half. Untouched. */}
-      {showPowerToughnessEffective && pkmnPtSplit && (
+      {showPowerToughness && supportsPowerToughnessBox && pkmnPtSplit && (
         <Group listening={false}>
           <Text
             text={String(cardPower ?? '')}
@@ -580,7 +594,8 @@ function PowerToughnessOverlayLayer() {
           />
         </Group>
       )}
-      {showPowerToughnessEffective &&
+      {showPowerToughness &&
+        supportsPowerToughnessBox &&
         !battleLayout &&
         !supportsFloatingTextTreatment &&
         !pkmnPtSplit &&
@@ -637,7 +652,9 @@ function PowerToughnessOverlayLayer() {
           />
         </Group>
       )}
-      {showPowerToughnessEffective &&
+      {showPowerToughness &&
+        supportsPowerToughnessBox &&
+        !battleLayout &&
         (supportsFloatingTextTreatment || spaceGothicPtInk) &&
         !pkmnPtSplit &&
         floatingPtLayout && (
