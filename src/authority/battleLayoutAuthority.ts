@@ -178,7 +178,7 @@ const ZENDIKAR_FACE = {
   collector: { x: 83, y: 166, width: 202, height: 1319 },
 } as const satisfies Record<string, BattleStageRect>
 
-/** Seat polish (outer trim size/shape unchanged). */
+/** Seat polish (relative MotM stack; absolute seats remapped into safe face). */
 const BATTLE_ART_RIGHT_EXTEND_PX = 100
 const BATTLE_RULES_BOTTOM_EXTEND_PX = 20
 const BATTLE_COLLECTOR_LEFT_NUDGE_PX = 14
@@ -186,21 +186,88 @@ const BATTLE_COLLECTOR_LEFT_NUDGE_PX = 14
 const BATTLE_STACK_LEFT_NUDGE_PX = 15
 const BATTLE_HOLOGRAM_W = 120
 const BATTLE_HOLOGRAM_H = 70
+/**
+ * Inset from geometric trim for the drawn outer border + MotM face.
+ * Keeps corners/collector/star fully inside the bleed-off crop (trim AABB).
+ */
+export const BATTLE_FACE_INSET_PX = 16
+/**
+ * MotM art/collector intentionally sit a few px past geometric trim.
+ * Source-face pads absorb that so the uniform remap lands inside drawn trim.
+ */
+const BATTLE_SOURCE_OVERFLOW_LEFT_PX = 6
+const BATTLE_SOURCE_OVERFLOW_TOP_PX = 5
 
 function nudgeBattleStackX(rect: BattleStageRect): BattleStageRect {
   return { ...rect, x: rect.x - BATTLE_STACK_LEFT_NUDGE_PX }
 }
 
 /**
- * Art aperture — landscape Modern seat, extended rightward for MotM fill.
- * Radii/stroke/shadow callers keep using getBattleInnerBorderCornerRadii().
+ * Geometric landscape trim (BLEED inset) — crop math / bleed continuity.
+ * Prefer {@link getBattleDrawnTrimRect} for the painted outer border.
+ */
+export function getBattleGeometricTrimRect(): BattleStageRect {
+  const rotated = rotateBattleRect90CwAboutCenter(getBattleTrimRectBeforeRotate())
+  const { dx, dy } = getBattlePortraitToLandscapeOffset()
+  return translateBattleRect(rotated, dx, dy)
+}
+
+/**
+ * Painted outer-border seat — geometric trim inset so bleed-off PNG keeps
+ * full rounded corners and chrome (art/plates/collector/star stay inside).
+ */
+export function getBattleDrawnTrimRect(): BattleStageRect {
+  const t = getBattleGeometricTrimRect()
+  const i = BATTLE_FACE_INSET_PX
+  return {
+    x: t.x + i,
+    y: t.y + i,
+    width: Math.max(1, t.width - 2 * i),
+    height: Math.max(1, t.height - 2 * i),
+  }
+}
+
+/**
+ * Authoring AABB for MotM seats (geometric trim expanded by known MotM overflow).
+ * Uniform map of this box → drawn trim keeps relative layout and clears bleed-off.
+ */
+export function getBattleMotmSourceFaceRect(): BattleStageRect {
+  const geo = getBattleGeometricTrimRect()
+  const left = BATTLE_SOURCE_OVERFLOW_LEFT_PX
+  const top = BATTLE_SOURCE_OVERFLOW_TOP_PX
+  return {
+    x: geo.x - left,
+    y: geo.y - top,
+    width: geo.width + left,
+    height: geo.height + top,
+  }
+}
+
+/** Map a MotM seat into the drawn (inset) face, preserving relative layout. */
+export function mapBattleSeatToSafeFace(seat: BattleStageRect): BattleStageRect {
+  const from = getBattleMotmSourceFaceRect()
+  const to = getBattleDrawnTrimRect()
+  const sx = to.width / from.width
+  const sy = to.height / from.height
+  return {
+    x: to.x + (seat.x - from.x) * sx,
+    y: to.y + (seat.y - from.y) * sy,
+    width: seat.width * sx,
+    height: seat.height * sy,
+  }
+}
+
+/**
+ * Art aperture — landscape Modern seat, extended rightward for MotM fill,
+ * then remapped into the safe face so bleed-off does not clip it.
  */
 export function getBattleArtRect(): BattleStageRect {
   const base = getBattleModernInnerBorderRect()
-  return {
+  const raw: BattleStageRect = {
     ...base,
     width: base.width + BATTLE_ART_RIGHT_EXTEND_PX,
   }
+  return mapBattleSeatToSafeFace(raw)
 }
 
 /** Same seat as art for Battle (inner-border chrome itself is not drawn). */
@@ -211,54 +278,65 @@ export function getBattleInnerBorderRect(): BattleStageRect {
 /**
  * Name-plate outer top (inner − BEVEL) should match art top.
  * Contract stores the *inner* seat, so nudge inner down by BEVEL_INSET.
+ * Uses pre-map art so name stays flush with the unscaled aperture, then maps.
  */
-function battleNameInnerY(): number {
-  return getBattleArtRect().y + BEVEL_INSET
-}
-
-function battleNameTopAlignDy(): number {
-  return battleNameInnerY() - ZENDIKAR_FACE.name.y
-}
-
-export function getBattleNameRect(): BattleStageRect {
-  const dy = battleNameTopAlignDy()
+function battleNameRawRect(): BattleStageRect {
+  const art = getBattleModernInnerBorderRect()
+  const artTop = art.y + BEVEL_INSET
+  const dy = artTop - ZENDIKAR_FACE.name.y
   return nudgeBattleStackX({ ...ZENDIKAR_FACE.name, y: ZENDIKAR_FACE.name.y + dy })
 }
 
+export function getBattleNameRect(): BattleStageRect {
+  return mapBattleSeatToSafeFace(battleNameRawRect())
+}
+
 export function getBattleManaRect(): BattleStageRect {
-  const dy = battleNameTopAlignDy()
-  return nudgeBattleStackX({ ...ZENDIKAR_FACE.mana, y: ZENDIKAR_FACE.mana.y + dy })
+  const art = getBattleModernInnerBorderRect()
+  const artTop = art.y + BEVEL_INSET
+  const dy = artTop - ZENDIKAR_FACE.name.y
+  return mapBattleSeatToSafeFace(
+    nudgeBattleStackX({ ...ZENDIKAR_FACE.mana, y: ZENDIKAR_FACE.mana.y + dy }),
+  )
 }
 
 /** Transform / DFC mark at left of Zendikar name plate. */
 export function getBattleTransformRect(): BattleStageRect {
-  const dy = battleNameTopAlignDy()
-  return nudgeBattleStackX({ ...ZENDIKAR_FACE.transform, y: ZENDIKAR_FACE.transform.y + dy })
+  const art = getBattleModernInnerBorderRect()
+  const artTop = art.y + BEVEL_INSET
+  const dy = artTop - ZENDIKAR_FACE.name.y
+  return mapBattleSeatToSafeFace(
+    nudgeBattleStackX({ ...ZENDIKAR_FACE.transform, y: ZENDIKAR_FACE.transform.y + dy }),
+  )
 }
 
 export function getBattleTypeRect(): BattleStageRect {
-  return nudgeBattleStackX({ ...ZENDIKAR_FACE.type })
+  return mapBattleSeatToSafeFace(nudgeBattleStackX({ ...ZENDIKAR_FACE.type }))
 }
 
 /** Set symbol on the type line (Zendikar measure). */
 export function getBattleSetSymbolRect(): BattleStageRect {
-  return nudgeBattleStackX({ ...ZENDIKAR_FACE.setSymbol })
+  return mapBattleSeatToSafeFace(nudgeBattleStackX({ ...ZENDIKAR_FACE.setSymbol }))
 }
 
 /** Rules panel — Zendikar seat, +20px height stretched downward. */
 export function getBattleRulesRect(): BattleStageRect {
-  return nudgeBattleStackX({
-    ...ZENDIKAR_FACE.rules,
-    height: ZENDIKAR_FACE.rules.height + BATTLE_RULES_BOTTOM_EXTEND_PX,
-  })
+  return mapBattleSeatToSafeFace(
+    nudgeBattleStackX({
+      ...ZENDIKAR_FACE.rules,
+      height: ZENDIKAR_FACE.rules.height + BATTLE_RULES_BOTTOM_EXTEND_PX,
+    }),
+  )
 }
 
 /** Defense star seat — bottom-right of rules; tracks rules bottom extend. */
 export function getBattleDefenseRect(): BattleStageRect {
-  return nudgeBattleStackX({
-    ...ZENDIKAR_FACE.defense,
-    y: ZENDIKAR_FACE.defense.y + BATTLE_RULES_BOTTOM_EXTEND_PX,
-  })
+  return mapBattleSeatToSafeFace(
+    nudgeBattleStackX({
+      ...ZENDIKAR_FACE.defense,
+      y: ZENDIKAR_FACE.defense.y + BATTLE_RULES_BOTTOM_EXTEND_PX,
+    }),
+  )
 }
 
 /**
@@ -330,17 +408,20 @@ export function getBattleBackFacePTRect(): BattleStageRect {
 
 /**
  * Left vertical collector strip — nudged left, vertically centered on art box.
- * Text draw uses +90° rotation on this strip.
+ * Text draw uses +90° rotation on this strip. Remapped into the safe face.
  */
 export function getBattleCollectorRect(): BattleStageRect {
-  const art = getBattleArtRect()
-  const col = ZENDIKAR_FACE.collector
-  return {
-    x: col.x - BATTLE_COLLECTOR_LEFT_NUDGE_PX,
-    y: Math.round(art.y + (art.height - col.height) / 2),
-    width: col.width,
-    height: col.height,
+  const artRaw = {
+    ...getBattleModernInnerBorderRect(),
+    width: getBattleModernInnerBorderRect().width + BATTLE_ART_RIGHT_EXTEND_PX,
   }
+  const col: BattleStageRect = {
+    x: ZENDIKAR_FACE.collector.x - BATTLE_COLLECTOR_LEFT_NUDGE_PX,
+    y: Math.round(artRaw.y + (artRaw.height - ZENDIKAR_FACE.collector.height) / 2),
+    width: ZENDIKAR_FACE.collector.width,
+    height: ZENDIKAR_FACE.collector.height,
+  }
+  return mapBattleSeatToSafeFace(col)
 }
 
 /** Hologram oval centered on the bottom edge of the rules box. */
@@ -365,13 +446,11 @@ export function getBattleTrimRectBeforeRotate(): BattleStageRect {
 }
 
 /**
- * Drawn outer-border / trim after 90° CW, seated as landscape trim on Battle stage
- * (75,75 × 2100×1500).
+ * Drawn outer-border / trim on the Battle landscape stage — inset safe face so
+ * bleed-off crop keeps full rounded corners (geometric trim stays at BLEED).
  */
 export function getBattleTrimRect(): BattleStageRect {
-  const rotated = rotateBattleRect90CwAboutCenter(getBattleTrimRectBeforeRotate())
-  const { dx, dy } = getBattlePortraitToLandscapeOffset()
-  return translateBattleRect(rotated, dx, dy)
+  return getBattleDrawnTrimRect()
 }
 
 export function getBattleTrimCornerRadii(): BattleCornerRadii {

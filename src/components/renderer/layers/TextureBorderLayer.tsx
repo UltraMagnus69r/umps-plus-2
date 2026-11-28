@@ -131,6 +131,7 @@ function TextureBorderLayer() {
   /** Battle: landscape stage + outer border/art rotated 90° CW (plates unmoved). */
   const battleOuter = useMemo(() => {
     if (!isBattleLayout(activeLayout)) return null
+    /** Drawn trim is already face-inset; bleed stays full stage for continuity. */
     const t = getBattleTrimRect()
     const b = getBattleBleedRect()
     return {
