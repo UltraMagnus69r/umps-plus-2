@@ -129,9 +129,8 @@ function KonvaStage({
   const { ref: containerRef, size } = useContainerSize<HTMLDivElement>()
   const landscapeStage = layoutCaps.usesLandscapeStage === true
   /**
-   * Battle Studio presentation: rotate portrait side-column +90° (CW) so the
-   * left name column becomes the top bar and name/rules read left-to-right.
-   * Export/print stay native portrait (no rotation).
+   * Battle Studio presentation helper (legacy flag). Landscape MotM is authored
+   * on a landscape stage; PNG export rotates 90° CCW to portrait in exportService.
    */
   const battlePresentation = battleStudioPresentationActive(activeLayout)
   const battleSize = getBattleStageSize()
@@ -369,7 +368,7 @@ function KonvaStage({
           className="relative"
           aria-label={
             battlePresentation
-              ? 'Battle preview (rotated +90° for readability; export stays portrait)'
+              ? 'Battle preview (landscape MotM; PNG export rotates 90° CCW to portrait)'
               : undefined
           }
         >
@@ -394,7 +393,7 @@ function KonvaStage({
           className="relative shrink-0 overflow-hidden"
           aria-label={
             battlePresentation
-              ? 'Battle trim preview (rotated +90°; PNG export stays portrait)'
+              ? 'Battle trim preview (landscape MotM; PNG export rotates 90° CCW to portrait)'
               : 'Trim preview (matches PNG export without bleed)'
           }
         >

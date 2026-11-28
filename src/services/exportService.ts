@@ -11,11 +11,18 @@ import {
   downloadBlob,
   exportCanvasPng600Dpi,
   patchPngPhysDpi,
+  rotateCanvas90Ccw,
 } from '../domain/export/png'
 
 export type ExportCanvasProvider = () => Promise<HTMLCanvasElement>
 
-export { canvasToPngBlob, downloadBlob, exportCanvasPng600Dpi, patchPngPhysDpi }
+export {
+  canvasToPngBlob,
+  downloadBlob,
+  exportCanvasPng600Dpi,
+  patchPngPhysDpi,
+  rotateCanvas90Ccw,
+}
 
 function readU32be(bytes: Uint8Array, offset: number): number {
   return (
@@ -54,13 +61,21 @@ export type HighResExportOptions = {
  * Module 5.3 — Print-ready 600 DPI PNG export.
  * Full-bleed output uses the UMPS-PLUS-1 `exportCanvasPng600Dpi` path (pHYs 23622).
  * Trim crop stays available; the same pHYs patch is applied after the crop.
+ *
+ * Battle MotM renders on a landscape stage (2250×1650 = STAGE_HEIGHT×STAGE_WIDTH).
+ * Before PNG write, that canvas is rotated 90° CCW to portrait (1650×2250) so the
+ * file matches MotM table/sleeve orientation (name column on the left).
  */
 export async function generateHighResExport(
   getCanvas: ExportCanvasProvider,
   opts?: HighResExportOptions,
 ): Promise<Blob> {
   const includeBleed = opts?.includeBleed !== false
-  const canvas = await getCanvas()
+  let canvas = await getCanvas()
+  /** Battle landscape stage only — do not rotate other layouts. */
+  if (canvas.width === STAGE_HEIGHT && canvas.height === STAGE_WIDTH) {
+    canvas = rotateCanvas90Ccw(canvas)
+  }
   if (canvas.width !== STAGE_WIDTH || canvas.height !== STAGE_HEIGHT) {
     throw new Error(`Unexpected export canvas size: ${canvas.width}×${canvas.height}`)
   }
