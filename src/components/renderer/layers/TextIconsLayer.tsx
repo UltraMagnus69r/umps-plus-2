@@ -69,7 +69,8 @@ import {
   type RichChunk,
   type RichItem,
 } from './textIconsShared'
-import { isFullArtVariantLayout, getInnerBorderStageRect, isPkmnLayout, type LayoutId } from '../../../authority/layoutTaxonomy'
+import { getBattleManaRect } from '../../../authority/battleLayoutAuthority'
+import { isBattleLayout, isFullArtVariantLayout, getInnerBorderStageRect, isPkmnLayout, type LayoutId } from '../../../authority/layoutTaxonomy'
 import {
   PKMN_COLLECTOR_BAR_CONTRAST_HEX,
   PKMN_COPYRIGHT_LEFT_NUDGE_PX,
@@ -306,7 +307,12 @@ function TextIconsLayer() {
       ? getModernDummyManaPipSizePx()
       : MANA_COST_ICON_SIZE
   const nameManaIconGap = supportsModernDummyLayout ? getModernDummyManaPipGapPx() : MANA_COST_ICON_GAP
-  const recipeManaRect = supportsModernDummyLayout ? getModernDummyManaStageRect() : null
+  const battleLayout = isBattleLayout(activeLayout)
+  const recipeManaRect = battleLayout
+    ? getBattleManaRect()
+    : supportsModernDummyLayout
+      ? getModernDummyManaStageRect()
+      : null
   const nameBaseFont = layoutRecipe
     ? getRecipeTypographySizePx(layoutRecipe, 'name')
     : nameBaseFontFromGeometry
@@ -362,6 +368,8 @@ function TextIconsLayer() {
   const metadataLeftY = layout.metadataLeftY
   const metadataBaseline2 = layout.metadataBaseline2
   const copyrightY = layout.copyrightY
+  /** Battle: Zendikar left-border strip; draw collector at −90° (90° left). */
+  const battleCollectorStrip = battleLayout ? metadataRect : null
 
   const preModernFaceText = supportsPreModernFooterLayout
   /** Standard/Land: honor Content font/weight controls. Spell keeps locked pre-modern face fonts. */
@@ -1648,7 +1656,7 @@ function TextIconsLayer() {
       )}
       </Group>
 
-      {supportsMetadataStrip && !supportsPreModernFooterLayout &&
+      {supportsMetadataStrip && !supportsPreModernFooterLayout && !battleCollectorStrip &&
         (() => {
         const setCode = String(set ?? '').trim().toUpperCase()
         const collector = String(collector_number ?? '').trim()
@@ -1699,6 +1707,67 @@ function TextIconsLayer() {
           </>
         )
         })()}
+      {supportsMetadataStrip && battleCollectorStrip
+        ? (() => {
+            const setCode = String(set ?? '').trim().toUpperCase()
+            const collector = String(collector_number ?? '').trim()
+            const rarityLetter = rarity ? rarity.charAt(0).toUpperCase() : ''
+            const line1 = [setCode, collector, rarityLetter].filter(Boolean).join(' • ')
+            const line2 = `${String(language || 'EN').toUpperCase()} • ${artist || ''}`.trim()
+            const line3 = resolveCardCopyright(copyright)
+            const strip = battleCollectorStrip
+            const lineH = Math.round(metadataFontSize * 1.25)
+            /** Pivot at strip bottom-center; −90° so text reads up the left black border. */
+            return (
+              <Group
+                x={strip.x + strip.width * 0.55}
+                y={strip.y + strip.height - 8}
+                rotation={-90}
+                listening={false}
+              >
+                <Text
+                  text={line1}
+                  x={0}
+                  y={-metadataFontSize}
+                  width={strip.height - 16}
+                  fontFamily={metadataStack}
+                  fontStyle={metadataFontStyle}
+                  fontSize={metadataFontSize}
+                  fill={metadataFill}
+                  opacity={1}
+                  letterSpacing={-0.2}
+                  listening={false}
+                />
+                <Text
+                  text={line2}
+                  x={0}
+                  y={-metadataFontSize + lineH}
+                  width={strip.height - 16}
+                  fontFamily={metadataStack}
+                  fontStyle={metadataFontStyle}
+                  fontSize={metadataFontSize}
+                  fill={metadataFill}
+                  opacity={1}
+                  letterSpacing={-0.2}
+                  listening={false}
+                />
+                <Text
+                  text={line3}
+                  x={0}
+                  y={-metadataFontSize + lineH * 2}
+                  width={strip.height - 16}
+                  fontFamily={metadataStack}
+                  fontStyle={metadataFontStyle}
+                  fontSize={metadataFontSize}
+                  fill={metadataFill}
+                  opacity={1}
+                  letterSpacing={-0.2}
+                  listening={false}
+                />
+              </Group>
+            )
+          })()
+        : null}
       {showPreModernPowerToughness &&
         (() => {
           const boxX = preModernTextBoxOuter?.x ?? rulesRect.x - BEVEL_INSET
@@ -1859,7 +1928,7 @@ function TextIconsLayer() {
             />
           ) : null}
         </>
-      ) : !supportsPreModernFooterLayout ? (
+      ) : !supportsPreModernFooterLayout && !battleCollectorStrip ? (
         <>
       <Text
         text={`${String(language || 'EN').toUpperCase()} • ${artist || ''}`.trim()}

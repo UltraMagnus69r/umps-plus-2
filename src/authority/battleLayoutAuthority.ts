@@ -11,11 +11,7 @@ import {
   TRIM_CORNER_RADIUS_PX,
   getStandardLayoutGeometry,
 } from './geometryAuthority'
-import {
-  buildModernDummyStageRects,
-  getModernDummyManaStageRect,
-  MODERN_DUMMY_INNER_BORDER_EXTRA_HEIGHT_PX,
-} from './modernDummyLayoutAuthority'
+import { MODERN_DUMMY_INNER_BORDER_EXTRA_HEIGHT_PX } from './modernDummyLayoutAuthority'
 import type { LayoutId } from './layoutTaxonomy'
 import { isBattleLayout } from './layoutTaxonomy'
 
@@ -131,10 +127,6 @@ export function getBattleBleedRect(): BattleStageRect {
   return { x: 0, y: 0, width: BATTLE_STAGE_WIDTH, height: BATTLE_STAGE_HEIGHT }
 }
 
-function modern(): ReturnType<typeof buildModernDummyStageRects> {
-  return buildModernDummyStageRects()
-}
-
 /**
  * Pre-rotate Modern inner-border stage rect (canonical + modernDummy bottom extend).
  */
@@ -180,56 +172,62 @@ export function battleStudioPresentationActive(
   return false
 }
 
+/**
+ * Zendikar-measured MotM landscape stack seats (Invasion of Zendikar, stage 2250×1650).
+ * Outer border + art stay on the rotated landscape aperture; only chrome plates use these.
+ * Source: media/battle-zendikar-compare/zendikar-measurements.json
+ */
+const ZENDIKAR_FACE = {
+  name: { x: 293, y: 133, width: 1823, height: 141 },
+  transform: { x: 293, y: 133, width: 141, height: 141 },
+  mana: { x: 1868, y: 152, width: 222, height: 105 },
+  type: { x: 293, y: 941, width: 1823, height: 135 },
+  setSymbol: { x: 2009, y: 957, width: 91, height: 101 },
+  rules: { x: 293, y: 1076, width: 1823, height: 441 },
+  defense: { x: 1969, y: 1394, width: 133, height: 133 },
+  backFacePT: { x: 1862, y: 1388, width: 105, height: 48 },
+  /** Left black-border strip; collector text draws at −90° (90° left). */
+  collector: { x: 83, y: 166, width: 202, height: 1319 },
+} as const satisfies Record<string, BattleStageRect>
+
 export function getBattleNameRect(): BattleStageRect {
-  return { ...modern().nameBar }
+  return { ...ZENDIKAR_FACE.name }
 }
 
 export function getBattleManaRect(): BattleStageRect {
-  return { ...getModernDummyManaStageRect() }
+  return { ...ZENDIKAR_FACE.mana }
 }
 
-/** No transform seat on Standard / Modern baseline — empty rect at mana origin. */
+/** Transform / DFC mark at left of Zendikar name plate. */
 export function getBattleTransformRect(): BattleStageRect {
-  const m = getModernDummyManaStageRect()
-  return { x: m.x, y: m.y, width: 0, height: 0 }
+  return { ...ZENDIKAR_FACE.transform }
 }
 
 export function getBattleTypeRect(): BattleStageRect {
-  return { ...modern().typeLine }
+  return { ...ZENDIKAR_FACE.type }
 }
 
-/** Set symbol sits on the type line (same as Standard / Modern contract path). */
+/** Set symbol on the type line (Zendikar measure). */
 export function getBattleSetSymbolRect(): BattleStageRect {
-  const t = modern().typeLine
-  const size = Math.round(Math.min(t.height * 0.85, 94))
-  return {
-    x: Math.round(t.x + t.width - size - 8),
-    y: Math.round(t.y + (t.height - size) / 2),
-    width: size,
-    height: size,
-  }
+  return { ...ZENDIKAR_FACE.setSymbol }
 }
 
 export function getBattleRulesRect(): BattleStageRect {
-  return { ...modern().rulesText }
+  return { ...ZENDIKAR_FACE.rules }
 }
 
-/** Defense maps to Modern lower-right / P-T slot. */
+/** Defense / P-T seat — bottom-right star-like badge on Zendikar. */
 export function getBattleDefenseRect(): BattleStageRect {
-  return { ...modern().lowerRight }
+  return { ...ZENDIKAR_FACE.defense }
 }
 
 export function getBattleBackFacePTRect(): BattleStageRect {
-  return { ...modern().lowerRight }
+  return { ...ZENDIKAR_FACE.backFacePT }
 }
 
+/** Left vertical collector strip (text rotated 90° CCW / “left”). */
 export function getBattleCollectorRect(): BattleStageRect {
-  return {
-    x: Math.round(0.06 * BATTLE_TRIM_WIDTH + BLEED_PX),
-    y: Math.round(0.94 * BATTLE_TRIM_HEIGHT + BLEED_PX),
-    width: Math.round(0.88 * BATTLE_TRIM_WIDTH),
-    height: Math.round(0.05 * BATTLE_TRIM_HEIGHT),
-  }
+  return { ...ZENDIKAR_FACE.collector }
 }
 
 export function getBattleHologramRect(): BattleStageRect {

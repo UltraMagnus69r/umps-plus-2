@@ -16,7 +16,14 @@ import {
 } from './spaceGothicLayoutAuthority'
 import { SPACE_GOTHIC_FRAME_OPTIONS } from '../data/spaceGothicFrameOptions'
 import { getPreModernTextBoxInnerRect } from './preModernTextBoxAuthority'
-import { getBattleArtRect } from './battleLayoutAuthority'
+import {
+  getBattleArtRect,
+  getBattleCollectorRect,
+  getBattleDefenseRect,
+  getBattleNameRect,
+  getBattleRulesRect,
+  getBattleTypeRect,
+} from './battleLayoutAuthority'
 import {
   getPreparedRulesRect,
   PREPARED_PANEL_BOTTOM_EXTEND_PX,
@@ -1015,20 +1022,35 @@ function buildPreparedModernContract(): LayoutContract {
 }
 
 /**
- * Battle / Siege — Standard / Modern plate seats; art clip is the Modern inner-border
- * aperture at draw time (see getActiveLayoutArtRectFromState). No BattleChromeLayer /
- * MotM side-column; TextureBorderLayer skips the inner-border fill for Battle.
+ * Battle / Siege — landscape outer/art (rotated Modern aperture) + Zendikar MotM plate seats.
+ * Art clip from getBattleArtRect at draw time; plates/collector from Zendikar measure.
  */
 function buildBattleModernContract(): LayoutContract {
   const modern = buildStandardModernContract()
+  const art = getBattleArtRect()
   return normalizeLayoutContract({
     ...modern,
     id: { family: 'battle', variant: 'modern' },
+    regions: {
+      ...modern.regions,
+      /** Keep drawn art = current landscape aperture (do not retune with plate pass). */
+      art: pxRectToNormalizedRect(art),
+      nameBar: pxRectToNormalizedRect(getBattleNameRect()),
+      typeLine: pxRectToNormalizedRect(getBattleTypeRect()),
+      rulesText: pxRectToNormalizedRect(getBattleRulesRect()),
+      metadataStrip: pxRectToNormalizedRect(getBattleCollectorRect()),
+      lowerRight: {
+        kind: 'powerToughness',
+        rect: pxRectToNormalizedRect(getBattleDefenseRect()),
+      },
+    },
     capabilities: {
       ...modern.capabilities,
       supportsBattleChrome: false,
       /** Landscape stage so 90° CW outer border + art are not clipped by portrait 1650×2250. */
       usesLandscapeStage: true,
+      supportsMetadataStrip: true,
+      supportsPowerToughnessBox: true,
     },
     familyExtensions: undefined,
   })

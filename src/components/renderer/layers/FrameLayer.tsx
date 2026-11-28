@@ -260,6 +260,8 @@ function FrameLayer() {
    */
   const artAperture = useMemo(() => {
     if (staticPngFrame || useLandFullArtManaCircle) return null
+    /** Battle: Zendikar plate seats are authoritative — do not stretch to art aperture. */
+    if (battleInnerBorderArt) return null
     if (supportsPlaneswalkerModernV2Layout && modernV2ArtOuter) {
       return { x: modernV2ArtOuter.x, width: modernV2ArtOuter.width }
     }
@@ -281,6 +283,7 @@ function FrameLayer() {
   }, [
     staticPngFrame,
     useLandFullArtManaCircle,
+    battleInnerBorderArt,
     supportsPlaneswalkerModernV2Layout,
     modernV2ArtOuter,
     supportsSagaClassChrome,
