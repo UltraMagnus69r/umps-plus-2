@@ -70,10 +70,11 @@ import {
   type RichItem,
 } from './textIconsShared'
 import {
-  BATTLE_RULES_TEXT_INSETS,
+  BATTLE_TRANSFORM_CUE,
   formatBattleBackFacePT,
   getBattleHologramRect,
   getBattleManaRect,
+  getBattleRulesRect,
   getBattleRulesTextContentRect,
 } from '../../../authority/battleLayoutAuthority'
 import { isBattleLayout, isFullArtVariantLayout, getInnerBorderStageRect, isPkmnLayout, type LayoutId } from '../../../authority/layoutTaxonomy'
@@ -1722,10 +1723,11 @@ function TextIconsLayer() {
         ))}
       </Group>
 
-      {/* Battle Siege MotM: 4/4 ▶ beside the last rules line (not on the defense star). */}
+      {/* Battle Siege MotM: 2× 4/4 ▶ — arrow tight to rules right edge; text wraps in left column. */}
       {battleLayout && formatBattleBackFacePT(power, toughness)
         ? (() => {
             const pt = formatBattleBackFacePT(power, toughness)
+            const rules = getBattleRulesRect()
             const content = getBattleRulesTextContentRect()
             let lastLineY = content.y
             for (const it of rulesRender) {
@@ -1733,33 +1735,33 @@ function TextIconsLayer() {
                 lastLineY = Math.max(lastLineY, it.y)
               }
             }
-            const fontSize = Math.max(22, Math.min(34, Math.round(effectiveRulesFontSize * 0.85)))
-            const triW = Math.round(fontSize * 0.48)
-            const triH = Math.round(fontSize * 0.6)
-            const gap = 6
-            const ptW = Math.ceil(measureTextWidth(pt, rulesStack, 'bold', fontSize)) + 2
-            /** Sit in the right gutter beside the last ability line(s). */
-            const x = Math.min(
-              content.x + content.width + 12,
-              content.x + content.width + BATTLE_RULES_TEXT_INSETS.right - ptW - gap - triW - 24,
-            )
-            const y = lastLineY + Math.max(0, (rulesLineHeight - fontSize) / 2)
+            const fontSize = BATTLE_TRANSFORM_CUE.fontSize
+            const triW = Math.round(fontSize * 0.52)
+            const triH = Math.round(fontSize * 0.64)
+            const gap = BATTLE_TRANSFORM_CUE.gapPtToTri
+            const ptW = Math.ceil(measureTextWidth(pt, rulesStack, 'bold', fontSize)) + 4
+            /** Triangle tip flush to the rules box right edge. */
+            const triX = rules.x + rules.width - BATTLE_TRANSFORM_CUE.rulesEdgePad - triW
+            const ptX = triX - gap - ptW
+            /** Keep cue on the last-line band even when cue font ≫ rules line height. */
+            const y = lastLineY - Math.max(0, (fontSize - rulesLineHeight) / 2)
+            const cueFill = rulesInkOnPanel
             return (
               <Group listening={false}>
                 <Text
                   text={pt}
-                  x={x}
+                  x={ptX}
                   y={y}
                   width={ptW}
-                  height={fontSize + 4}
+                  height={fontSize + 8}
                   fontFamily={rulesStack}
                   fontStyle="bold"
                   fontSize={fontSize}
-                  fill="#111111"
+                  fill={cueFill}
                   listening={false}
                 />
                 <Shape
-                  x={x + ptW + gap}
+                  x={triX}
                   y={y + Math.max(0, (fontSize - triH) / 2)}
                   width={triW}
                   height={triH}
@@ -1772,7 +1774,7 @@ function TextIconsLayer() {
                     c.lineTo(0, 0)
                     c.lineTo(0, triH)
                     c.closePath()
-                    c.fillStyle = '#111111'
+                    c.fillStyle = cueFill
                     c.fill()
                   }}
                 />

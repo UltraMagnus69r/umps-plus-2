@@ -1051,6 +1051,9 @@ function buildBattleModernContract(): LayoutContract {
       usesLandscapeStage: true,
       supportsMetadataStrip: true,
       supportsPowerToughnessBox: true,
+      /** Keep MotM parchment Rules Text Box (Frame options) like Standard/Modern. */
+      supportsPreModernTextBoxFrame: true,
+      supportsRulesTextBoxTexture: true,
     },
     familyExtensions: undefined,
   })

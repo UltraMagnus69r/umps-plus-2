@@ -207,6 +207,10 @@ export function shouldShowPreModernTextBoxSelector(input: {
   ) {
     return true
   }
+  /** Battle MotM — same Rules Text Box parchment colors as Standard/Modern. */
+  if (input.layoutFamily === 'battle' && input.layout.variant === 'modern') {
+    return true
+  }
   return (
     input.layout.variant === 'pre-modern' &&
     (input.layoutFamily === 'standard' ||

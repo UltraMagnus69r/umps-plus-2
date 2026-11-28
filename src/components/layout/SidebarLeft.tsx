@@ -1183,7 +1183,7 @@ export default function SidebarLeft({ inspectorSegment, flowStepId = null }: Sid
                     </FieldRow>
                   </div>
                   <div className="text-[11px] text-neutral-500 dark:text-neutral-400">
-                    Back-face P/T draws as 4/4 ▶ beside the defense star when both are set.
+                    Back-face P/T draws as 4/4 ▶ at the rules right edge when both are set.
                   </div>
                 </>
               ) : null}

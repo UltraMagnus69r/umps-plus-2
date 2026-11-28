@@ -261,6 +261,23 @@ export function getBattleDefenseRect(): BattleStageRect {
   })
 }
 
+/**
+ * MotM transform cue (4/4 ▶) — 2× prior size. Triangle tip pins to the rules
+ * box right edge; rules text wraps left of this gutter and never covers the cue.
+ */
+export const BATTLE_TRANSFORM_CUE = {
+  /** Stage font for "4/4" — 2× prior MotM cue (~34 → 68+). */
+  fontSize: 72,
+  gapPtToTri: 10,
+  /** Triangle tip flush to the rules panel's right edge. */
+  rulesEdgePad: 2,
+  /** Air between rules text column and the "4/4" ink. */
+  textToCuePad: 18,
+} as const
+
+/** Gutter for 2× "4/4 ▶" + pads; rules autofit/wrap stop before this band. */
+export const BATTLE_TRANSFORM_CUE_GUTTER_PX = 260
+
 /** MotM rules text insets — shared by autofit and the transform cue seat. */
 export const BATTLE_RULES_TEXT_INSETS = {
   top: 22,
@@ -271,15 +288,15 @@ export const BATTLE_RULES_TEXT_INSETS = {
    */
   bottom: 128,
   /**
-   * Narrow the text column (cue + star) so Siege reminder/ability wrap ~3 lines
-   * each like Zendikar, instead of two full-width jumbo lines.
+   * Right gutter holds the 2× transform cue (arrow at rules right edge).
+   * Autofit/wrap use this so oracle never paints over 4/4 ▶.
    */
-  right: 268,
+  right: BATTLE_TRANSFORM_CUE_GUTTER_PX,
 } as const
 
 /**
  * Content seat inside the rules parchment (stage px). Autofit targets this rect;
- * transform cue sits on its lower-right edge, clear of the defense star.
+ * transform cue occupies the reserved right gutter (never under rules ink).
  */
 export function getBattleRulesTextContentRect(): BattleStageRect {
   const rules = getBattleRulesRect()
@@ -293,19 +310,20 @@ export function getBattleRulesTextContentRect(): BattleStageRect {
 }
 
 /**
- * MotM transform cue (e.g. 4/4 ▶) — lower-right of the rules *text* seat
- * (near last ability line), left of and above the BR defense star.
+ * Fallback seat for the MotM transform cue (TextIcons prefers live last-line Y).
+ * Width spans the reserved right gutter; arrow pins to the rules right edge.
  */
 export function getBattleBackFacePTRect(): BattleStageRect {
+  const rules = getBattleRulesRect()
   const content = getBattleRulesTextContentRect()
-  const defense = getBattleDefenseRect()
-  const width = 122
-  const height = 38
-  const gapFromStarX = 48
+  const height = Math.round(BATTLE_TRANSFORM_CUE.fontSize * 1.15)
   return {
-    x: Math.round(defense.x - gapFromStarX - width),
+    x: content.x + content.width + BATTLE_TRANSFORM_CUE.textToCuePad,
     y: Math.round(content.y + content.height - height - 4),
-    width,
+    width: Math.max(
+      80,
+      rules.x + rules.width - BATTLE_TRANSFORM_CUE.rulesEdgePad - (content.x + content.width),
+    ),
     height,
   }
 }
