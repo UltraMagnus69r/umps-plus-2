@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useRef } from 'react'
-import { Group, Image, Layer, Shape } from 'react-konva'
+import { Group, Image, Layer, Rect } from 'react-konva'
 import type Konva from 'konva'
 import { shallow } from 'zustand/shallow'
 import { clampArtPlacementOffsets } from '../../../authority/artPlacementAuthority'
@@ -10,6 +10,10 @@ import {
 import { getPlaneswalkerModernV2ArtInnerRect } from '../../../authority/planeswalkerModernV2LayoutAuthority'
 import { useKonvaPublicImage } from '../../../hooks/useKonvaPublicImage'
 import { useCardStore } from '../../../store/useCardStore'
+import {
+  getBattleArtRect,
+  getBattleInnerBorderCornerRadii,
+} from '../../../authority/battleLayoutAuthority'
 import { isBattleLayout, type LayoutId } from '../../../authority/layoutTaxonomy'
 import { addBattleArtInnerClipPath } from './battleArtPath'
 import { addPlaneswalkerModernV2ArtInnerClipPath } from './planeswalkerModernV2ArtPath'
@@ -236,23 +240,25 @@ function ArtLayer() {
     }
   }, [artImg, artInnerH, artInnerW, artInnerX, artInnerY, syncNodeFromOffsets])
 
+  const battleArt = battleLayout ? getBattleArtRect() : null
+  const battleArtRadii = battleLayout ? [...getBattleInnerBorderCornerRadii()] : null
+
   return (
     <Layer ref={layerRef} listening={true}>
-      {battleLayout ? (
-        <Shape
+      {battleLayout && battleArt && battleArtRadii ? (
+        <Rect
           listening={false}
-          fill="#0a0a0a"
+          x={battleArt.x}
+          y={battleArt.y}
+          width={battleArt.width}
+          height={battleArt.height}
+          cornerRadius={battleArtRadii}
+          fill="#161616"
           shadowEnabled={true}
-          shadowColor="rgba(0,0,0,0.65)"
-          shadowBlur={32}
-          shadowOffset={{ x: 12, y: 14 }}
-          shadowOpacity={0.55}
-          sceneFunc={(ctx, shape) => {
-            ctx.beginPath()
-            addBattleArtInnerClipPath(ctx as unknown as CanvasRenderingContext2D)
-            // Konva Context — applies fill + drop shadow from shape props.
-            ;(ctx as unknown as { fillStrokeShape: (s: typeof shape) => void }).fillStrokeShape(shape)
-          }}
+          shadowColor="#000000"
+          shadowBlur={36}
+          shadowOffset={{ x: 14, y: 18 }}
+          shadowOpacity={0.8}
         />
       ) : null}
       {artImg && (
@@ -331,18 +337,7 @@ function ArtLayer() {
           />
         </Group>
       )}
-      {battleLayout ? (
-        <Shape
-          listening={false}
-          stroke="rgba(232,232,232,0.92)"
-          strokeWidth={3.5}
-          sceneFunc={(ctx, shape) => {
-            ctx.beginPath()
-            addBattleArtInnerClipPath(ctx as unknown as CanvasRenderingContext2D)
-            ;(ctx as unknown as { fillStrokeShape: (s: typeof shape) => void }).fillStrokeShape(shape)
-          }}
-        />
-      ) : null}
+      {/* Battle art pinline + drop shadow are drawn in FrameLayer (above this layer). */}
     </Layer>
   )
 }

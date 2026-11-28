@@ -2061,7 +2061,6 @@ colorBlendDirection: 'vertical',
             const hidePtForLayout =
               normalizedLayout.family === 'land' ||
               normalizedLayout.family === 'planeswalker' ||
-              normalizedLayout.family === 'battle' ||
               normalizedLayout.variant === 'saga' ||
               normalizedLayout.variant === 'class'
             let cardData: CardData = {
@@ -2069,7 +2068,12 @@ colorBlendDirection: 'vertical',
               layout: normalizedLayout,
               // Fresh Custom Proxy wins over any prior full-card overlay.
               clonedCardImage: '',
-              ...(hidePtForLayout ? { showPowerToughness: false } : null),
+              // Battle defense badge uses the P/T overlay at Zendikar BR.
+              ...(normalizedLayout.family === 'battle'
+                ? { showPowerToughness: true }
+                : hidePtForLayout
+                  ? { showPowerToughness: false }
+                  : null),
             }
 
             const systemResult = applySystemUpdateToCardData(cardData, dirty, mapped)
@@ -2495,14 +2499,18 @@ colorBlendDirection: 'vertical',
         const hidePtForLayout =
           normalized.family === 'land' ||
           normalized.family === 'planeswalker' ||
-          normalized.family === 'battle' ||
           normalized.variant === 'saga' ||
           normalized.variant === 'class'
         set((state) => ({
           cardData: {
             ...state.cardData,
             layout: normalized,
-            ...(hidePtForLayout ? { showPowerToughness: false } : null),
+            // Battle defense badge uses the P/T overlay at Zendikar BR.
+            ...(normalized.family === 'battle'
+              ? { showPowerToughness: true }
+              : hidePtForLayout
+                ? { showPowerToughness: false }
+                : null),
           },
           currentLayout: layoutToLegacyMode(normalized),
         }))

@@ -1718,8 +1718,8 @@ function TextIconsLayer() {
             const strip = battleCollectorStrip
             const lineH = Math.round(metadataFontSize * 1.25)
             /**
-             * Zendikar left-edge reading: +90° (was −90 — facing the wrong way).
-             * Pivot at strip top-center; text runs down the left black border.
+             * Left-edge collector: +90° (180° flip from prior −90) per Zendikar read direction.
+             * Pivot at strip top; text runs down the border.
              */
             return (
               <Group

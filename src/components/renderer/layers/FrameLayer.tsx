@@ -21,7 +21,11 @@ import {
   isStandardModernBorderlessLayout,
 } from '../../../authority/layoutTaxonomy'
 import { landFullArtManaCircleKeyToBracketToken } from '../../../authority/landFullArtManaCircle'
-import { getBattleRulesRect } from '../../../authority/battleLayoutAuthority'
+import {
+  getBattleArtRect,
+  getBattleInnerBorderCornerRadii,
+  getBattleRulesRect,
+} from '../../../authority/battleLayoutAuthority'
 import { buildModernDummyStageRects, getModernDummyTextBoxOuterRect } from '../../../authority/modernDummyLayoutAuthority'
 import {
   getPlaneswalkerModernV2ArtOuterRect,
@@ -444,8 +448,31 @@ function FrameLayer() {
         shadowOpacity: FRAME_SHADOW_OPACITY,
       }
 
+  const battleArtChrome = battleInnerBorderArt
+    ? { rect: getBattleArtRect(), radii: [...getBattleInnerBorderCornerRadii()] }
+    : null
+
   return (
     <Layer listening={false}>
+      {/* Battle: light grey art pinline + drop shadow above ArtLayer (plates stay below name/type). */}
+      {battleArtChrome ? (
+        <Rect
+          listening={false}
+          x={battleArtChrome.rect.x}
+          y={battleArtChrome.rect.y}
+          width={battleArtChrome.rect.width}
+          height={battleArtChrome.rect.height}
+          cornerRadius={battleArtChrome.radii}
+          fillEnabled={false}
+          stroke="#e8e8e8"
+          strokeWidth={4}
+          shadowEnabled={true}
+          shadowColor="#000000"
+          shadowBlur={32}
+          shadowOffset={{ x: 12, y: 16 }}
+          shadowOpacity={0.85}
+        />
+      ) : null}
       {/* Static PNG frames: empty grey fills the art hole only; hide procedural art chrome once art is set. */}
       {staticPngFrame && !artImage && staticPngArtRect && (
         <Rect

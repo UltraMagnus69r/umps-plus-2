@@ -25,7 +25,8 @@ import {
   typographyPtToStagePx,
   TYPO_PT_BOX_REF_PX,
 } from '../../../authority/typographyAuthority'
-import { isPkmnLayout, isSpaceGothicLayout, type LayoutId } from '../../../authority/layoutTaxonomy'
+import { getBattleDefenseRect } from '../../../authority/battleLayoutAuthority'
+import { isBattleLayout, isPkmnLayout, isSpaceGothicLayout, type LayoutId } from '../../../authority/layoutTaxonomy'
 import { landFullArtManaCircleKeyToBracketToken } from '../../../authority/landFullArtManaCircle'
 import { resolveProceduralIdentity, useCardStore } from '../../../store/useCardStore'
 import { createBoxPanelInnerFillStyle, resolveReadableInkOnBoxPanel } from '../../../authority/boxPanelFillAuthority'
@@ -195,8 +196,16 @@ function PowerToughnessOverlayLayer() {
     currentLayout,
     cardData: { layout: activeLayout },
   })
-  const lowerRightRect = activeRegions.lowerRight ? layoutRegionToStageRect(activeRegions.lowerRight.rect) : null
-  const effectivePtBarShape = resolveEffectiveNameplateShape(bezierPlateEnabled, ptBarShape)
+  /** Battle: seat from Zendikar measure directly (avoid portrait-normalized contract drift). */
+  const lowerRightRect = isBattleLayout(activeLayout)
+    ? getBattleDefenseRect()
+    : activeRegions.lowerRight
+      ? layoutRegionToStageRect(activeRegions.lowerRight.rect)
+      : null
+  /** Battle defense badge stays compact at Zendikar BR — no reverse-Bezier span across rules. */
+  const effectivePtBarShape = isBattleLayout(activeLayout)
+    ? 'rounded'
+    : resolveEffectiveNameplateShape(bezierPlateEnabled, ptBarShape)
 
   /** Shift P/T left when reverse Bezier: flat top/bottom right ends at rules box right edge. */
   const ptXEff = useMemo(() => {
@@ -212,7 +221,9 @@ function PowerToughnessOverlayLayer() {
   const ptInnerWEff = lowerRightRect?.width ?? ptInnerW
   const ptInnerHEff = lowerRightRect?.height ?? ptInnerH
 
-  const useContractPtSlot = Boolean(supportsModernDummyLayout && lowerRightRect)
+  const useContractPtSlot = Boolean(
+    (supportsModernDummyLayout || isBattleLayout(activeLayout)) && lowerRightRect,
+  )
   const ptFrameX = useContractPtSlot ? lowerRightRect!.x - BEVEL_INSET : ptXEff
   const ptFrameY = useContractPtSlot ? lowerRightRect!.y - BEVEL_INSET : ptY
   const ptFrameW = useContractPtSlot ? lowerRightRect!.width + 2 * BEVEL_INSET : ptW
