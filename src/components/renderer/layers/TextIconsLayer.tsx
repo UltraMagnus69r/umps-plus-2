@@ -1717,12 +1717,15 @@ function TextIconsLayer() {
             const line3 = resolveCardCopyright(copyright)
             const strip = battleCollectorStrip
             const lineH = Math.round(metadataFontSize * 1.25)
-            /** Pivot at strip bottom-center; −90° so text reads up the left black border. */
+            /**
+             * Zendikar left-edge reading: +90° (was −90 — facing the wrong way).
+             * Pivot at strip top-center; text runs down the left black border.
+             */
             return (
               <Group
-                x={strip.x + strip.width * 0.55}
-                y={strip.y + strip.height - 8}
-                rotation={-90}
+                x={strip.x + strip.width * 0.45}
+                y={strip.y + 8}
+                rotation={90}
                 listening={false}
               >
                 <Text

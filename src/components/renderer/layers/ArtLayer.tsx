@@ -241,12 +241,17 @@ function ArtLayer() {
       {battleLayout ? (
         <Shape
           listening={false}
-          sceneFunc={(ctx) => {
-            const c = ctx as unknown as CanvasRenderingContext2D
-            c.beginPath()
-            addBattleArtInnerClipPath(c)
-            c.fillStyle = '#0a0a0a'
-            c.fill()
+          fill="#0a0a0a"
+          shadowEnabled={true}
+          shadowColor="rgba(0,0,0,0.65)"
+          shadowBlur={32}
+          shadowOffset={{ x: 12, y: 14 }}
+          shadowOpacity={0.55}
+          sceneFunc={(ctx, shape) => {
+            ctx.beginPath()
+            addBattleArtInnerClipPath(ctx as unknown as CanvasRenderingContext2D)
+            // Konva Context — applies fill + drop shadow from shape props.
+            ;(ctx as unknown as { fillStrokeShape: (s: typeof shape) => void }).fillStrokeShape(shape)
           }}
         />
       ) : null}
@@ -326,6 +331,18 @@ function ArtLayer() {
           />
         </Group>
       )}
+      {battleLayout ? (
+        <Shape
+          listening={false}
+          stroke="rgba(232,232,232,0.92)"
+          strokeWidth={3.5}
+          sceneFunc={(ctx, shape) => {
+            ctx.beginPath()
+            addBattleArtInnerClipPath(ctx as unknown as CanvasRenderingContext2D)
+            ;(ctx as unknown as { fillStrokeShape: (s: typeof shape) => void }).fillStrokeShape(shape)
+          }}
+        />
+      ) : null}
     </Layer>
   )
 }

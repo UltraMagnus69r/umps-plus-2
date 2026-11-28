@@ -21,6 +21,7 @@ import {
   isStandardModernBorderlessLayout,
 } from '../../../authority/layoutTaxonomy'
 import { landFullArtManaCircleKeyToBracketToken } from '../../../authority/landFullArtManaCircle'
+import { getBattleRulesRect } from '../../../authority/battleLayoutAuthority'
 import { buildModernDummyStageRects, getModernDummyTextBoxOuterRect } from '../../../authority/modernDummyLayoutAuthority'
 import {
   getPlaneswalkerModernV2ArtOuterRect,
@@ -337,8 +338,23 @@ function FrameLayer() {
   const preModernTextBoxFrame = useMemo(() => {
     if (!supportsPreModernTextBoxFrame) return null
     if (supportsPlaneswalkerModernV2Layout) return getPlaneswalkerModernV2TextBoxOuterRect()
+    /** Battle: Zendikar rules seat (outer = inner + bevel), not portrait M15 text box. */
+    if (battleInnerBorderArt) {
+      const inner = getBattleRulesRect()
+      return {
+        x: inner.x - BEVEL_INSET,
+        y: inner.y - BEVEL_INSET,
+        width: inner.width + 2 * BEVEL_INSET,
+        height: inner.height + 2 * BEVEL_INSET,
+      }
+    }
     return supportsModernDummyLayout ? getModernDummyTextBoxOuterRect() : getPreModernTextBoxOuterRect()
-  }, [supportsPreModernTextBoxFrame, supportsModernDummyLayout, supportsPlaneswalkerModernV2Layout])
+  }, [
+    supportsPreModernTextBoxFrame,
+    supportsModernDummyLayout,
+    supportsPlaneswalkerModernV2Layout,
+    battleInnerBorderArt,
+  ])
 
   const modernV2RulesOuter = useMemo(() => {
     if (!supportsPlaneswalkerModernV2Layout) return null

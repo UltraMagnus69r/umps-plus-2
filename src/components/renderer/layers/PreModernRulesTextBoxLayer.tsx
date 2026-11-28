@@ -2,8 +2,10 @@ import { memo, useEffect, useMemo, useState } from 'react'
 import { Image, Layer, Rect, Shape } from 'react-konva'
 import { shallow } from 'zustand/shallow'
 import { BEVEL_INSET } from '../../../authority/geometryAuthority'
+import { getBattleRulesRect } from '../../../authority/battleLayoutAuthority'
 import { getModernDummyTextBoxInnerRect } from '../../../authority/modernDummyLayoutAuthority'
 import { getPreModernTextBoxInnerRect } from '../../../authority/preModernTextBoxAuthority'
+import { isBattleLayout } from '../../../authority/layoutTaxonomy'
 import {
   getPlaneswalkerModernV2TextBoxOuterRect,
   PW_MODERN_V2_RULES_BOX_BOTTOM_BOW_DEPTH_PX,
@@ -52,8 +54,10 @@ function PreModernRulesTextBoxLayer() {
   const innerRect = useMemo(() => {
     if (!showBundledRulesPanel) return null
     if (modernV2Layout) return null
+    /** Battle: Zendikar wide bottom rules seat — not portrait M15 text-box rect. */
+    if (isBattleLayout(activeLayout)) return getBattleRulesRect()
     return caps.supportsModernDummyLayout ? getModernDummyTextBoxInnerRect() : getPreModernTextBoxInnerRect()
-  }, [showBundledRulesPanel, modernV2Layout, caps.supportsModernDummyLayout])
+  }, [showBundledRulesPanel, modernV2Layout, caps.supportsModernDummyLayout, activeLayout])
 
   const modernV2Panel = useMemo(() => {
     if (!modernV2Layout) return null
