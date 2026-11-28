@@ -1,7 +1,7 @@
 /**
  * Battle / Siege — geometry authority.
- * Baseline = Modern Spell seating/chrome stack; art aperture = Modern inner border
- * (same x/y/w/h + corner radii as TextureBorderLayer). No MotM / side-column.
+ * Baseline = Standard / Modern seating/chrome stack (same M15 recipe seats).
+ * No MotM / Zendikar side-column; no art=inner-border deviation.
  */
 import {
   BLEED_PX,
@@ -17,7 +17,7 @@ import {
 import type { LayoutId } from './layoutTaxonomy'
 import { isBattleLayout } from './layoutTaxonomy'
 
-/** Portrait trim — matches Standard / Spell Modern (1500×2100). */
+/** Portrait trim — matches Standard / Modern (1500×2100). */
 export const BATTLE_TRIM_WIDTH = 1500
 export const BATTLE_TRIM_HEIGHT = 2100
 export const BATTLE_STAGE_WIDTH = BATTLE_TRIM_WIDTH + 2 * BLEED_PX // 1650
@@ -31,7 +31,7 @@ export const BATTLE_TRIM_CORNER_RADII = [
 ] as const
 
 /**
- * Art / inner-border corner radii — exact Modern inner-border language
+ * Inner-border corner radii — exact Modern language
  * (TL/TR 30, BR/BL 175). Same array TextureBorderLayer uses via getInnerBorderCornerRadius.
  */
 export const BATTLE_ART_CORNER_RADII = INNER_BORDER_CORNER_RADIUS_MODERN
@@ -46,7 +46,7 @@ export const BATTLE_LEFT_CORNER_TANGENT_EXTRA_PX = 0
 export type BattleStageRect = { x: number; y: number; width: number; height: number }
 
 /**
- * Battle no longer owns a separate chrome layer — Studio uses the Modern Spell
+ * Battle no longer owns a separate chrome layer — Studio uses the Standard / Modern
  * (modernDummy) stack. Kept for taxonomy callers; always false.
  */
 export function layoutUsesBattleChrome(_layout: Partial<LayoutId> | null | undefined): boolean {
@@ -62,8 +62,8 @@ function modern(): ReturnType<typeof buildModernDummyStageRects> {
 }
 
 /**
- * Exact Modern / Spell inner-border stage rect (canonical geometry + modernDummy
- * bottom extend). Matches TextureBorderLayer for modernDummy layouts.
+ * Exact Modern inner-border stage rect (canonical geometry + modernDummy bottom extend).
+ * TextureBorderLayer uses the same seat for modernDummy layouts — not the art window.
  */
 export function getBattleModernInnerBorderRect(): BattleStageRect {
   const g = getStandardLayoutGeometry()
@@ -75,20 +75,20 @@ export function getBattleModernInnerBorderRect(): BattleStageRect {
   }
 }
 
-/** Art aperture — 100% of the Modern inner border (same seat + size). */
+/** Art aperture — Standard / Modern M15 art window (not the full inner border). */
 export function getBattleArtRect(): BattleStageRect {
-  return getBattleModernInnerBorderRect()
+  return { ...modern().art }
 }
 
-/** Alias — art and inner-border aperture are the same rect. */
+/** Inner-border mat seat (chrome), distinct from the art window. */
 export function getBattleInnerBorderRect(): BattleStageRect {
   return getBattleModernInnerBorderRect()
 }
 
-/** @deprecated No separate Battle art bottom extend; inner border already includes modernDummy extend. */
+/** @deprecated No separate Battle art bottom extend. */
 export const BATTLE_ART_BOTTOM_EXTEND_PX = 0
 
-/** Studio presentation rotate — permanently off (portrait Modern Spell baseline). */
+/** Studio presentation rotate — permanently off (portrait Standard / Modern baseline). */
 export function battleStudioPresentationActive(
   _layout: Partial<LayoutId> | null | undefined,
 ): boolean {
@@ -103,7 +103,7 @@ export function getBattleManaRect(): BattleStageRect {
   return { ...getModernDummyManaStageRect() }
 }
 
-/** No transform seat on Modern Spell baseline — empty rect at mana origin. */
+/** No transform seat on Standard / Modern baseline — empty rect at mana origin. */
 export function getBattleTransformRect(): BattleStageRect {
   const m = getModernDummyManaStageRect()
   return { x: m.x, y: m.y, width: 0, height: 0 }
@@ -113,7 +113,7 @@ export function getBattleTypeRect(): BattleStageRect {
   return { ...modern().typeLine }
 }
 
-/** Set symbol sits on the type line (same as Modern Spell contract path). */
+/** Set symbol sits on the type line (same as Standard / Modern contract path). */
 export function getBattleSetSymbolRect(): BattleStageRect {
   const t = modern().typeLine
   const size = Math.round(Math.min(t.height * 0.85, 94))
@@ -129,7 +129,7 @@ export function getBattleRulesRect(): BattleStageRect {
   return { ...modern().rulesText }
 }
 
-/** Defense maps to Modern lower-right / P-T slot (unused while no P/T chrome). */
+/** Defense maps to Modern lower-right / P-T slot. */
 export function getBattleDefenseRect(): BattleStageRect {
   return { ...modern().lowerRight }
 }

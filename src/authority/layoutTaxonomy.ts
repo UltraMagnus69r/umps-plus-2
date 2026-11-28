@@ -352,7 +352,7 @@ export function isModernDummyLayout(layout: Partial<LayoutId> | null | undefined
   )
 }
 
-/** Battle / Siege family (Modern Spell seating baseline via modernDummy stack). */
+/** Battle / Siege family (Standard / Modern seating via modernDummy stack). */
 export function isBattleLayout(layout: Partial<LayoutId> | null | undefined): boolean {
   return normalizeLayout(layout).family === 'battle'
 }

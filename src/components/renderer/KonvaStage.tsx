@@ -305,7 +305,7 @@ function KonvaStage({
               <PkmnFrameLayer />
             ) : (
               <>
-                {/* Battle uses this same Modern Spell stack (supportsBattleChrome is false). */}
+                {/* Battle uses this same Standard / Modern stack (supportsBattleChrome is false). */}
                 <TextureBorderLayer />
                 <ArtLayer />
                 <PkmnFrameLayer />

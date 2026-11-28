@@ -41,7 +41,7 @@ export function shouldShowSecondaryNameFields(input: ProgressiveDisclosureSideba
 
 export function shouldShowRulesTextAndFlavorBlock(input: ProgressiveDisclosureSidebarInput): boolean {
   /**
-   * Battle uses the Modern Spell stack (rules text on canvas). Keep the
+   * Battle uses the Standard / Modern stack (rules text on canvas). Keep the
    * oracle/reminder editor available for Siege text.
    */
   if (input.layoutFamily === 'battle') {

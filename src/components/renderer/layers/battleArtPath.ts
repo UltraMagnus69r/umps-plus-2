@@ -1,47 +1,46 @@
 /**
- * Battle art / inner-border aperture path — ArtLayer clip matches TextureBorderLayer
- * Modern inner-border (same rect + INNER_BORDER_CORNER_RADIUS_MODERN).
+ * Battle path helpers — retained for trim / inner-border utilities.
+ * Art clip for Battle now uses the Standard / Modern contract art window
+ * (ArtLayer clipX/Y/W/H), not a Battle-only inner-border aperture.
  */
 import {
-  getBattleArtRect,
+  getBattleInnerBorderRect,
   getBattleInnerBorderCornerRadii,
   getBattleTrimCornerRadii,
 } from '../../../authority/battleLayoutAuthority'
 
-/**
- * Rounded rect with per-corner radii (TL, TR, BR, BL).
- * Optional `leftTangentExtra` kept for API compat (portrait default 0).
- */
+type RoundRectRadii = readonly [number, number, number, number] | number
+
 export function addBattleRoundRectPath(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
   w: number,
   h: number,
-  radii: readonly [number, number, number, number],
-  leftTangentExtra = 0,
+  radii: RoundRectRadii,
+  expand = 0,
 ): void {
-  const [tl, tr, br, bl] = radii.map((r) => Math.max(0, Math.min(r, Math.min(w, h) / 2))) as [
-    number,
-    number,
-    number,
-    number,
-  ]
-  const tlH = Math.min(w / 2, tl + Math.max(0, leftTangentExtra))
-  const blH = Math.min(w / 2, bl + Math.max(0, leftTangentExtra))
-  ctx.moveTo(x + tlH, y)
-  ctx.lineTo(x + w - tr, y)
-  ctx.quadraticCurveTo(x + w, y, x + w, y + tr)
-  ctx.lineTo(x + w, y + h - br)
-  ctx.quadraticCurveTo(x + w, y + h, x + w - br, y + h)
-  ctx.lineTo(x + blH, y + h)
-  ctx.quadraticCurveTo(x, y + h, x, y + h - bl)
-  ctx.lineTo(x, y + tl)
-  ctx.quadraticCurveTo(x, y, x + tlH, y)
+  const r = typeof radii === 'number' ? [radii, radii, radii, radii] : radii
+  const tl = Math.max(0, r[0] + expand)
+  const tr = Math.max(0, r[1] + expand)
+  const br = Math.max(0, r[2] + expand)
+  const bl = Math.max(0, r[3] + expand)
+  const left = x - expand
+  const top = y - expand
+  const right = x + w + expand
+  const bottom = y + h + expand
+  ctx.moveTo(left + tl, top)
+  ctx.lineTo(right - tr, top)
+  ctx.quadraticCurveTo(right, top, right, top + tr)
+  ctx.lineTo(right, bottom - br)
+  ctx.quadraticCurveTo(right, bottom, right - br, bottom)
+  ctx.lineTo(left + bl, bottom)
+  ctx.quadraticCurveTo(left, bottom, left, bottom - bl)
+  ctx.lineTo(left, top + tl)
+  ctx.quadraticCurveTo(left, top, left + tl, top)
   ctx.closePath()
 }
 
-/** Outer trim silhouette (Standard Modern corner language). */
 export function addBattleTrimPath(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -49,16 +48,16 @@ export function addBattleTrimPath(
   w: number,
   h: number,
 ): void {
+  ctx.beginPath()
   addBattleRoundRectPath(ctx, x, y, w, h, getBattleTrimCornerRadii(), 0)
 }
 
-/** Art aperture path in stage px (Modern inner + portrait-bottom extend). */
+/** Modern inner-border mat path (not the art window). */
 export function addBattleArtInnerClipPath(ctx: CanvasRenderingContext2D): void {
-  const art = getBattleArtRect()
-  addBattleArtInnerClipPathForRect(ctx, art.x, art.y, art.width, art.height)
+  const border = getBattleInnerBorderRect()
+  addBattleArtInnerClipPathForRect(ctx, border.x, border.y, border.width, border.height)
 }
 
-/** Same path with explicit bounds (chrome punch / tests). */
 export function addBattleArtInnerClipPathForRect(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -66,6 +65,7 @@ export function addBattleArtInnerClipPathForRect(
   w: number,
   h: number,
 ): void {
+  ctx.beginPath()
   const radii = getBattleInnerBorderCornerRadii()
   addBattleRoundRectPath(ctx, x, y, w, h, radii, 0)
 }
