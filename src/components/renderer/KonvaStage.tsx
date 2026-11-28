@@ -24,6 +24,7 @@ import TextureBorderLayer from './layers/TextureBorderLayer'
 import PkmnFrameLayer from './layers/PkmnFrameLayer'
 import SpaceGothicFrameLayer from './layers/SpaceGothicFrameLayer'
 import FrameLayer from './layers/FrameLayer'
+import BattleTypePlateLayer from './layers/BattleTypePlateLayer'
 import CrownLayer from './layers/CrownLayer'
 import NamePlateLayer from './layers/NamePlateLayer'
 import LandFullArtManaCircleLayer from './layers/LandFullArtManaCircleLayer'
@@ -319,6 +320,8 @@ function KonvaStage({
                 {showRulesTexture ? <RulesTextBoxTextureLayer /> : null}
                 {layoutCaps.supportsSpellTextBoxPanel ? <SpellTextBoxLayer /> : null}
                 {showBundledRulesPanel ? <PreModernRulesTextBoxLayer /> : null}
+                {/* Battle: type plate above rules parchment for clean MotM transition. */}
+                {layoutCaps.usesLandscapeStage ? <BattleTypePlateLayer /> : null}
                 {layoutCaps.supportsLandSecondaryArtInRulesRegion ? <LandSecondaryArtLayer /> : null}
                 {/* Rules bg (texture / parchment / plate) → watermark → rules text */}
                 <WatermarkLayer />

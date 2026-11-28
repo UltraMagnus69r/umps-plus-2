@@ -69,7 +69,7 @@ import {
   type RichChunk,
   type RichItem,
 } from './textIconsShared'
-import { getBattleManaRect } from '../../../authority/battleLayoutAuthority'
+import { getBattleHologramRect, getBattleManaRect } from '../../../authority/battleLayoutAuthority'
 import { isBattleLayout, isFullArtVariantLayout, getInnerBorderStageRect, isPkmnLayout, type LayoutId } from '../../../authority/layoutTaxonomy'
 import {
   PKMN_COLLECTOR_BAR_CONTRAST_HEX,
@@ -1718,13 +1718,16 @@ function TextIconsLayer() {
             const strip = battleCollectorStrip
             const lineH = Math.round(metadataFontSize * 1.25)
             /**
-             * Left-edge collector: +90° (180° flip from prior −90) per Zendikar read direction.
-             * Pivot at strip top; text runs down the border.
+             * Left-edge collector: +90°; short run vertically centered on art box.
+             * Strip seat is already left-nudged in battleLayoutAuthority.
              */
+            const artH = artRect.height
+            const run = Math.max(lineH * 8, Math.round(artH * 0.48))
+            const groupY = Math.round(artRect.y + (artH - run) / 2)
             return (
               <Group
-                x={strip.x + strip.width * 0.45}
-                y={strip.y + 8}
+                x={strip.x + strip.width * 0.34}
+                y={groupY}
                 rotation={90}
                 listening={false}
               >
@@ -1732,7 +1735,7 @@ function TextIconsLayer() {
                   text={line1}
                   x={0}
                   y={-metadataFontSize}
-                  width={strip.height - 16}
+                  width={run}
                   fontFamily={metadataStack}
                   fontStyle={metadataFontStyle}
                   fontSize={metadataFontSize}
@@ -1745,7 +1748,7 @@ function TextIconsLayer() {
                   text={line2}
                   x={0}
                   y={-metadataFontSize + lineH}
-                  width={strip.height - 16}
+                  width={run}
                   fontFamily={metadataStack}
                   fontStyle={metadataFontStyle}
                   fontSize={metadataFontSize}
@@ -1758,7 +1761,7 @@ function TextIconsLayer() {
                   text={line3}
                   x={0}
                   y={-metadataFontSize + lineH * 2}
-                  width={strip.height - 16}
+                  width={run}
                   fontFamily={metadataStack}
                   fontStyle={metadataFontStyle}
                   fontSize={metadataFontSize}
@@ -1971,10 +1974,15 @@ function TextIconsLayer() {
         (() => {
           const canonical = normalizeRarity(rarity)
           const baseColor = RARITY_COLORS[canonical] ?? '#FFFFFF'
-          const centerX = STAGE_WIDTH / 2
-          const centerY = rulesInnerY + rulesInnerH + hologramYAdjust
-          const outerRadiusX = 60
-          const outerRadiusY = 35
+          const battleHolo = battleLayout ? getBattleHologramRect() : null
+          const centerX = battleHolo
+            ? battleHolo.x + battleHolo.width / 2
+            : STAGE_WIDTH / 2
+          const centerY = battleHolo
+            ? battleHolo.y + battleHolo.height / 2
+            : rulesInnerY + rulesInnerH + hologramYAdjust
+          const outerRadiusX = battleHolo ? battleHolo.width / 2 : 60
+          const outerRadiusY = battleHolo ? battleHolo.height / 2 : 35
           const innerRadiusX = outerRadiusX - 4
           const innerRadiusY = outerRadiusY - 4
 

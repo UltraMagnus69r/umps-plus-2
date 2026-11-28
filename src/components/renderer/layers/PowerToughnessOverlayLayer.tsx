@@ -100,6 +100,7 @@ function PowerToughnessOverlayLayer() {
     showPowerToughness,
     cardPower,
     cardToughness,
+    battleDefense,
     secondaryNameLightText,
     ptTypography,
     fontsLoaded,
@@ -130,6 +131,7 @@ function PowerToughnessOverlayLayer() {
       showPowerToughness: s.cardData.showPowerToughness,
       cardPower: s.cardData.power,
       cardToughness: s.cardData.toughness,
+      battleDefense: s.cardData.battleDefense,
       secondaryNameLightText: s.cardData.secondaryNameLightText,
       ptTypography: s.cardData.ptTypography,
       fontsLoaded: s.fontsLoaded,
@@ -490,9 +492,61 @@ function PowerToughnessOverlayLayer() {
   }
 
   const halfW = ptInnerWEff / 2
+  const battleLayout = isBattleLayout(activeLayout)
+  const battleDefenseText = String(battleDefense ?? '').trim() || String(cardToughness ?? '').trim()
 
   return (
     <Layer listening={false}>
+      {/* Battle: Zendikar 8-point defense star at lower-right of rules. */}
+      {showPowerToughnessEffective && battleLayout && lowerRightRect && (
+        <Group listening={false}>
+          <Shape
+            listening={false}
+            shadowColor="#000"
+            shadowBlur={10}
+            shadowOffset={{ x: 2, y: 3 }}
+            shadowOpacity={0.55}
+            sceneFunc={(ctx) => {
+              const c = ctx as unknown as CanvasRenderingContext2D
+              const cx = lowerRightRect.x + lowerRightRect.width / 2
+              const cy = lowerRightRect.y + lowerRightRect.height / 2
+              const outerR = Math.min(lowerRightRect.width, lowerRightRect.height) / 2
+              const innerR = outerR * 0.52
+              const points = 8
+              c.beginPath()
+              for (let i = 0; i < points * 2; i++) {
+                const r = i % 2 === 0 ? outerR : innerR
+                const a = -Math.PI / 2 + (i * Math.PI) / points
+                const x = cx + Math.cos(a) * r
+                const y = cy + Math.sin(a) * r
+                if (i === 0) c.moveTo(x, y)
+                else c.lineTo(x, y)
+              }
+              c.closePath()
+              c.fillStyle = '#0a0a0a'
+              c.fill()
+              c.strokeStyle = '#f2f2f2'
+              c.lineWidth = 4
+              c.lineJoin = 'round'
+              c.stroke()
+            }}
+          />
+          <Text
+            text={battleDefenseText}
+            x={lowerRightRect.x}
+            y={lowerRightRect.y}
+            width={lowerRightRect.width}
+            height={lowerRightRect.height}
+            fontFamily={ptStack}
+            fontStyle="bold"
+            fontSize={Math.round(Math.min(lowerRightRect.width, lowerRightRect.height) * 0.48)}
+            fill="#ffffff"
+            verticalAlign="middle"
+            align="center"
+            listening={false}
+          />
+        </Group>
+      )}
       {/* PKMN: frame PNG already has the pill + divider — ink only, P and T in each half. Untouched. */}
       {showPowerToughnessEffective && pkmnPtSplit && (
         <Group listening={false}>
@@ -527,6 +581,7 @@ function PowerToughnessOverlayLayer() {
         </Group>
       )}
       {showPowerToughnessEffective &&
+        !battleLayout &&
         !supportsFloatingTextTreatment &&
         !pkmnPtSplit &&
         !spaceGothicPtInk &&

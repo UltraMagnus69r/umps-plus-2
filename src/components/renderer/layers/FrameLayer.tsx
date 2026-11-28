@@ -514,7 +514,8 @@ function FrameLayer() {
           listening={false}
         />
       )}
-      {supportsTypeLineBox && (
+      {/* Battle type plate is BattleTypePlateLayer (above rules parchment). */}
+      {supportsTypeLineBox && !battleInnerBorderArt && (
         <Shape
           x={typeOuterX}
           y={typeOuterY}

@@ -2507,7 +2507,13 @@ colorBlendDirection: 'vertical',
             layout: normalized,
             // Battle defense badge uses the P/T overlay at Zendikar BR.
             ...(normalized.family === 'battle'
-              ? { showPowerToughness: true }
+              ? {
+                  showPowerToughness: true,
+                  // Seed a MotM-style defense digit when empty so the star badge is visible.
+                  ...(String(state.cardData.battleDefense ?? '').trim()
+                    ? null
+                    : { battleDefense: '3' }),
+                }
               : hidePtForLayout
                 ? { showPowerToughness: false }
                 : null),

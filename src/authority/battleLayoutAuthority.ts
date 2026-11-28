@@ -6,6 +6,7 @@
  * Inner-border fill not drawn. No MotM / Zendikar side-column.
  */
 import {
+  BEVEL_INSET,
   BLEED_PX,
   INNER_BORDER_CORNER_RADIUS_MODERN,
   TRIM_CORNER_RADIUS_PX,
@@ -149,19 +150,6 @@ export function getBattleModernInnerBorderRect(): BattleStageRect {
   return translateBattleRect(rotated, dx, dy)
 }
 
-/**
- * Art aperture — Modern inner-border seat, rotated 90° CW onto landscape stage
- * (plates stay portrait M15 numbers — unmoved this step).
- */
-export function getBattleArtRect(): BattleStageRect {
-  return getBattleModernInnerBorderRect()
-}
-
-/** Same seat as art for Battle (inner-border chrome itself is not drawn). */
-export function getBattleInnerBorderRect(): BattleStageRect {
-  return getBattleModernInnerBorderRect()
-}
-
 /** @deprecated No separate Battle art bottom extend. */
 export const BATTLE_ART_BOTTOM_EXTEND_PX = 0
 
@@ -190,17 +178,56 @@ const ZENDIKAR_FACE = {
   collector: { x: 83, y: 166, width: 202, height: 1319 },
 } as const satisfies Record<string, BattleStageRect>
 
+/** Seat polish (outer trim size/shape unchanged). */
+const BATTLE_ART_RIGHT_EXTEND_PX = 100
+const BATTLE_RULES_BOTTOM_EXTEND_PX = 20
+const BATTLE_COLLECTOR_LEFT_NUDGE_PX = 14
+const BATTLE_HOLOGRAM_W = 120
+const BATTLE_HOLOGRAM_H = 70
+
+/**
+ * Art aperture — landscape Modern seat, extended rightward for MotM fill.
+ * Radii/stroke/shadow callers keep using getBattleInnerBorderCornerRadii().
+ */
+export function getBattleArtRect(): BattleStageRect {
+  const base = getBattleModernInnerBorderRect()
+  return {
+    ...base,
+    width: base.width + BATTLE_ART_RIGHT_EXTEND_PX,
+  }
+}
+
+/** Same seat as art for Battle (inner-border chrome itself is not drawn). */
+export function getBattleInnerBorderRect(): BattleStageRect {
+  return getBattleArtRect()
+}
+
+/**
+ * Name-plate outer top (inner − BEVEL) should match art top.
+ * Contract stores the *inner* seat, so nudge inner down by BEVEL_INSET.
+ */
+function battleNameInnerY(): number {
+  return getBattleArtRect().y + BEVEL_INSET
+}
+
+function battleNameTopAlignDy(): number {
+  return battleNameInnerY() - ZENDIKAR_FACE.name.y
+}
+
 export function getBattleNameRect(): BattleStageRect {
-  return { ...ZENDIKAR_FACE.name }
+  const dy = battleNameTopAlignDy()
+  return { ...ZENDIKAR_FACE.name, y: ZENDIKAR_FACE.name.y + dy }
 }
 
 export function getBattleManaRect(): BattleStageRect {
-  return { ...ZENDIKAR_FACE.mana }
+  const dy = battleNameTopAlignDy()
+  return { ...ZENDIKAR_FACE.mana, y: ZENDIKAR_FACE.mana.y + dy }
 }
 
 /** Transform / DFC mark at left of Zendikar name plate. */
 export function getBattleTransformRect(): BattleStageRect {
-  return { ...ZENDIKAR_FACE.transform }
+  const dy = battleNameTopAlignDy()
+  return { ...ZENDIKAR_FACE.transform, y: ZENDIKAR_FACE.transform.y + dy }
 }
 
 export function getBattleTypeRect(): BattleStageRect {
@@ -212,26 +239,53 @@ export function getBattleSetSymbolRect(): BattleStageRect {
   return { ...ZENDIKAR_FACE.setSymbol }
 }
 
+/** Rules panel — Zendikar seat, +20px height stretched downward. */
 export function getBattleRulesRect(): BattleStageRect {
-  return { ...ZENDIKAR_FACE.rules }
+  return {
+    ...ZENDIKAR_FACE.rules,
+    height: ZENDIKAR_FACE.rules.height + BATTLE_RULES_BOTTOM_EXTEND_PX,
+  }
 }
 
-/** Defense / P-T seat — bottom-right star-like badge on Zendikar. */
+/** Defense star seat — bottom-right of rules; tracks rules bottom extend. */
 export function getBattleDefenseRect(): BattleStageRect {
-  return { ...ZENDIKAR_FACE.defense }
+  return {
+    ...ZENDIKAR_FACE.defense,
+    y: ZENDIKAR_FACE.defense.y + BATTLE_RULES_BOTTOM_EXTEND_PX,
+  }
 }
 
 export function getBattleBackFacePTRect(): BattleStageRect {
-  return { ...ZENDIKAR_FACE.backFacePT }
+  return {
+    ...ZENDIKAR_FACE.backFacePT,
+    y: ZENDIKAR_FACE.backFacePT.y + BATTLE_RULES_BOTTOM_EXTEND_PX,
+  }
 }
 
-/** Left vertical collector strip (text rotated 90° CCW / “left”). */
+/**
+ * Left vertical collector strip — nudged left, vertically centered on art box.
+ * Text draw uses +90° rotation on this strip.
+ */
 export function getBattleCollectorRect(): BattleStageRect {
-  return { ...ZENDIKAR_FACE.collector }
+  const art = getBattleArtRect()
+  const col = ZENDIKAR_FACE.collector
+  return {
+    x: col.x - BATTLE_COLLECTOR_LEFT_NUDGE_PX,
+    y: Math.round(art.y + (art.height - col.height) / 2),
+    width: col.width,
+    height: col.height,
+  }
 }
 
+/** Hologram oval centered on the bottom edge of the rules box. */
 export function getBattleHologramRect(): BattleStageRect {
-  return { x: 0, y: 0, width: 0, height: 0 }
+  const rules = getBattleRulesRect()
+  return {
+    x: Math.round(rules.x + rules.width / 2 - BATTLE_HOLOGRAM_W / 2),
+    y: Math.round(rules.y + rules.height - BATTLE_HOLOGRAM_H / 2),
+    width: BATTLE_HOLOGRAM_W,
+    height: BATTLE_HOLOGRAM_H,
+  }
 }
 
 /** Pre-rotate portrait trim (Standard Modern seat on portrait stage). */
