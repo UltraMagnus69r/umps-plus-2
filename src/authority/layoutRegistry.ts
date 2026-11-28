@@ -17,8 +17,6 @@ import {
 import { SPACE_GOTHIC_FRAME_OPTIONS } from '../data/spaceGothicFrameOptions'
 import { getPreModernTextBoxInnerRect } from './preModernTextBoxAuthority'
 import {
-  BATTLE_STAGE_HEIGHT,
-  BATTLE_STAGE_WIDTH,
   getBattleArtRect,
   getBattleCollectorRect,
   getBattleDefenseRect,
@@ -1023,55 +1021,41 @@ function buildPreparedModernContract(): LayoutContract {
   })
 }
 
-/** Battle / Siege — portrait side-column on Standard 1650×2250; chrome owns plates/text. */
+/**
+ * Battle / Siege — landscape outer/art (rotated Modern aperture) + Zendikar MotM plate seats.
+ * Art clip from getBattleArtRect at draw time; plates/collector from Zendikar measure.
+ */
 function buildBattleModernContract(): LayoutContract {
-  const toNorm = (r: { x: number; y: number; width: number; height: number }) => ({
-    left: r.x / BATTLE_STAGE_WIDTH,
-    top: r.y / BATTLE_STAGE_HEIGHT,
-    width: r.width / BATTLE_STAGE_WIDTH,
-    height: r.height / BATTLE_STAGE_HEIGHT,
-  })
+  const modern = buildStandardModernContract()
+  const art = getBattleArtRect()
   return normalizeLayoutContract({
+    ...modern,
     id: { family: 'battle', variant: 'modern' },
     regions: {
-      art: toNorm(getBattleArtRect()),
-      nameBar: toNorm(getBattleNameRect()),
-      typeLine: toNorm(getBattleTypeRect()),
-      rulesText: toNorm(getBattleRulesRect()),
-      metadataStrip: toNorm(getBattleCollectorRect()),
+      ...modern.regions,
+      /** Keep drawn art = current landscape aperture (do not retune with plate pass). */
+      art: pxRectToNormalizedRect(art),
+      nameBar: pxRectToNormalizedRect(getBattleNameRect()),
+      typeLine: pxRectToNormalizedRect(getBattleTypeRect()),
+      rulesText: pxRectToNormalizedRect(getBattleRulesRect()),
+      metadataStrip: pxRectToNormalizedRect(getBattleCollectorRect()),
       lowerRight: {
-        kind: 'functionalZone',
-        rect: toNorm(getBattleDefenseRect()),
+        kind: 'powerToughness',
+        rect: pxRectToNormalizedRect(getBattleDefenseRect()),
       },
     },
     capabilities: {
-      supportsFlavorText: false,
-      supportsPowerToughnessBox: false,
+      ...modern.capabilities,
+      supportsBattleChrome: false,
+      /** Landscape stage so 90° CW outer border + art are not clipped by portrait 1650×2250. */
+      usesLandscapeStage: true,
       supportsMetadataStrip: true,
-      supportsEdgeToBleedArt: false,
-      supportsFloatingTextTreatment: false,
-      supportsSecondaryStructuralRegions: true,
-      supportsNamePlateBox: false,
-      supportsTypeLineBox: false,
-      /** Stamp is drawn by BattleChromeLayer only. */
-      supportsHologramSeal: false,
-      supportsRulesTextBoxFrame: false,
-      supportsRulesTextBoxTexture: false,
-      supportsModernDummyLayout: false,
-      suppressRulesTextRendering: true,
-      suppressNameBarTextRendering: true,
-      suppressNameBarManaCostRendering: true,
-      suppressTypeLineTextRendering: true,
-      supportsBattleChrome: true,
-      /** Portrait 1500×2100 — same stage as Standard; MotM landscape retired. */
-      usesLandscapeStage: false,
+      supportsPowerToughnessBox: true,
+      /** Keep MotM parchment Rules Text Box (Frame options) like Standard/Modern. */
+      supportsPreModernTextBoxFrame: true,
+      supportsRulesTextBoxTexture: true,
     },
-    bleedBehavior: 'trim-contained',
-    compliance: {
-      requiresTrimCompliance: true,
-      requiresSafeZoneCompliance: true,
-    },
-    familyExtensions: recipeExtensionsToFamilyExtensions(BATTLE_REGULAR_RECIPE),
+    familyExtensions: undefined,
   })
 }
 
@@ -1329,16 +1313,12 @@ export function getActiveLayoutArtRectFromState(input: RuntimeLayoutInput): {
   width: number
   height: number
 } {
-  const art = getActiveLayoutRegionsFromState(input).art
   const layout = normalizeLayout(input?.cardData?.layout ?? null)
+  /** Battle art fills the Modern inner-border aperture; plate seats stay M15. */
   if (isBattleLayout(layout)) {
-    return {
-      x: Math.round(art.left * BATTLE_STAGE_WIDTH),
-      y: Math.round(art.top * BATTLE_STAGE_HEIGHT),
-      width: Math.round(art.width * BATTLE_STAGE_WIDTH),
-      height: Math.round(art.height * BATTLE_STAGE_HEIGHT),
-    }
+    return getBattleArtRect()
   }
+  const art = getActiveLayoutRegionsFromState(input).art
   return normalizedToStageRect(art)
 }
 

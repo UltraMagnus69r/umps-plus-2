@@ -1,5 +1,5 @@
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Group, Image, Layer, Text, Ellipse } from 'react-konva'
+import { Group, Image, Layer, Text, Ellipse, Shape } from 'react-konva'
 import Konva from 'konva'
 import { shallow } from 'zustand/shallow'
 import { getStandardLayoutGeometry, METADATA_FONT_SIZE, SPELL_PRE_MODERN_NAME_STRIP_PADDING_PX, SPELL_PRE_MODERN_RULES_TEXT_SHIFT_UP_PX, SPELL_PRE_MODERN_RULES_TOP_PADDING_PX, SPELL_PRE_MODERN_SET_SYMBOL_SCALE, SPELL_PRE_MODERN_TYPE_LINE_STRIP_PADDING_PX, STAGE_WIDTH, BEVEL_INSET } from '../../../authority/geometryAuthority'
@@ -69,7 +69,15 @@ import {
   type RichChunk,
   type RichItem,
 } from './textIconsShared'
-import { isFullArtVariantLayout, getInnerBorderStageRect, isPkmnLayout, type LayoutId } from '../../../authority/layoutTaxonomy'
+import {
+  BATTLE_TRANSFORM_CUE,
+  formatBattleBackFacePT,
+  getBattleHologramRect,
+  getBattleManaRect,
+  getBattleRulesRect,
+  getBattleRulesTextContentRect,
+} from '../../../authority/battleLayoutAuthority'
+import { isBattleLayout, isFullArtVariantLayout, getInnerBorderStageRect, isPkmnLayout, type LayoutId } from '../../../authority/layoutTaxonomy'
 import {
   PKMN_COLLECTOR_BAR_CONTRAST_HEX,
   PKMN_COPYRIGHT_LEFT_NUDGE_PX,
@@ -300,13 +308,22 @@ function TextIconsLayer() {
   const modernPlateTextStroke = supportsModernDummyLayout ? MODERN_PLATE_TEXT_STROKE_COLOR : undefined
   const modernPlateTextStrokeWidth = supportsModernDummyLayout ? MODERN_PLATE_TEXT_STROKE_PX : 0
   const layoutRecipe = supportsModernDummyLayout ? getLayoutRecipe(activeLayout) : null
-  const nameManaIconSize = supportsPreModernFaceLayout
+  const battleLayout = isBattleLayout(activeLayout)
+  const nameManaIconSizeBase = supportsPreModernFaceLayout
     ? getSpellPreModernManaCostIconSizePx()
     : supportsModernDummyLayout
       ? getModernDummyManaPipSizePx()
       : MANA_COST_ICON_SIZE
+  /** Battle name-bar pips — 20% larger than Modern baseline. */
+  const nameManaIconSize = battleLayout
+    ? Math.round(nameManaIconSizeBase * 1.2)
+    : nameManaIconSizeBase
   const nameManaIconGap = supportsModernDummyLayout ? getModernDummyManaPipGapPx() : MANA_COST_ICON_GAP
-  const recipeManaRect = supportsModernDummyLayout ? getModernDummyManaStageRect() : null
+  const recipeManaRect = battleLayout
+    ? getBattleManaRect()
+    : supportsModernDummyLayout
+      ? getModernDummyManaStageRect()
+      : null
   const nameBaseFont = layoutRecipe
     ? getRecipeTypographySizePx(layoutRecipe, 'name')
     : nameBaseFontFromGeometry
@@ -362,6 +379,8 @@ function TextIconsLayer() {
   const metadataLeftY = layout.metadataLeftY
   const metadataBaseline2 = layout.metadataBaseline2
   const copyrightY = layout.copyrightY
+  /** Battle: Zendikar left-border strip; draw collector at −90° (90° left). */
+  const battleCollectorStrip = battleLayout ? metadataRect : null
 
   const preModernFaceText = supportsPreModernFooterLayout
   /** Standard/Land: honor Content font/weight controls. Spell keeps locked pre-modern face fonts. */
@@ -635,16 +654,23 @@ function TextIconsLayer() {
       const fits = (size: number) => {
         const lineH = Math.max(1, size * opts.lineHeightRatio)
         const iconSize = size
+        /**
+         * Measure with an unconstrained height. measureRichText clamps heightUsed to
+         * maxHeight and early-breaks, so a clipped maxHeight always "fits" and the
+         * binary search never shrinks — which is what clipped Battle Siege text.
+         */
         const m = measureRichText(opts.chunks, {
           maxWidth: innerW,
-          maxHeight: innerH,
+          maxHeight: 1e9,
           fontSize: size,
           lineHeightPx: lineH,
           iconSize,
           fontFamily: opts.fontFamily,
           fontStyle: opts.fontStyle,
         })
-        return m.heightUsed <= innerH
+        /** Leave a fraction of a line so the last glyph (e.g. "shuffle.") is not wire-clipped. */
+        const slack = Math.max(2, lineH * 0.4)
+        return m.heightUsed <= innerH - slack
       }
       if (fits(startS)) return floorToHalfPx(startS)
       let lo = minS
@@ -1053,18 +1079,75 @@ function TextIconsLayer() {
     innerBorderBottom,
   ])
 
-  const rulesMaxFont = recipeRulesSizePx != null ? Math.max(RULES_MAX_FONT, recipeRulesSizePx) : RULES_MAX_FONT
-  const rulesMinFont = recipeRulesMinFont != null ? Math.max(RULES_MIN_FONT, recipeRulesMinFont) : RULES_MIN_FONT
+  /**
+   * Battle MotM: Zendikar-scale rules (~3+3 wrapped lines in a narrowed column).
+   * Start large; unconstrained-height autofit + bottom/right insets shrink to fit with margin.
+   */
+  const rulesMaxFont = battleLayout
+    ? 48
+    : recipeRulesSizePx != null
+      ? Math.max(RULES_MAX_FONT, recipeRulesSizePx)
+      : RULES_MAX_FONT
+  const rulesMinFont = battleLayout
+    ? 14
+    : recipeRulesMinFont != null
+      ? Math.max(RULES_MIN_FONT, recipeRulesMinFont)
+      : RULES_MIN_FONT
   const rulesSizeReferencePx = recipeRulesSizePx ?? TYPO_RULES_PT_REF_PX
 
-  const rulesTargetStart = useMemo(
-    () =>
-      Math.max(
-        rulesMinFont,
-        Math.min(rulesMaxFont, typographyPtToStagePx(rulesTypography.sizePt, rulesSizeReferencePx)),
-      ),
-    [rulesTypography.sizePt, rulesMinFont, rulesMaxFont, rulesSizeReferencePx],
-  )
+  const rulesTargetStart = useMemo(() => {
+    const fromTypo = typographyPtToStagePx(rulesTypography.sizePt, rulesSizeReferencePx)
+    /** Prefer MotM-like scale; autofit shrinks when the Siege block needs it. */
+    const preferred = battleLayout ? Math.max(fromTypo, 40) : fromTypo
+    return Math.max(rulesMinFont, Math.min(rulesMaxFont, preferred))
+  }, [battleLayout, rulesTypography.sizePt, rulesMinFont, rulesMaxFont, rulesSizeReferencePx])
+
+  /**
+   * Battle MotM text content seat — authority insets (padding 0 to the scaler).
+   * Extra flavor reserve when flavor is shown.
+   */
+  const battleRulesFitBox = useMemo(() => {
+    if (!battleLayout) {
+      return {
+        x: effectiveRulesInnerX,
+        y: effectiveRulesInnerY,
+        width: effectiveRulesInnerW,
+        height: effectiveRulesInnerH,
+        padX: rulesPadX,
+        padTop: rulesTextPadTop,
+        padBottom: rulesPadBottom,
+      }
+    }
+    const content = getBattleRulesTextContentRect()
+    const hasFlavor = Boolean(String(flavorText ?? '').trim()) && showFlavorTextOnCard
+    const flavorPx = typographyPtToStagePx(flavorTypography.sizePt, TYPO_FLAVOR_PT_REF_PX)
+    const flavorCap = Math.max(RULES_MIN_FONT, effectiveRulesInnerH * 0.14)
+    const flavorSize = Math.min(flavorPx, flavorCap)
+    const flavorReserve = hasFlavor
+      ? Math.round(flavorSize * FLAVOR_LINE_HEIGHT_RATIO * 2.6 + FLAVOR_PT_GAP + RULES_PADDING)
+      : 0
+    return {
+      x: content.x,
+      y: content.y,
+      width: content.width,
+      height: Math.max(90, content.height - flavorReserve),
+      padX: 0,
+      padTop: 0,
+      padBottom: 0,
+    }
+  }, [
+    battleLayout,
+    effectiveRulesInnerX,
+    effectiveRulesInnerY,
+    effectiveRulesInnerW,
+    effectiveRulesInnerH,
+    flavorText,
+    showFlavorTextOnCard,
+    flavorTypography.sizePt,
+    rulesPadX,
+    rulesTextPadTop,
+    rulesPadBottom,
+  ])
 
   const rulesFontSize = useMemo(
     () =>
@@ -1073,23 +1156,24 @@ function TextIconsLayer() {
         startSize: rulesTargetStart,
         minSize: rulesMinFont,
         maxSize: rulesMaxFont,
-        boxWidth: effectiveRulesInnerW,
-        boxHeight: effectiveRulesInnerH,
-        paddingTop: rulesTextPadTop,
-        paddingBottom: rulesPadBottom,
-        paddingX: rulesPadX,
-        lineHeightRatio: RULES_LINE_HEIGHT_RATIO,
+        boxWidth: battleRulesFitBox.width,
+        boxHeight: battleRulesFitBox.height,
+        paddingTop: battleRulesFitBox.padTop,
+        paddingBottom: battleRulesFitBox.padBottom,
+        paddingX: battleRulesFitBox.padX,
+        lineHeightRatio: battleLayout ? 1.15 : RULES_LINE_HEIGHT_RATIO,
         fontFamily: rulesStack,
         fontStyle: rulesFontStyleKonva,
       }),
     [
       getScaledRulesFontSize,
       rulesChunks,
-      effectiveRulesInnerW,
-      effectiveRulesInnerH,
-      rulesTextPadTop,
-      rulesPadBottom,
-      rulesPadX,
+      battleLayout,
+      battleRulesFitBox.width,
+      battleRulesFitBox.height,
+      battleRulesFitBox.padTop,
+      battleRulesFitBox.padBottom,
+      battleRulesFitBox.padX,
       rulesStack,
       rulesFontStyleKonva,
       rulesTargetStart,
@@ -1099,25 +1183,37 @@ function TextIconsLayer() {
   )
   const effectiveRulesFontSize = fullArtOnly ? floorToHalfPx(rulesFontSize * 1.25) : rulesFontSize
 
+  const rulesLineHeightRatio = battleLayout ? 1.15 : RULES_LINE_HEIGHT_RATIO
   const rulesLineHeight = useMemo(
-    () => floorToHalfPx(effectiveRulesFontSize * RULES_LINE_HEIGHT_RATIO),
-    [effectiveRulesFontSize, floorToHalfPx]
+    () => floorToHalfPx(effectiveRulesFontSize * rulesLineHeightRatio),
+    [effectiveRulesFontSize, rulesLineHeightRatio, floorToHalfPx]
   )
   const rulesIconSize = effectiveRulesFontSize
 
   const rulesRender = useMemo((): RichItem[] => {
     const items: RichItem[] = []
-    const innerW = Math.max(1, effectiveRulesInnerW - rulesPadX * 2)
-    const innerH = Math.max(1, effectiveRulesInnerH - rulesTextPadTop - rulesPadBottom)
-    const maxX = effectiveRulesInnerX + rulesPadX + innerW
-    const maxY = effectiveRulesInnerY + rulesTextPadTop + innerH
-    let x = effectiveRulesInnerX + rulesPadX
-    let y = effectiveRulesInnerY + rulesTextPadTop
+    /** Battle uses MotM content seat (insets already in battleRulesFitBox); others use full seat + pads. */
+    const originX = battleLayout ? battleRulesFitBox.x : effectiveRulesInnerX + rulesPadX
+    const originY = battleLayout ? battleRulesFitBox.y : effectiveRulesInnerY + rulesTextPadTop
+    const innerW = Math.max(
+      1,
+      battleLayout ? battleRulesFitBox.width : effectiveRulesInnerW - rulesPadX * 2,
+    )
+    const innerH = Math.max(
+      1,
+      battleLayout
+        ? battleRulesFitBox.height
+        : effectiveRulesInnerH - rulesTextPadTop - rulesPadBottom,
+    )
+    const maxX = originX + innerW
+    const maxY = originY + innerH
+    let x = originX
+    let y = originY
     const lineTopForText = () => y + Math.max(0, (rulesLineHeight - effectiveRulesFontSize) / 2)
     const lineTopForIcon = (displaySize: number) =>
       y + Math.max(0, (rulesLineHeight - displaySize) / 2) + SYMBOL_BASELINE_OFFSET
     const newLine = () => {
-      x = effectiveRulesInnerX + rulesPadX
+      x = originX
       y += rulesLineHeight
     }
     for (const c of rulesChunks) {
@@ -1134,7 +1230,7 @@ function TextIconsLayer() {
           const isSpace = /^\s+$/.test(t)
           if (!isSpace && x + wTok > maxX) newLine()
           if (y + rulesLineHeight > maxY) break
-          if (isSpace && x === effectiveRulesInnerX + rulesPadX) continue
+          if (isSpace && x === originX) continue
           items.push({ kind: 'text', text: t, x, y: lineTopForText(), width: wTok })
           x += wTok
         }
@@ -1156,6 +1252,11 @@ function TextIconsLayer() {
     }
     return items
   }, [
+    battleLayout,
+    battleRulesFitBox.x,
+    battleRulesFitBox.y,
+    battleRulesFitBox.width,
+    battleRulesFitBox.height,
     rulesChunks,
     effectiveRulesFontSize,
     rulesIconSize,
@@ -1165,6 +1266,7 @@ function TextIconsLayer() {
     effectiveRulesInnerW,
     effectiveRulesInnerH,
     rulesTextPadTop,
+    rulesPadBottom,
     rulesPadX,
     measureTextWidth,
     rulesStack,
@@ -1621,6 +1723,66 @@ function TextIconsLayer() {
         ))}
       </Group>
 
+      {/* Battle Siege MotM: 2× 4/4 ▶ — arrow tight to rules right edge; text wraps in left column. */}
+      {battleLayout && formatBattleBackFacePT(power, toughness)
+        ? (() => {
+            const pt = formatBattleBackFacePT(power, toughness)
+            const rules = getBattleRulesRect()
+            const content = getBattleRulesTextContentRect()
+            let lastLineY = content.y
+            for (const it of rulesRender) {
+              if (it.kind === 'text' || it.kind === 'icon') {
+                lastLineY = Math.max(lastLineY, it.y)
+              }
+            }
+            const fontSize = BATTLE_TRANSFORM_CUE.fontSize
+            const triW = Math.round(fontSize * 0.52)
+            const triH = Math.round(fontSize * 0.64)
+            const gap = BATTLE_TRANSFORM_CUE.gapPtToTri
+            const ptW = Math.ceil(measureTextWidth(pt, rulesStack, 'bold', fontSize)) + 4
+            /** Triangle tip flush to the rules box right edge. */
+            const triX = rules.x + rules.width - BATTLE_TRANSFORM_CUE.rulesEdgePad - triW
+            const ptX = triX - gap - ptW
+            /** Keep cue on the last-line band even when cue font ≫ rules line height. */
+            const y = lastLineY - Math.max(0, (fontSize - rulesLineHeight) / 2)
+            const cueFill = rulesInkOnPanel
+            return (
+              <Group listening={false}>
+                <Text
+                  text={pt}
+                  x={ptX}
+                  y={y}
+                  width={ptW}
+                  height={fontSize + 8}
+                  fontFamily={rulesStack}
+                  fontStyle="bold"
+                  fontSize={fontSize}
+                  fill={cueFill}
+                  listening={false}
+                />
+                <Shape
+                  x={triX}
+                  y={y + Math.max(0, (fontSize - triH) / 2)}
+                  width={triW}
+                  height={triH}
+                  listening={false}
+                  perfectDrawEnabled={false}
+                  sceneFunc={(ctx) => {
+                    const c = ctx as unknown as CanvasRenderingContext2D
+                    c.beginPath()
+                    c.moveTo(triW, triH / 2)
+                    c.lineTo(0, 0)
+                    c.lineTo(0, triH)
+                    c.closePath()
+                    c.fillStyle = cueFill
+                    c.fill()
+                  }}
+                />
+              </Group>
+            )
+          })()
+        : null}
+
       {!suppressTypeLineTextRendering && setIconImg && (
         <Group
           key={`custom-set-icon-${iconBoxS}`}
@@ -1648,7 +1810,7 @@ function TextIconsLayer() {
       )}
       </Group>
 
-      {supportsMetadataStrip && !supportsPreModernFooterLayout &&
+      {supportsMetadataStrip && !supportsPreModernFooterLayout && !battleCollectorStrip &&
         (() => {
         const setCode = String(set ?? '').trim().toUpperCase()
         const collector = String(collector_number ?? '').trim()
@@ -1699,6 +1861,73 @@ function TextIconsLayer() {
           </>
         )
         })()}
+      {supportsMetadataStrip && battleCollectorStrip
+        ? (() => {
+            const setCode = String(set ?? '').trim().toUpperCase()
+            const collector = String(collector_number ?? '').trim()
+            const rarityLetter = rarity ? rarity.charAt(0).toUpperCase() : ''
+            const line1 = [setCode, collector, rarityLetter].filter(Boolean).join(' • ')
+            const line2 = `${String(language || 'EN').toUpperCase()} • ${artist || ''}`.trim()
+            const line3 = resolveCardCopyright(copyright)
+            const strip = battleCollectorStrip
+            const lineH = Math.round(metadataFontSize * 1.25)
+            /**
+             * Left-edge collector: +90°; short run vertically centered on art box.
+             * Strip seat is already left-nudged in battleLayoutAuthority.
+             */
+            const artH = artRect.height
+            const run = Math.max(lineH * 8, Math.round(artH * 0.48))
+            const groupY = Math.round(artRect.y + (artH - run) / 2)
+            return (
+              <Group
+                x={strip.x + strip.width * 0.34}
+                y={groupY}
+                rotation={90}
+                listening={false}
+              >
+                <Text
+                  text={line1}
+                  x={0}
+                  y={-metadataFontSize}
+                  width={run}
+                  fontFamily={metadataStack}
+                  fontStyle={metadataFontStyle}
+                  fontSize={metadataFontSize}
+                  fill={metadataFill}
+                  opacity={1}
+                  letterSpacing={-0.2}
+                  listening={false}
+                />
+                <Text
+                  text={line2}
+                  x={0}
+                  y={-metadataFontSize + lineH}
+                  width={run}
+                  fontFamily={metadataStack}
+                  fontStyle={metadataFontStyle}
+                  fontSize={metadataFontSize}
+                  fill={metadataFill}
+                  opacity={1}
+                  letterSpacing={-0.2}
+                  listening={false}
+                />
+                <Text
+                  text={line3}
+                  x={0}
+                  y={-metadataFontSize + lineH * 2}
+                  width={run}
+                  fontFamily={metadataStack}
+                  fontStyle={metadataFontStyle}
+                  fontSize={metadataFontSize}
+                  fill={metadataFill}
+                  opacity={1}
+                  letterSpacing={-0.2}
+                  listening={false}
+                />
+              </Group>
+            )
+          })()
+        : null}
       {showPreModernPowerToughness &&
         (() => {
           const boxX = preModernTextBoxOuter?.x ?? rulesRect.x - BEVEL_INSET
@@ -1859,7 +2088,7 @@ function TextIconsLayer() {
             />
           ) : null}
         </>
-      ) : !supportsPreModernFooterLayout ? (
+      ) : !supportsPreModernFooterLayout && !battleCollectorStrip ? (
         <>
       <Text
         text={`${String(language || 'EN').toUpperCase()} • ${artist || ''}`.trim()}
@@ -1899,10 +2128,15 @@ function TextIconsLayer() {
         (() => {
           const canonical = normalizeRarity(rarity)
           const baseColor = RARITY_COLORS[canonical] ?? '#FFFFFF'
-          const centerX = STAGE_WIDTH / 2
-          const centerY = rulesInnerY + rulesInnerH + hologramYAdjust
-          const outerRadiusX = 60
-          const outerRadiusY = 35
+          const battleHolo = battleLayout ? getBattleHologramRect() : null
+          const centerX = battleHolo
+            ? battleHolo.x + battleHolo.width / 2
+            : STAGE_WIDTH / 2
+          const centerY = battleHolo
+            ? battleHolo.y + battleHolo.height / 2
+            : rulesInnerY + rulesInnerH + hologramYAdjust
+          const outerRadiusX = battleHolo ? battleHolo.width / 2 : 60
+          const outerRadiusY = battleHolo ? battleHolo.height / 2 : 35
           const innerRadiusX = outerRadiusX - 4
           const innerRadiusY = outerRadiusY - 4
 

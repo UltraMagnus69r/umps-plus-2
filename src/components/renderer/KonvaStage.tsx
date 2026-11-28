@@ -24,6 +24,7 @@ import TextureBorderLayer from './layers/TextureBorderLayer'
 import PkmnFrameLayer from './layers/PkmnFrameLayer'
 import SpaceGothicFrameLayer from './layers/SpaceGothicFrameLayer'
 import FrameLayer from './layers/FrameLayer'
+import BattleTypePlateLayer from './layers/BattleTypePlateLayer'
 import CrownLayer from './layers/CrownLayer'
 import NamePlateLayer from './layers/NamePlateLayer'
 import LandFullArtManaCircleLayer from './layers/LandFullArtManaCircleLayer'
@@ -34,7 +35,6 @@ import SpellTextBoxLayer from './layers/SpellTextBoxLayer'
 import PreModernRulesTextBoxLayer from './layers/PreModernRulesTextBoxLayer'
 import SagaClassChromeLayer from './layers/SagaClassChromeLayer'
 import PreparedChromeLayer from './layers/PreparedChromeLayer'
-import BattleChromeLayer from './layers/BattleChromeLayer'
 import TextIconsLayer from './layers/TextIconsLayer'
 import PlaneswalkerAbilitiesLayer from './layers/PlaneswalkerAbilitiesLayer'
 import SetSymbolLayer from './layers/SetSymbolLayer'
@@ -129,9 +129,8 @@ function KonvaStage({
   const { ref: containerRef, size } = useContainerSize<HTMLDivElement>()
   const landscapeStage = layoutCaps.usesLandscapeStage === true
   /**
-   * Battle Studio presentation: rotate portrait side-column +90° (CW) so the
-   * left name column becomes the top bar and name/rules read left-to-right.
-   * Export/print stay native portrait (no rotation).
+   * Battle Studio presentation helper (legacy flag). Landscape MotM is authored
+   * on a landscape stage; PNG export rotates 90° CCW to portrait in exportService.
    */
   const battlePresentation = battleStudioPresentationActive(activeLayout)
   const battleSize = getBattleStageSize()
@@ -301,18 +300,12 @@ function KonvaStage({
         {/* Hidden + clone: printable proxy only (Module 4.1); editor overlays remain. */}
         {!hiddenCloneChrome && (
           <>
-            {layoutCaps.supportsBattleChrome ? (
-              <>
-                {/* Center-column art; side-column chrome on top; set symbol at type head. */}
-                <ArtLayer />
-                <BattleChromeLayer />
-                <SetSymbolLayer />
-              </>
-            ) : layoutCaps.printOnlyStaticFrame ? (
+            {layoutCaps.printOnlyStaticFrame ? (
               /** PKMN basic lands — print-as-is frame PNG only (no art/text/chrome overlays). */
               <PkmnFrameLayer />
             ) : (
               <>
+                {/* Battle uses this same Standard / Modern stack (supportsBattleChrome is false). */}
                 <TextureBorderLayer />
                 <ArtLayer />
                 <PkmnFrameLayer />
@@ -326,6 +319,8 @@ function KonvaStage({
                 {showRulesTexture ? <RulesTextBoxTextureLayer /> : null}
                 {layoutCaps.supportsSpellTextBoxPanel ? <SpellTextBoxLayer /> : null}
                 {showBundledRulesPanel ? <PreModernRulesTextBoxLayer /> : null}
+                {/* Battle: type plate above rules parchment for clean MotM transition. */}
+                {layoutCaps.usesLandscapeStage ? <BattleTypePlateLayer /> : null}
                 {layoutCaps.supportsLandSecondaryArtInRulesRegion ? <LandSecondaryArtLayer /> : null}
                 {/* Rules bg (texture / parchment / plate) → watermark → rules text */}
                 <WatermarkLayer />
@@ -373,7 +368,7 @@ function KonvaStage({
           className="relative"
           aria-label={
             battlePresentation
-              ? 'Battle preview (rotated +90° for readability; export stays portrait)'
+              ? 'Battle preview (landscape MotM; PNG export rotates 90° CCW to portrait)'
               : undefined
           }
         >
@@ -398,7 +393,7 @@ function KonvaStage({
           className="relative shrink-0 overflow-hidden"
           aria-label={
             battlePresentation
-              ? 'Battle trim preview (rotated +90°; PNG export stays portrait)'
+              ? 'Battle trim preview (landscape MotM; PNG export rotates 90° CCW to portrait)'
               : 'Trim preview (matches PNG export without bleed)'
           }
         >

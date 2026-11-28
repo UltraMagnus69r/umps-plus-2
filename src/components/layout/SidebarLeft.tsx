@@ -1149,16 +1149,43 @@ export default function SidebarLeft({ inspectorSegment, flowStepId = null }: Sid
               ) : null}
 
               {shouldShowBattleDefenseControls(pdInput) ? (
-                <FieldRow label="Defense" layout="stacked">
-                  <input
-                    {...battleDefenseField}
-                    onBlur={commitState}
-                    className={INPUT_CLASS}
-                    placeholder="e.g., 6"
-                    aria-label="Battle defense"
-                    inputMode="numeric"
-                  />
-                </FieldRow>
+                <>
+                  <FieldRow label="Defense" layout="stacked">
+                    <input
+                      {...battleDefenseField}
+                      onBlur={commitState}
+                      className={INPUT_CLASS}
+                      placeholder="e.g., 6"
+                      aria-label="Battle defense"
+                      inputMode="numeric"
+                    />
+                  </FieldRow>
+                  <div className="grid w-full max-w-full grid-cols-1 gap-2 sm:grid-cols-2">
+                    <FieldRow label="Transform power" layout="stacked">
+                      <input
+                        {...powerField}
+                        onBlur={commitState}
+                        className={INPUT_CLASS}
+                        placeholder="e.g., 4"
+                        aria-label="Battle transform power"
+                        inputMode="numeric"
+                      />
+                    </FieldRow>
+                    <FieldRow label="Transform toughness" layout="stacked">
+                      <input
+                        {...toughnessField}
+                        onBlur={commitState}
+                        className={INPUT_CLASS}
+                        placeholder="e.g., 4"
+                        aria-label="Battle transform toughness"
+                        inputMode="numeric"
+                      />
+                    </FieldRow>
+                  </div>
+                  <div className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                    Back-face P/T draws as 4/4 ▶ at the rules right edge when both are set.
+                  </div>
+                </>
               ) : null}
 
               {shouldShowPreparedCoreInputs(pdInput) ? (

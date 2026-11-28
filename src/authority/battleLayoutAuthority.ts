@@ -1,297 +1,475 @@
 /**
- * Battle / Siege — portrait side-column face (Standard 1500×2100 trim).
- * Studio GT: Invasion of Zendikar as the user-attached portrait reference —
- * name left vertical, art = Modern inner-border + bottom extend, type mid-right, rules far-right,
- * collector bottom. Plates overlay (solid white / black stroke by default).
- * Studio preview rotates +90° (CW) for landscape readability; export stays portrait.
- * MotM landscape stack is legacy / play-rotated cousin only (not the data model).
- * Seats: media/battle-zendikar-compare/remeasure-2026-10-23.json native → 1500×2100.
+ * Battle / Siege — geometry authority.
+ * Plates/text = Standard / Modern M15 seats (unmoved — process step; may look odd).
+ * Outer border + art: Modern seats rotated 90° CW (swap W↔H, radii TL→TR→BR→BL),
+ * then seated on a **landscape** stage so the rotated footprint is not clipped.
+ * Inner-border fill not drawn. No MotM / Zendikar side-column.
  */
 import {
+  BEVEL_INSET,
   BLEED_PX,
-  getStandardLayoutGeometry,
+  INNER_BORDER_CORNER_RADIUS_MODERN,
   TRIM_CORNER_RADIUS_PX,
+  getStandardLayoutGeometry,
 } from './geometryAuthority'
+import { MODERN_DUMMY_INNER_BORDER_EXTRA_HEIGHT_PX } from './modernDummyLayoutAuthority'
 import type { LayoutId } from './layoutTaxonomy'
 import { isBattleLayout } from './layoutTaxonomy'
 
-/** Portrait trim — matches Standard card aspect (user ref 672×936, ~isotropic). */
-export const BATTLE_TRIM_WIDTH = 1500
-export const BATTLE_TRIM_HEIGHT = 2100
-export const BATTLE_STAGE_WIDTH = BATTLE_TRIM_WIDTH + 2 * BLEED_PX // 1650
-export const BATTLE_STAGE_HEIGHT = BATTLE_TRIM_HEIGHT + 2 * BLEED_PX // 2250
+/** Portrait trim — matches Standard / Modern (1500×2100) before 90° CW. */
+export const BATTLE_TRIM_WIDTH_PORTRAIT = 1500
+export const BATTLE_TRIM_HEIGHT_PORTRAIT = 2100
+/** @deprecated Alias — portrait trim width before rotate. */
+export const BATTLE_TRIM_WIDTH = BATTLE_TRIM_WIDTH_PORTRAIT
+/** @deprecated Alias — portrait trim height before rotate. */
+export const BATTLE_TRIM_HEIGHT = BATTLE_TRIM_HEIGHT_PORTRAIT
 
-/** Outer trim corners — Standard card silhouette (not Modern inner radii). */
-export const BATTLE_TRIM_CORNER_RADII = [
+/**
+ * Landscape stage after 90° CW: trim becomes 2100×1500 → stage 2250×1650.
+ * (Was portrait 1650×2250, which clipped the rotated border+art.)
+ */
+export const BATTLE_STAGE_WIDTH = BATTLE_TRIM_HEIGHT_PORTRAIT + 2 * BLEED_PX // 2250
+export const BATTLE_STAGE_HEIGHT = BATTLE_TRIM_WIDTH_PORTRAIT + 2 * BLEED_PX // 1650
+
+/** Pre-rotate trim radii (uniform). */
+export const BATTLE_TRIM_CORNER_RADII_BEFORE_ROTATE = [
   TRIM_CORNER_RADIUS_PX,
   TRIM_CORNER_RADIUS_PX,
   TRIM_CORNER_RADIUS_PX,
   TRIM_CORNER_RADIUS_PX,
 ] as const
-/**
- * Art / inner-face corners — uniform soften (Modern rect size/placement;
- * not Modern’s 175px PT bottoms, which scoop black into the side-column seats).
- */
-export const BATTLE_ART_CORNER_RADIUS_PX = 30
-export const BATTLE_ART_CORNER_RADII = [
-  BATTLE_ART_CORNER_RADIUS_PX,
-  BATTLE_ART_CORNER_RADIUS_PX,
-  BATTLE_ART_CORNER_RADIUS_PX,
-  BATTLE_ART_CORNER_RADIUS_PX,
-] as const
 
-/**
- * Studio preview only — rotate portrait side-column +90° (CW) so the left name
- * column reads as a top bar (MotM-like landscape presentation). Export/print stay
- * native portrait; see `battleStudioPresentationActive`.
- */
+/** Pre-rotate Modern inner-border / art radii (TL/TR 30, BR/BL 175). */
+export const BATTLE_ART_CORNER_RADII_BEFORE_ROTATE = INNER_BORDER_CORNER_RADIUS_MODERN
+
+/** @deprecated Presentation rotate retired with side-column chrome. */
 export const BATTLE_STUDIO_PRESENTATION_ROTATION_DEG = 90
 
-export type BattleStageRect = { x: number; y: number; width: number; height: number }
+/** @deprecated MotM left-tangent hack — unused. */
+export const BATTLE_LEFT_CORNER_TANGENT_EXTRA_PX = 0
 
-/** Portrait trim-norm (0–1 of 1500×2100) → stage px. */
-function n(rect: { x: number; y: number; w: number; h: number }): BattleStageRect {
+export type BattleStageRect = { x: number; y: number; width: number; height: number }
+export type BattleCornerRadii = readonly [number, number, number, number]
+
+/**
+ * Swap W↔H and keep the same center (90° CW / CCW box geometry without a matrix).
+ */
+export function rotateBattleRect90CwAboutCenter(rect: BattleStageRect): BattleStageRect {
+  const cx = rect.x + rect.width / 2
+  const cy = rect.y + rect.height / 2
+  const width = rect.height
+  const height = rect.width
   return {
-    x: Math.round(rect.x * BATTLE_TRIM_WIDTH + BLEED_PX),
-    y: Math.round(rect.y * BATTLE_TRIM_HEIGHT + BLEED_PX),
-    width: Math.round(rect.w * BATTLE_TRIM_WIDTH),
-    height: Math.round(rect.h * BATTLE_TRIM_HEIGHT),
+    x: Math.round(cx - width / 2),
+    y: Math.round(cy - height / 2),
+    width,
+    height,
   }
 }
 
 /**
- * Side-column FACE — native user-ref seats mapped to 1500×2100 (anisotropy ≈ 0.995).
- * Stage = trim + BLEED 75. Art = Modern inner-border + BATTLE_ART_BOTTOM_EXTEND_PX
- * toward portrait bottom (Studio +90° CW → presentation left).
- * Plates: prior +20px toward that edge, then shortened 20px from the same edge
- * (presentation-left moves right; portrait bottom edge moves up).
- * Art bottom aligned to user red-line target (annotation → stage Y ≈ 2068).
+ * 90° CW: each corner radius moves one step TL→TR→BR→BL
+ * (newTL=oldBL, newTR=oldTL, newBR=oldTR, newBL=oldBR).
+ * Former bottom becomes the new left edge.
  */
-/** Nudge plates toward portrait bottom (= presentation left under +90° CW). */
-const PLATE_TOWARD_BOTTOM_PX = 20
+export function cycleBattleCornerRadii90Cw(radii: BattleCornerRadii): BattleCornerRadii {
+  const [tl, tr, br, bl] = radii
+  return [bl, tl, tr, br]
+}
+
+function translateBattleRect(rect: BattleStageRect, dx: number, dy: number): BattleStageRect {
+  return {
+    x: Math.round(rect.x + dx),
+    y: Math.round(rect.y + dy),
+    width: rect.width,
+    height: rect.height,
+  }
+}
+
 /**
- * Shorten name / type / rules from portrait bottom (= presentation left):
- * height −20 with top y unchanged — left edges of the landscape bars move right 20px.
+ * Offset that seats a portrait-stage rect (after 90° CW about portrait center)
+ * onto the landscape Battle stage with trim at (BLEED, BLEED).
  */
-const PLATE_SHORTEN_FROM_BOTTOM_PX = 20
-const PLATE_HEIGHT_PX = 1873 - PLATE_SHORTEN_FROM_BOTTOM_PX
+export function getBattlePortraitToLandscapeOffset(): { dx: number; dy: number } {
+  const portraitTrim = getBattleTrimRectBeforeRotate()
+  const rotatedOnPortrait = rotateBattleRect90CwAboutCenter(portraitTrim)
+  const landscapeTrim = {
+    x: BLEED_PX,
+    y: BLEED_PX,
+    width: BATTLE_TRIM_HEIGHT_PORTRAIT,
+    height: BATTLE_TRIM_WIDTH_PORTRAIT,
+  }
+  return {
+    dx: landscapeTrim.x - rotatedOnPortrait.x,
+    dy: landscapeTrim.y - rotatedOnPortrait.y,
+  }
+}
+
+/** Drawn Battle trim radii after 90° CW (still uniform). */
+export const BATTLE_TRIM_CORNER_RADII = cycleBattleCornerRadii90Cw(BATTLE_TRIM_CORNER_RADII_BEFORE_ROTATE)
+
+/** Drawn Battle art radii after 90° CW. */
+export const BATTLE_ART_CORNER_RADII = cycleBattleCornerRadii90Cw(BATTLE_ART_CORNER_RADII_BEFORE_ROTATE)
+export const BATTLE_ART_CORNER_RADIUS_PX = BATTLE_ART_CORNER_RADII[0]
+
 /**
- * Grow art aperture toward portrait bottom (additive on that edge only).
- * 106 = red-line X in user-red-line-art-target.png → stage Y 2068 (inner 1840 + 106).
+ * Battle no longer owns a separate chrome layer — Studio uses the Standard / Modern
+ * (modernDummy) stack. Kept for taxonomy callers; always false.
  */
-export const BATTLE_ART_BOTTOM_EXTEND_PX = 106
-
-const FACE = {
-  /** Bottom horizontal collector / legal band. */
-  collector: { x: 58 / 1500, y: 1932 / 2100, w: 1384 / 1500, h: 166 / 2100 },
-  /** Tall left name plate. */
-  name: {
-    x: 58 / 1500,
-    y: (58 + PLATE_TOWARD_BOTTOM_PX) / 2100,
-    w: 141 / 1500,
-    h: PLATE_HEIGHT_PX / 2100,
-  },
-  /**
-   * Mana cluster — top of name strip.
-   * Pips rotate −90° with name (cost order reads bottom→top toward the crown).
-   */
-  mana: { x: 71 / 1500, y: (80 + PLATE_TOWARD_BOTTOM_PX) / 2100, w: 116 / 1500, h: 160 / 2100 },
-  /**
-   * DFC / transform — bottom of name strip, clear of title glyphs.
-   * Seat sits in the plate footer so name run ends above this badge.
-   */
-  transform: {
-    x: 80 / 1500,
-    y: (1835 + PLATE_TOWARD_BOTTOM_PX - PLATE_SHORTEN_FROM_BOTTOM_PX) / 2100,
-    w: 96 / 1500,
-    h: 96 / 2100,
-  },
-  /**
-   * Legacy center-column measure (chrome gap only) — art no longer clips to this.
-   * Kept for MotM cross-check / docs; getBattleArtRect uses Modern inner + bottom extend.
-   */
-  artColumn: { x: 201 / 1500, y: 58 / 2100, w: 656 / 1500, h: 1873 / 2100 },
-  /** Narrow type column left of rules. */
-  type: {
-    x: 857 / 1500,
-    y: (58 + PLATE_TOWARD_BOTTOM_PX) / 2100,
-    w: 145 / 1500,
-    h: PLATE_HEIGHT_PX / 2100,
-  },
-  /** Set symbol — near top of type column. */
-  setSymbol: {
-    x: 893 / 1500,
-    y: (76 + PLATE_TOWARD_BOTTOM_PX) / 2100,
-    w: 94 / 1500,
-    h: 94 / 2100,
-  },
-  /** Far-right rules column. */
-  rules: {
-    x: 1002 / 1500,
-    y: (58 + PLATE_TOWARD_BOTTOM_PX) / 2100,
-    w: 442 / 1500,
-    h: PLATE_HEIGHT_PX / 2100,
-  },
-  /** Defense shield — top-right of rules (−90° with side-column text). */
-  defense: {
-    x: 1320 / 1500,
-    y: (70 + PLATE_TOWARD_BOTTOM_PX) / 2100,
-    w: 120 / 1500,
-    h: 120 / 2100,
-  },
-  /** Back-face P/T cue — beside defense inside rules (−90°). */
-  backFacePT: {
-    x: 1220 / 1500,
-    y: (78 + PLATE_TOWARD_BOTTOM_PX) / 2100,
-    w: 90 / 1500,
-    h: 110 / 2100,
-  },
-  /**
-   * Optional MotM security stamp — mid-height on art under type seam.
-   * Not present on Uncommon Zendikar; keep for rare/mythic / toggle.
-   */
-  hologram: {
-    x: 201 / 1500 - 68 / 1500 / 2,
-    y: 58 / 2100 + 1873 / 2100 / 2 - 110 / 2100 / 2,
-    w: 68 / 1500,
-    h: 110 / 2100,
-  },
-} as const
-
-/*
- * Legacy MotM landscape FACE (2100×1500 play-rotated) — kept for reference only.
- * Not used as Studio default.
- *
- * collector: { x: 8/2100, y: 91/1500, w: 202/2100, h: 1319/1500 }
- * name: { x: 218/2100, y: 58/1500, w: 1823/2100, h: 141/1500 }
- * transform: { x: 218/2100, y: 58/1500, w: 141/2100, h: 141/1500 }
- * mana: { x: 1793/2100, y: 77/1500, w: 222/2100, h: 105/1500 }
- * art: { x: 218/2100, y: 58/1500, w: 1823/2100, h: 1383/1500 }
- * type: { x: 218/2100, y: 866/1500, w: 1823/2100, h: 135/1500 }
- * rules: { x: 218/2100, y: 1001/1500, w: 1823/2100, h: 441/1500 }
- * defense: { x: 1894/2100, y: 1319/1500, w: 133/2100, h: 133/1500 }
- * backFacePT: { x: 1787/2100, y: 1313/1500, w: 105/2100, h: 48/1500 }
- */
-
-/** @deprecated MotM left-tangent hack — unused on portrait side-column. */
-export const BATTLE_LEFT_CORNER_TANGENT_EXTRA_PX = 0
-
-export function layoutUsesBattleChrome(layout: Partial<LayoutId> | null | undefined): boolean {
-  return isBattleLayout(layout)
+export function layoutUsesBattleChrome(_layout: Partial<LayoutId> | null | undefined): boolean {
+  return false
 }
 
 export function getBattleStageSize(): { width: number; height: number } {
   return { width: BATTLE_STAGE_WIDTH, height: BATTLE_STAGE_HEIGHT }
 }
 
+export function getBattleBleedRect(): BattleStageRect {
+  return { x: 0, y: 0, width: BATTLE_STAGE_WIDTH, height: BATTLE_STAGE_HEIGHT }
+}
+
 /**
- * Exact Standard Modern inner-border (seat + size) before Battle bottom extend.
+ * Pre-rotate Modern inner-border stage rect (canonical + modernDummy bottom extend).
  */
-export function getBattleModernInnerBorderRect(): BattleStageRect {
+export function getBattleModernInnerBorderRectBeforeRotate(): BattleStageRect {
   const g = getStandardLayoutGeometry()
   return {
     x: g.innerX,
     y: g.innerY,
     width: g.innerW,
-    height: g.innerH,
+    height: g.innerH + MODERN_DUMMY_INNER_BORDER_EXTRA_HEIGHT_PX,
   }
 }
 
 /**
- * Art aperture — Modern inner-border + BATTLE_ART_BOTTOM_EXTEND_PX toward portrait
- * bottom (presentation left under Studio +90° CW). Top/left/right unchanged.
- * ArtLayer cover-fills + clips this; chrome evenodd hole matches; plates overlay.
+ * Drawn Battle art / former-inner-border aperture after 90° CW, seated on landscape stage.
+ */
+export function getBattleModernInnerBorderRect(): BattleStageRect {
+  const rotated = rotateBattleRect90CwAboutCenter(getBattleModernInnerBorderRectBeforeRotate())
+  const { dx, dy } = getBattlePortraitToLandscapeOffset()
+  return translateBattleRect(rotated, dx, dy)
+}
+
+/** @deprecated No separate Battle art bottom extend. */
+export const BATTLE_ART_BOTTOM_EXTEND_PX = 0
+
+/** Studio presentation rotate — permanently off (portrait Standard / Modern baseline). */
+export function battleStudioPresentationActive(
+  _layout: Partial<LayoutId> | null | undefined,
+): boolean {
+  return false
+}
+
+/**
+ * Zendikar-measured MotM landscape stack seats (Invasion of Zendikar, stage 2250×1650).
+ * Outer border + art stay on the rotated landscape aperture; only chrome plates use these.
+ * Source: media/battle-zendikar-compare/zendikar-measurements.json
+ */
+const ZENDIKAR_FACE = {
+  name: { x: 293, y: 133, width: 1823, height: 141 },
+  transform: { x: 293, y: 133, width: 141, height: 141 },
+  mana: { x: 1868, y: 152, width: 222, height: 105 },
+  type: { x: 293, y: 941, width: 1823, height: 135 },
+  setSymbol: { x: 2009, y: 957, width: 91, height: 101 },
+  rules: { x: 293, y: 1076, width: 1823, height: 441 },
+  defense: { x: 1969, y: 1394, width: 133, height: 133 },
+  backFacePT: { x: 1862, y: 1388, width: 105, height: 48 },
+  /** Left black-border strip; collector text draws at −90° (90° left). */
+  collector: { x: 83, y: 166, width: 202, height: 1319 },
+} as const satisfies Record<string, BattleStageRect>
+
+/** Seat polish (relative MotM stack; absolute seats remapped into safe face). */
+const BATTLE_ART_RIGHT_EXTEND_PX = 100
+const BATTLE_RULES_BOTTOM_EXTEND_PX = 20
+const BATTLE_COLLECTOR_LEFT_NUDGE_PX = 14
+/** MotM stack (name/type/rules/defense/holo) — slide left together. */
+const BATTLE_STACK_LEFT_NUDGE_PX = 15
+const BATTLE_HOLOGRAM_W = 120
+const BATTLE_HOLOGRAM_H = 70
+/**
+ * Inset from geometric trim for the drawn outer border + MotM face.
+ * Keeps corners/collector/star fully inside the bleed-off crop (trim AABB).
+ */
+export const BATTLE_FACE_INSET_PX = 26
+/**
+ * MotM art/collector intentionally sit a few px past geometric trim.
+ * Source-face pads absorb that so the uniform remap lands inside drawn trim.
+ */
+const BATTLE_SOURCE_OVERFLOW_LEFT_PX = 6
+const BATTLE_SOURCE_OVERFLOW_TOP_PX = 5
+
+function nudgeBattleStackX(rect: BattleStageRect): BattleStageRect {
+  return { ...rect, x: rect.x - BATTLE_STACK_LEFT_NUDGE_PX }
+}
+
+/**
+ * Geometric landscape trim (BLEED inset) — crop math / bleed continuity.
+ * Prefer {@link getBattleDrawnTrimRect} for the painted outer border.
+ */
+export function getBattleGeometricTrimRect(): BattleStageRect {
+  const rotated = rotateBattleRect90CwAboutCenter(getBattleTrimRectBeforeRotate())
+  const { dx, dy } = getBattlePortraitToLandscapeOffset()
+  return translateBattleRect(rotated, dx, dy)
+}
+
+/**
+ * Painted outer-border seat — geometric trim inset so bleed-off PNG keeps
+ * full rounded corners and chrome (art/plates/collector/star stay inside).
+ */
+export function getBattleDrawnTrimRect(): BattleStageRect {
+  const t = getBattleGeometricTrimRect()
+  const i = BATTLE_FACE_INSET_PX
+  return {
+    x: t.x + i,
+    y: t.y + i,
+    width: Math.max(1, t.width - 2 * i),
+    height: Math.max(1, t.height - 2 * i),
+  }
+}
+
+/**
+ * Authoring AABB for MotM seats (geometric trim expanded by known MotM overflow).
+ * Uniform map of this box → drawn trim keeps relative layout and clears bleed-off.
+ */
+export function getBattleMotmSourceFaceRect(): BattleStageRect {
+  const geo = getBattleGeometricTrimRect()
+  const left = BATTLE_SOURCE_OVERFLOW_LEFT_PX
+  const top = BATTLE_SOURCE_OVERFLOW_TOP_PX
+  return {
+    x: geo.x - left,
+    y: geo.y - top,
+    width: geo.width + left,
+    height: geo.height + top,
+  }
+}
+
+/** Map a MotM seat into the drawn (inset) face, preserving relative layout. */
+export function mapBattleSeatToSafeFace(seat: BattleStageRect): BattleStageRect {
+  const from = getBattleMotmSourceFaceRect()
+  const to = getBattleDrawnTrimRect()
+  const sx = to.width / from.width
+  const sy = to.height / from.height
+  return {
+    x: to.x + (seat.x - from.x) * sx,
+    y: to.y + (seat.y - from.y) * sy,
+    width: seat.width * sx,
+    height: seat.height * sy,
+  }
+}
+
+/**
+ * Art aperture — landscape Modern seat, extended rightward for MotM fill,
+ * then remapped into the safe face so bleed-off does not clip it.
  */
 export function getBattleArtRect(): BattleStageRect {
-  const r = getBattleModernInnerBorderRect()
-  return {
-    x: r.x,
-    y: r.y,
-    width: r.width,
-    height: r.height + BATTLE_ART_BOTTOM_EXTEND_PX,
+  const base = getBattleModernInnerBorderRect()
+  const raw: BattleStageRect = {
+    ...base,
+    width: base.width + BATTLE_ART_RIGHT_EXTEND_PX,
   }
+  return mapBattleSeatToSafeFace(raw)
 }
 
-/**
- * Art / chrome-hole aperture (stage px) — same as getBattleArtRect.
- */
+/** Same seat as art for Battle (inner-border chrome itself is not drawn). */
 export function getBattleInnerBorderRect(): BattleStageRect {
   return getBattleArtRect()
 }
 
-/** True when Studio should present Battle rotated for readability (not export). */
-export function battleStudioPresentationActive(
-  layout: Partial<LayoutId> | null | undefined,
-): boolean {
-  return isBattleLayout(layout)
+/**
+ * Name-plate outer top (inner − BEVEL) should match art top.
+ * Contract stores the *inner* seat, so nudge inner down by BEVEL_INSET.
+ * Uses pre-map art so name stays flush with the unscaled aperture, then maps.
+ */
+function battleNameRawRect(): BattleStageRect {
+  const art = getBattleModernInnerBorderRect()
+  const artTop = art.y + BEVEL_INSET
+  const dy = artTop - ZENDIKAR_FACE.name.y
+  return nudgeBattleStackX({ ...ZENDIKAR_FACE.name, y: ZENDIKAR_FACE.name.y + dy })
 }
 
 export function getBattleNameRect(): BattleStageRect {
-  return n(FACE.name)
+  return mapBattleSeatToSafeFace(battleNameRawRect())
 }
 
 export function getBattleManaRect(): BattleStageRect {
-  return n(FACE.mana)
+  const art = getBattleModernInnerBorderRect()
+  const artTop = art.y + BEVEL_INSET
+  const dy = artTop - ZENDIKAR_FACE.name.y
+  return mapBattleSeatToSafeFace(
+    nudgeBattleStackX({ ...ZENDIKAR_FACE.mana, y: ZENDIKAR_FACE.mana.y + dy }),
+  )
 }
 
+/** Transform / DFC mark at left of Zendikar name plate. */
 export function getBattleTransformRect(): BattleStageRect {
-  return n(FACE.transform)
+  const art = getBattleModernInnerBorderRect()
+  const artTop = art.y + BEVEL_INSET
+  const dy = artTop - ZENDIKAR_FACE.name.y
+  return mapBattleSeatToSafeFace(
+    nudgeBattleStackX({ ...ZENDIKAR_FACE.transform, y: ZENDIKAR_FACE.transform.y + dy }),
+  )
 }
 
 export function getBattleTypeRect(): BattleStageRect {
-  return n(FACE.type)
+  return mapBattleSeatToSafeFace(nudgeBattleStackX({ ...ZENDIKAR_FACE.type }))
 }
 
+/** Set symbol on the type line (Zendikar measure). */
 export function getBattleSetSymbolRect(): BattleStageRect {
-  return n(FACE.setSymbol)
+  return mapBattleSeatToSafeFace(nudgeBattleStackX({ ...ZENDIKAR_FACE.setSymbol }))
 }
 
+/** Rules panel — Zendikar seat, +20px height stretched downward. */
 export function getBattleRulesRect(): BattleStageRect {
-  return n(FACE.rules)
+  return mapBattleSeatToSafeFace(
+    nudgeBattleStackX({
+      ...ZENDIKAR_FACE.rules,
+      height: ZENDIKAR_FACE.rules.height + BATTLE_RULES_BOTTOM_EXTEND_PX,
+    }),
+  )
 }
 
+/** Defense star seat — bottom-right of rules; tracks rules bottom extend. */
 export function getBattleDefenseRect(): BattleStageRect {
-  return n(FACE.defense)
+  return mapBattleSeatToSafeFace(
+    nudgeBattleStackX({
+      ...ZENDIKAR_FACE.defense,
+      y: ZENDIKAR_FACE.defense.y + BATTLE_RULES_BOTTOM_EXTEND_PX,
+    }),
+  )
 }
 
-/** Back-face power/toughness cue seat (beside defense). */
-export function getBattleBackFacePTRect(): BattleStageRect {
-  return n(FACE.backFacePT)
-}
+/**
+ * MotM transform cue (4/4 ▶) — 2× prior size. Triangle tip pins to the rules
+ * box right edge; rules text wraps left of this gutter and never covers the cue.
+ */
+export const BATTLE_TRANSFORM_CUE = {
+  /** Stage font for "4/4" — 2× prior MotM cue (~34 → 68+). */
+  fontSize: 72,
+  gapPtToTri: 10,
+  /** Triangle tip flush to the rules panel's right edge. */
+  rulesEdgePad: 2,
+  /** Air between rules text column and the "4/4" ink. */
+  textToCuePad: 18,
+} as const
 
-export function getBattleCollectorRect(): BattleStageRect {
-  return n(FACE.collector)
-}
+/** Gutter for 2× "4/4 ▶" + pads; rules autofit/wrap stop before this band. */
+export const BATTLE_TRANSFORM_CUE_GUTTER_PX = 260
 
-export function getBattleHologramRect(): BattleStageRect {
-  return n(FACE.hologram)
-}
+/** MotM rules text insets — shared by autofit and the transform cue seat. */
+export const BATTLE_RULES_TEXT_INSETS = {
+  top: 22,
+  left: 32,
+  /**
+   * Clears BR defense star + hologram. Official MotM keeps air under "shuffle."
+   * before the star/holo band.
+   */
+  bottom: 128,
+  /**
+   * Right gutter holds the 2× transform cue (arrow at rules right edge).
+   * Autofit/wrap use this so oracle never paints over 4/4 ▶.
+   */
+  right: BATTLE_TRANSFORM_CUE_GUTTER_PX,
+} as const
 
-export function getBattleTrimRect(): BattleStageRect {
+/**
+ * Content seat inside the rules parchment (stage px). Autofit targets this rect;
+ * transform cue occupies the reserved right gutter (never under rules ink).
+ */
+export function getBattleRulesTextContentRect(): BattleStageRect {
+  const rules = getBattleRulesRect()
+  const { top, left, bottom, right } = BATTLE_RULES_TEXT_INSETS
   return {
-    x: BLEED_PX,
-    y: BLEED_PX,
-    width: BATTLE_TRIM_WIDTH,
-    height: BATTLE_TRIM_HEIGHT,
+    x: rules.x + left,
+    y: rules.y + top,
+    width: Math.max(200, rules.width - left - right),
+    height: Math.max(90, rules.height - top - bottom),
   }
 }
 
-/** Outer trim corner radii (TL, TR, BR, BL) — Standard Modern. */
-export function getBattleTrimCornerRadii(): readonly [number, number, number, number] {
+/**
+ * Fallback seat for the MotM transform cue (TextIcons prefers live last-line Y).
+ * Width spans the reserved right gutter; arrow pins to the rules right edge.
+ */
+export function getBattleBackFacePTRect(): BattleStageRect {
+  const rules = getBattleRulesRect()
+  const content = getBattleRulesTextContentRect()
+  const height = Math.round(BATTLE_TRANSFORM_CUE.fontSize * 1.15)
+  return {
+    x: content.x + content.width + BATTLE_TRANSFORM_CUE.textToCuePad,
+    y: Math.round(content.y + content.height - height - 4),
+    width: Math.max(
+      80,
+      rules.x + rules.width - BATTLE_TRANSFORM_CUE.rulesEdgePad - (content.x + content.width),
+    ),
+    height,
+  }
+}
+
+/**
+ * Left vertical collector strip — nudged left, vertically centered on art box.
+ * Text draw uses +90° rotation on this strip. Remapped into the safe face.
+ */
+export function getBattleCollectorRect(): BattleStageRect {
+  const artRaw = {
+    ...getBattleModernInnerBorderRect(),
+    width: getBattleModernInnerBorderRect().width + BATTLE_ART_RIGHT_EXTEND_PX,
+  }
+  const col: BattleStageRect = {
+    x: ZENDIKAR_FACE.collector.x - BATTLE_COLLECTOR_LEFT_NUDGE_PX,
+    y: Math.round(artRaw.y + (artRaw.height - ZENDIKAR_FACE.collector.height) / 2),
+    width: ZENDIKAR_FACE.collector.width,
+    height: ZENDIKAR_FACE.collector.height,
+  }
+  return mapBattleSeatToSafeFace(col)
+}
+
+/** Hologram oval centered on the bottom edge of the rules box. */
+export function getBattleHologramRect(): BattleStageRect {
+  const rules = getBattleRulesRect()
+  return {
+    x: Math.round(rules.x + rules.width / 2 - BATTLE_HOLOGRAM_W / 2),
+    y: Math.round(rules.y + rules.height - BATTLE_HOLOGRAM_H / 2),
+    width: BATTLE_HOLOGRAM_W,
+    height: BATTLE_HOLOGRAM_H,
+  }
+}
+
+/** Pre-rotate portrait trim (Standard Modern seat on portrait stage). */
+export function getBattleTrimRectBeforeRotate(): BattleStageRect {
+  return {
+    x: BLEED_PX,
+    y: BLEED_PX,
+    width: BATTLE_TRIM_WIDTH_PORTRAIT,
+    height: BATTLE_TRIM_HEIGHT_PORTRAIT,
+  }
+}
+
+/**
+ * Drawn outer-border / trim on the Battle landscape stage — inset safe face so
+ * bleed-off crop keeps full rounded corners (geometric trim stays at BLEED).
+ */
+export function getBattleTrimRect(): BattleStageRect {
+  return getBattleDrawnTrimRect()
+}
+
+export function getBattleTrimCornerRadii(): BattleCornerRadii {
   return BATTLE_TRIM_CORNER_RADII
 }
 
-/** Art / inner-face corner radii — Standard Modern inner-border radii. */
-export function getBattleInnerBorderCornerRadii(): readonly [number, number, number, number] {
+export function getBattleInnerBorderCornerRadii(): BattleCornerRadii {
   return BATTLE_ART_CORNER_RADII
 }
 
-/** @deprecated No left-tangent extra on portrait; equals top art corner radius. */
 export function getBattleLeftCornerHorizontalRadius(): number {
   return BATTLE_ART_CORNER_RADIUS_PX
 }
 
-/** Default Siege reminder (Scryfall / oracle). */
+/** True when layout is Battle family (taxonomy only; chrome flag is separate). */
+export function isBattleFamilyLayout(layout: Partial<LayoutId> | null | undefined): boolean {
+  return isBattleLayout(layout)
+}
+
 export const BATTLE_SIEGE_DEFAULT_REMINDER =
   "(As a Siege enters, choose an opponent to protect it. You and others can attack it. When it's defeated, exile it, then cast it transformed.)"
 
@@ -299,7 +477,6 @@ export function normalizeBattleDefense(value: unknown): string {
   return String(value ?? '').trim()
 }
 
-/** Format back-face P/T cue when both sides are present (e.g. "4/4"). */
 export function formatBattleBackFacePT(power: unknown, toughness: unknown): string {
   const p = String(power ?? '').trim()
   const t = String(toughness ?? '').trim()

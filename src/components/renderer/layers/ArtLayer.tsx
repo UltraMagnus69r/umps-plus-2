@@ -1,12 +1,8 @@
 import { memo, useCallback, useEffect, useRef } from 'react'
-import { Group, Image, Layer, Shape } from 'react-konva'
+import { Group, Image, Layer, Rect } from 'react-konva'
 import type Konva from 'konva'
 import { shallow } from 'zustand/shallow'
-import {
-  clampArtPlacementOffsets,
-  getCoverZoomMultiplier,
-} from '../../../authority/artPlacementAuthority'
-import { getBattleArtRect } from '../../../authority/battleLayoutAuthority'
+import { clampArtPlacementOffsets } from '../../../authority/artPlacementAuthority'
 import {
   getActiveLayoutCapabilitiesFromState,
   getActiveLayoutArtRectFromState,
@@ -14,7 +10,11 @@ import {
 import { getPlaneswalkerModernV2ArtInnerRect } from '../../../authority/planeswalkerModernV2LayoutAuthority'
 import { useKonvaPublicImage } from '../../../hooks/useKonvaPublicImage'
 import { useCardStore } from '../../../store/useCardStore'
-import type { LayoutId } from '../../../authority/layoutTaxonomy'
+import {
+  getBattleArtRect,
+  getBattleInnerBorderCornerRadii,
+} from '../../../authority/battleLayoutAuthority'
+import { isBattleLayout, type LayoutId } from '../../../authority/layoutTaxonomy'
 import { addBattleArtInnerClipPath } from './battleArtPath'
 import { addPlaneswalkerModernV2ArtInnerClipPath } from './planeswalkerModernV2ArtPath'
 
@@ -36,6 +36,8 @@ type ArtDragSession = {
  *
  * Art reposition uses custom pointer-delta drag (not Konva `draggable`) so CSS preview
  * pan/zoom on StudioCanvas cannot snap the image origin under the cursor.
+ *
+ * Battle: art fills the Modern inner-border aperture (same radii); plates stay M15.
  */
 function ArtLayer() {
   const {
@@ -61,16 +63,13 @@ function ArtLayer() {
     cardData: { layout: activeLayout },
   })
   const modernV2Layout = capabilities.supportsPlaneswalkerModernV2Layout
-  const battleLayout = capabilities.supportsBattleChrome === true
-  /** Battle: Modern inner-face aperture (same as chrome ring hole; plates overlay). */
+  const battleLayout = isBattleLayout(activeLayout)
   const artR = modernV2Layout
     ? getPlaneswalkerModernV2ArtInnerRect()
-    : battleLayout
-      ? getBattleArtRect()
-      : getActiveLayoutArtRectFromState({
-          currentLayout,
-          cardData: { layout: activeLayout },
-        })
+    : getActiveLayoutArtRectFromState({
+        currentLayout,
+        cardData: { layout: activeLayout },
+      })
   const artInnerX = artR.x
   const artInnerY = artR.y
   const artInnerW = artR.width
@@ -97,20 +96,10 @@ function ArtLayer() {
 
   const pinchRef = useRef<{ distance: number; zoom: number } | null>(null)
 
-  const battleCoverMinZoom = useCallback(() => {
-    if (!battleLayout || !artImg) return 1
-    return getCoverZoomMultiplier({
-      imageWidth: artImg.width,
-      imageHeight: artImg.height,
-      bounds: { x: artInnerX, y: artInnerY, width: artInnerW, height: artInnerH },
-    })
-  }, [artImg, artInnerH, artInnerW, artInnerX, artInnerY, battleLayout])
-
   const applyArtZoom = useCallback(
     (nextZoom: number, commit: boolean) => {
       const state = useCardStore.getState()
-      const minZ = battleCoverMinZoom()
-      const zoom = Math.min(4, Math.max(minZ, nextZoom))
+      const zoom = Math.min(4, Math.max(1, nextZoom))
       if (!artImg) {
         state.setManualArtPlacement({ artZoom: zoom })
         if (commit) state.commitState()
@@ -123,7 +112,7 @@ function ArtLayer() {
         artZoom: zoom,
         artOffsetX: state.cardData.artOffsetX ?? 0,
         artOffsetY: state.cardData.artOffsetY ?? 0,
-        minZoom: minZ,
+        minZoom: 1,
       })
       state.setManualArtPlacement({
         artZoom: zoom,
@@ -132,7 +121,7 @@ function ArtLayer() {
       })
       if (commit) state.commitState()
     },
-    [artImg, artInnerH, artInnerW, artInnerX, artInnerY, battleCoverMinZoom],
+    [artImg, artInnerH, artInnerW, artInnerX, artInnerY],
   )
 
   useEffect(() => {
@@ -146,16 +135,7 @@ function ArtLayer() {
   }, [applyArtZoom])
 
   const baseScale = artInnerW / (artImg?.width ?? 1)
-  /** Battle: never letterbox — zoom at least cover so art fills the aperture. */
-  const minCoverZoom =
-    battleLayout && artImg
-      ? getCoverZoomMultiplier({
-          imageWidth: artImg.width,
-          imageHeight: artImg.height,
-          bounds: { x: artInnerX, y: artInnerY, width: artInnerW, height: artInnerH },
-        })
-      : 1
-  const zoom = Math.max(minCoverZoom, artZoom ?? 1)
+  const zoom = Math.max(1, artZoom ?? 1)
   const scale = baseScale * zoom
   const dispW = (artImg?.width ?? 0) * scale
   const dispH = (artImg?.height ?? 0) * scale
@@ -166,8 +146,7 @@ function ArtLayer() {
     (ox: number, oy: number, nextZoom?: number) => {
       const node = artNodeRef.current
       if (!node || !artImg) return
-      const minZ = battleCoverMinZoom()
-      const z = Math.max(minZ, nextZoom ?? useCardStore.getState().cardData.artZoom ?? 1)
+      const z = Math.max(1, nextZoom ?? useCardStore.getState().cardData.artZoom ?? 1)
       const s = (artInnerW / artImg.width) * z
       const dw = artImg.width * s
       const dh = artImg.height * s
@@ -178,7 +157,7 @@ function ArtLayer() {
       })
       node.getLayer()?.batchDraw()
     },
-    [artImg, artInnerCx, artInnerCy, artInnerW, battleCoverMinZoom],
+    [artImg, artInnerCx, artInnerCy, artInnerW],
   )
 
   const beginArtDrag = useCallback(
@@ -228,15 +207,14 @@ function ArtLayer() {
 
       const nextX = drag.originOffsetX + (e.clientX - drag.startClientX) * drag.designPerClientX
       const nextY = drag.originOffsetY + (e.clientY - drag.startClientY) * drag.designPerClientY
-      const minZ = battleCoverMinZoom()
       const clamped = clampArtPlacementOffsets({
         imageWidth: artImg.width,
         imageHeight: artImg.height,
         bounds: { x: artInnerX, y: artInnerY, width: artInnerW, height: artInnerH },
-        artZoom: Math.max(minZ, useCardStore.getState().cardData.artZoom ?? 1),
+        artZoom: Math.max(1, useCardStore.getState().cardData.artZoom ?? 1),
         artOffsetX: nextX,
         artOffsetY: nextY,
-        minZoom: minZ,
+        minZoom: 1,
       })
       syncNodeFromOffsets(clamped.artOffsetX, clamped.artOffsetY)
       useCardStore.getState().setManualArtPlacement({
@@ -260,24 +238,27 @@ function ArtLayer() {
       window.removeEventListener('pointerup', onUp)
       window.removeEventListener('pointercancel', onUp)
     }
-  }, [artImg, artInnerH, artInnerW, artInnerX, artInnerY, battleCoverMinZoom, syncNodeFromOffsets])
+  }, [artImg, artInnerH, artInnerW, artInnerX, artInnerY, syncNodeFromOffsets])
+
+  const battleArt = battleLayout ? getBattleArtRect() : null
+  const battleArtRadii = battleLayout ? [...getBattleInnerBorderCornerRadii()] : null
 
   return (
     <Layer ref={layerRef} listening={true}>
-      {/*
-        Battle: underpaint the Modern inner-face aperture. Use near-black (not grey)
-        so any uncovered edge never reads as a grey mat inside the frame line.
-      */}
-      {battleLayout ? (
-        <Shape
+      {battleLayout && battleArt && battleArtRadii ? (
+        <Rect
           listening={false}
-          sceneFunc={(ctx) => {
-            const c = ctx as unknown as CanvasRenderingContext2D
-            c.beginPath()
-            addBattleArtInnerClipPath(c)
-            c.fillStyle = '#0a0a0a'
-            c.fill()
-          }}
+          x={battleArt.x}
+          y={battleArt.y}
+          width={battleArt.width}
+          height={battleArt.height}
+          cornerRadius={battleArtRadii}
+          fill="#161616"
+          shadowEnabled={true}
+          shadowColor="#000000"
+          shadowBlur={36}
+          shadowOffset={{ x: 14, y: 18 }}
+          shadowOpacity={0.8}
         />
       ) : null}
       {artImg && (
@@ -292,11 +273,11 @@ function ArtLayer() {
               }
             : battleLayout
               ? {
-                  // Art aperture path (same bounds/radii as chrome frame ring hole).
-                  // Konva begins the path and calls clip() after clipFunc returns.
                   clipFunc: (ctx) => {
                     const c = ctx as unknown as CanvasRenderingContext2D
+                    c.beginPath()
                     addBattleArtInnerClipPath(c)
+                    c.clip()
                   },
                 }
               : {
@@ -356,6 +337,7 @@ function ArtLayer() {
           />
         </Group>
       )}
+      {/* Battle art pinline + drop shadow are drawn in FrameLayer (above this layer). */}
     </Layer>
   )
 }

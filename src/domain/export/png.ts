@@ -128,6 +128,22 @@ export async function canvasToPngBlob(canvas: HTMLCanvasElement): Promise<Blob> 
   return blob
 }
 
+/**
+ * Rotate a canvas 90° counter-clockwise. Output size is (src.height × src.width).
+ * Used for Battle MotM: landscape studio render → portrait print/sleeve file.
+ */
+export function rotateCanvas90Ccw(src: HTMLCanvasElement): HTMLCanvasElement {
+  const out = document.createElement('canvas')
+  out.width = src.height
+  out.height = src.width
+  const ctx = out.getContext('2d')
+  if (!ctx) throw new Error('Failed to create canvas context for 90° CCW rotate.')
+  ctx.translate(0, out.height)
+  ctx.rotate(-Math.PI / 2)
+  ctx.drawImage(src, 0, 0)
+  return out
+}
+
 export async function exportCanvasPng600Dpi(canvas: HTMLCanvasElement): Promise<Blob> {
   const raw = await canvasToPngBlob(canvas)
   return patchPngPhysDpi(raw)

@@ -14,12 +14,18 @@ import {
   proxyPanelsUseM15Style,
 } from '../../../authority/m15ProxyPanelStyleAuthority'
 import {
+  isBattleLayout,
   isBorderlessArtTreatmentLayout,
   isStaticPngFrameLayout,
   isPreModernLayout,
   isStandardModernBorderlessLayout,
 } from '../../../authority/layoutTaxonomy'
 import { landFullArtManaCircleKeyToBracketToken } from '../../../authority/landFullArtManaCircle'
+import {
+  getBattleArtRect,
+  getBattleInnerBorderCornerRadii,
+  getBattleRulesRect,
+} from '../../../authority/battleLayoutAuthority'
 import { buildModernDummyStageRects, getModernDummyTextBoxOuterRect } from '../../../authority/modernDummyLayoutAuthority'
 import {
   getPlaneswalkerModernV2ArtOuterRect,
@@ -188,6 +194,8 @@ function FrameLayer() {
   const useContractArtChrome = supportsModernDummyLayout || supportsPreModernFaceLayout || supportsSagaClassChrome
   const borderlessLike = isBorderlessArtTreatmentLayout(activeLayout)
   const staticPngFrame = isStaticPngFrameLayout(activeLayout)
+  /** Battle art = inner-border aperture; skip M15 art-window bevel (plates stay M15). */
+  const battleInnerBorderArt = isBattleLayout(activeLayout)
   const preModernShiftY = isPreModernLayout(activeLayout) ? getPreModernLayoutVerticalShiftPx() : 0
   const artYEff = artY - preModernShiftY
   const typeYEff = typeY - preModernShiftY
@@ -257,6 +265,8 @@ function FrameLayer() {
    */
   const artAperture = useMemo(() => {
     if (staticPngFrame || useLandFullArtManaCircle) return null
+    /** Battle: Zendikar plate seats are authoritative — do not stretch to art aperture. */
+    if (battleInnerBorderArt) return null
     if (supportsPlaneswalkerModernV2Layout && modernV2ArtOuter) {
       return { x: modernV2ArtOuter.x, width: modernV2ArtOuter.width }
     }
@@ -278,6 +288,7 @@ function FrameLayer() {
   }, [
     staticPngFrame,
     useLandFullArtManaCircle,
+    battleInnerBorderArt,
     supportsPlaneswalkerModernV2Layout,
     modernV2ArtOuter,
     supportsSagaClassChrome,
@@ -331,8 +342,23 @@ function FrameLayer() {
   const preModernTextBoxFrame = useMemo(() => {
     if (!supportsPreModernTextBoxFrame) return null
     if (supportsPlaneswalkerModernV2Layout) return getPlaneswalkerModernV2TextBoxOuterRect()
+    /** Battle: Zendikar rules seat (outer = inner + bevel), not portrait M15 text box. */
+    if (battleInnerBorderArt) {
+      const inner = getBattleRulesRect()
+      return {
+        x: inner.x - BEVEL_INSET,
+        y: inner.y - BEVEL_INSET,
+        width: inner.width + 2 * BEVEL_INSET,
+        height: inner.height + 2 * BEVEL_INSET,
+      }
+    }
     return supportsModernDummyLayout ? getModernDummyTextBoxOuterRect() : getPreModernTextBoxOuterRect()
-  }, [supportsPreModernTextBoxFrame, supportsModernDummyLayout, supportsPlaneswalkerModernV2Layout])
+  }, [
+    supportsPreModernTextBoxFrame,
+    supportsModernDummyLayout,
+    supportsPlaneswalkerModernV2Layout,
+    battleInnerBorderArt,
+  ])
 
   const modernV2RulesOuter = useMemo(() => {
     if (!supportsPlaneswalkerModernV2Layout) return null
@@ -422,8 +448,31 @@ function FrameLayer() {
         shadowOpacity: FRAME_SHADOW_OPACITY,
       }
 
+  const battleArtChrome = battleInnerBorderArt
+    ? { rect: getBattleArtRect(), radii: [...getBattleInnerBorderCornerRadii()] }
+    : null
+
   return (
     <Layer listening={false}>
+      {/* Battle: light grey art pinline + drop shadow above ArtLayer (plates stay below name/type). */}
+      {battleArtChrome ? (
+        <Rect
+          listening={false}
+          x={battleArtChrome.rect.x}
+          y={battleArtChrome.rect.y}
+          width={battleArtChrome.rect.width}
+          height={battleArtChrome.rect.height}
+          cornerRadius={battleArtChrome.radii}
+          fillEnabled={false}
+          stroke="#e8e8e8"
+          strokeWidth={4}
+          shadowEnabled={true}
+          shadowColor="#000000"
+          shadowBlur={32}
+          shadowOffset={{ x: 12, y: 16 }}
+          shadowOpacity={0.85}
+        />
+      ) : null}
       {/* Static PNG frames: empty grey fills the art hole only; hide procedural art chrome once art is set. */}
       {staticPngFrame && !artImage && staticPngArtRect && (
         <Rect
@@ -435,7 +484,7 @@ function FrameLayer() {
           fill="#bfbfbf"
         />
       )}
-      {!borderlessLike && !staticPngFrame && (
+      {!borderlessLike && !staticPngFrame && !battleInnerBorderArt && (
         <Shape
           x={artFrameX}
           y={artFrameY}
@@ -465,7 +514,8 @@ function FrameLayer() {
           listening={false}
         />
       )}
-      {supportsTypeLineBox && (
+      {/* Battle type plate is BattleTypePlateLayer (above rules parchment). */}
+      {supportsTypeLineBox && !battleInnerBorderArt && (
         <Shape
           x={typeOuterX}
           y={typeOuterY}

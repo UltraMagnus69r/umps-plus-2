@@ -12,7 +12,7 @@ import {
   getM15ProxyPanelShadowProps,
   proxyPanelsUseM15Style,
 } from '../../../authority/m15ProxyPanelStyleAuthority'
-import { isPreModernLayout } from '../../../authority/layoutTaxonomy'
+import { isBattleLayout, isPreModernLayout } from '../../../authority/layoutTaxonomy'
 import { landFullArtManaCircleKeyToBracketToken } from '../../../authority/landFullArtManaCircle'
 import { buildModernDummyStageRects } from '../../../authority/modernDummyLayoutAuthority'
 import {
@@ -178,9 +178,10 @@ function NamePlateLayer() {
   }, [supportsPlaneswalkerModernV2Layout])
 
   const modernDummyArt = useMemo(() => {
-    if (!supportsModernDummyLayout) return null
+    /** Battle uses Zendikar plate seats — do not stretch name to M15 art aperture. */
+    if (!supportsModernDummyLayout || isBattleLayout(activeLayout)) return null
     return buildModernDummyStageRects().art
-  }, [supportsModernDummyLayout])
+  }, [supportsModernDummyLayout, activeLayout])
 
   const plateBarRadius = supportsPlaneswalkerModernV2Layout
     ? Math.round(barRadius * PW_MODERN_V2_PLATE_RADIUS_MULTIPLIER)
@@ -190,6 +191,8 @@ function NamePlateLayer() {
   /** Visible column L/R for plate flats — Saga/Class use full name-bar width. */
   const artAperture = useMemo(() => {
     if (useLandFullArtManaCircle) return null
+    /** Battle: Zendikar name seat is authoritative — do not stretch to art. */
+    if (isBattleLayout(activeLayout)) return null
     if (supportsPlaneswalkerModernV2Layout && modernV2ArtOuter) {
       return { x: modernV2ArtOuter.x, width: modernV2ArtOuter.width }
     }
@@ -213,6 +216,7 @@ function NamePlateLayer() {
     }
   }, [
     useLandFullArtManaCircle,
+    activeLayout,
     supportsPlaneswalkerModernV2Layout,
     modernV2ArtOuter,
     supportsSagaClassChrome,

@@ -13,7 +13,7 @@ import {
   normalizeRarity,
   SET_SYMBOL_RARITY_FILLS,
 } from '../../../../rarityAuthority'
-import type { LayoutId } from '../../../authority/layoutTaxonomy'
+import { isBattleLayout, type LayoutId } from '../../../authority/layoutTaxonomy'
 import { TYPE_LINE_BASE_HEIGHT_RATIO } from './textIconsShared'
 
 function setSymbolFillFromRarity(rarity: string | undefined): string {
@@ -112,8 +112,6 @@ function SetSymbolLayer() {
     cardData: { layout: activeLayout },
   })
   const supportsPreModernFaceLayout = layoutCaps.supportsPreModernFaceLayout
-  const battleChrome = layoutCaps.supportsBattleChrome === true
-
   const iconBoxS =
     resolveSetSymbolBoxPx(iconScale) *
     (supportsPreModernFaceLayout ? SPELL_PRE_MODERN_SET_SYMBOL_SCALE : 1)
@@ -129,7 +127,7 @@ function SetSymbolLayer() {
   const typeCapEstimate = Math.max(1, Math.floor(layout.typeH * TYPE_LINE_BASE_HEIGHT_RATIO))
   const spellPreModernTypeTextY = artRect.y + artRect.height + BEVEL_INSET + SPELL_PRE_MODERN_TYPE_LINE_STRIP_PADDING_PX
   const slotRightX = preModernFaceText ? artRect.x + artRect.width : typeRect.x + typeRect.width
-  const battleSet = battleChrome ? getBattleSetSymbolRect() : null
+  const battleSet = isBattleLayout(activeLayout) ? getBattleSetSymbolRect() : null
   const slot = battleSet
     ? {
         x: battleSet.x,

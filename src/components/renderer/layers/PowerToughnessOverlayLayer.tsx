@@ -25,7 +25,8 @@ import {
   typographyPtToStagePx,
   TYPO_PT_BOX_REF_PX,
 } from '../../../authority/typographyAuthority'
-import { isPkmnLayout, isSpaceGothicLayout, type LayoutId } from '../../../authority/layoutTaxonomy'
+import { getBattleDefenseRect } from '../../../authority/battleLayoutAuthority'
+import { isBattleLayout, isPkmnLayout, isSpaceGothicLayout, type LayoutId } from '../../../authority/layoutTaxonomy'
 import { landFullArtManaCircleKeyToBracketToken } from '../../../authority/landFullArtManaCircle'
 import { resolveProceduralIdentity, useCardStore } from '../../../store/useCardStore'
 import { createBoxPanelInnerFillStyle, resolveReadableInkOnBoxPanel } from '../../../authority/boxPanelFillAuthority'
@@ -99,6 +100,7 @@ function PowerToughnessOverlayLayer() {
     showPowerToughness,
     cardPower,
     cardToughness,
+    battleDefense,
     secondaryNameLightText,
     ptTypography,
     fontsLoaded,
@@ -129,6 +131,7 @@ function PowerToughnessOverlayLayer() {
       showPowerToughness: s.cardData.showPowerToughness,
       cardPower: s.cardData.power,
       cardToughness: s.cardData.toughness,
+      battleDefense: s.cardData.battleDefense,
       secondaryNameLightText: s.cardData.secondaryNameLightText,
       ptTypography: s.cardData.ptTypography,
       fontsLoaded: s.fontsLoaded,
@@ -186,7 +189,14 @@ function PowerToughnessOverlayLayer() {
     : (manaCost ?? '')
   const identityPips = useLandFullArtManaCircle ? [] : colorIdentity
   const identityAutoColorEnabled = useLandFullArtManaCircle ? true : autoColorEnabled
-  const showPowerToughnessEffective = showPowerToughness && supportsPowerToughnessBox
+  const battleLayout = isBattleLayout(activeLayout)
+  /**
+   * Battle defense star is not the P/T box toggle — Content → Defense always drives the star.
+   * (Battle hides "Show Power/Toughness Box", so gating on showPowerToughness hid the badge.)
+   */
+  const showBattleDefenseStar = battleLayout && supportsPowerToughnessBox
+  const showPowerToughnessEffective =
+    (showPowerToughness && supportsPowerToughnessBox) || showBattleDefenseStar
   const pkmnPtSplit = isPkmnLayout(activeLayout)
   /** Space Gothic P/T pocket is cream chrome already — ink only (slash-centered), no raised plate. */
   const spaceGothicPtInk = isSpaceGothicLayout(activeLayout)
@@ -195,8 +205,16 @@ function PowerToughnessOverlayLayer() {
     currentLayout,
     cardData: { layout: activeLayout },
   })
-  const lowerRightRect = activeRegions.lowerRight ? layoutRegionToStageRect(activeRegions.lowerRight.rect) : null
-  const effectivePtBarShape = resolveEffectiveNameplateShape(bezierPlateEnabled, ptBarShape)
+  /** Battle: seat from Zendikar measure directly (avoid portrait-normalized contract drift). */
+  const lowerRightRect = battleLayout
+    ? getBattleDefenseRect()
+    : activeRegions.lowerRight
+      ? layoutRegionToStageRect(activeRegions.lowerRight.rect)
+      : null
+  /** Battle defense badge stays compact at Zendikar BR — no reverse-Bezier span across rules. */
+  const effectivePtBarShape = battleLayout
+    ? 'rounded'
+    : resolveEffectiveNameplateShape(bezierPlateEnabled, ptBarShape)
 
   /** Shift P/T left when reverse Bezier: flat top/bottom right ends at rules box right edge. */
   const ptXEff = useMemo(() => {
@@ -212,7 +230,9 @@ function PowerToughnessOverlayLayer() {
   const ptInnerWEff = lowerRightRect?.width ?? ptInnerW
   const ptInnerHEff = lowerRightRect?.height ?? ptInnerH
 
-  const useContractPtSlot = Boolean(supportsModernDummyLayout && lowerRightRect)
+  const useContractPtSlot = Boolean(
+    (supportsModernDummyLayout || battleLayout) && lowerRightRect,
+  )
   const ptFrameX = useContractPtSlot ? lowerRightRect!.x - BEVEL_INSET : ptXEff
   const ptFrameY = useContractPtSlot ? lowerRightRect!.y - BEVEL_INSET : ptY
   const ptFrameW = useContractPtSlot ? lowerRightRect!.width + 2 * BEVEL_INSET : ptW
@@ -479,11 +499,71 @@ function PowerToughnessOverlayLayer() {
   }
 
   const halfW = ptInnerWEff / 2
+  const battleDefenseText = String(battleDefense ?? '').trim()
 
   return (
     <Layer listening={false}>
+      {/* Battle: Zendikar 8-point defense star at lower-right of rules — driven by battleDefense. */}
+      {showBattleDefenseStar && lowerRightRect ? (
+        <Group listening={false}>
+          <Shape
+            x={lowerRightRect.x}
+            y={lowerRightRect.y}
+            width={lowerRightRect.width}
+            height={lowerRightRect.height}
+            listening={false}
+            perfectDrawEnabled={false}
+            shadowColor="#000"
+            shadowBlur={10}
+            shadowOffset={{ x: 2, y: 3 }}
+            shadowOpacity={0.55}
+            sceneFunc={(ctx) => {
+              const c = ctx as unknown as CanvasRenderingContext2D
+              const cx = lowerRightRect.width / 2
+              const cy = lowerRightRect.height / 2
+              const outerR = Math.min(lowerRightRect.width, lowerRightRect.height) / 2
+              const innerR = outerR * 0.52
+              const points = 8
+              c.beginPath()
+              for (let i = 0; i < points * 2; i++) {
+                const r = i % 2 === 0 ? outerR : innerR
+                const a = -Math.PI / 2 + (i * Math.PI) / points
+                const x = cx + Math.cos(a) * r
+                const y = cy + Math.sin(a) * r
+                if (i === 0) c.moveTo(x, y)
+                else c.lineTo(x, y)
+              }
+              c.closePath()
+              c.fillStyle = '#0a0a0a'
+              c.fill()
+              c.strokeStyle = '#f2f2f2'
+              c.lineWidth = 4
+              c.lineJoin = 'round'
+              c.stroke()
+            }}
+          />
+          <Text
+            text={battleDefenseText}
+            x={lowerRightRect.x}
+            y={lowerRightRect.y}
+            width={lowerRightRect.width}
+            height={lowerRightRect.height}
+            fontFamily={ptStack}
+            fontStyle="bold"
+            fontSize={Math.round(
+              Math.min(lowerRightRect.width, lowerRightRect.height) *
+                (battleDefenseText.length >= 2 ? 0.4 : 0.48),
+            )}
+            fill="#ffffff"
+            verticalAlign="middle"
+            align="center"
+            listening={false}
+          />
+        </Group>
+      ) : null}
+      {/* Battle transform cue (4/4 ▶) is drawn in TextIconsLayer beside the last rules line. */}
       {/* PKMN: frame PNG already has the pill + divider — ink only, P and T in each half. Untouched. */}
-      {showPowerToughnessEffective && pkmnPtSplit && (
+      {showPowerToughness && supportsPowerToughnessBox && pkmnPtSplit && (
         <Group listening={false}>
           <Text
             text={String(cardPower ?? '')}
@@ -515,7 +595,9 @@ function PowerToughnessOverlayLayer() {
           />
         </Group>
       )}
-      {showPowerToughnessEffective &&
+      {showPowerToughness &&
+        supportsPowerToughnessBox &&
+        !battleLayout &&
         !supportsFloatingTextTreatment &&
         !pkmnPtSplit &&
         !spaceGothicPtInk &&
@@ -571,7 +653,9 @@ function PowerToughnessOverlayLayer() {
           />
         </Group>
       )}
-      {showPowerToughnessEffective &&
+      {showPowerToughness &&
+        supportsPowerToughnessBox &&
+        !battleLayout &&
         (supportsFloatingTextTreatment || spaceGothicPtInk) &&
         !pkmnPtSplit &&
         floatingPtLayout && (
