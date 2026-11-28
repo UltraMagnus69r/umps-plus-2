@@ -182,8 +182,14 @@ const ZENDIKAR_FACE = {
 const BATTLE_ART_RIGHT_EXTEND_PX = 100
 const BATTLE_RULES_BOTTOM_EXTEND_PX = 20
 const BATTLE_COLLECTOR_LEFT_NUDGE_PX = 14
+/** MotM stack (name/type/rules/defense/holo) — slide left together. */
+const BATTLE_STACK_LEFT_NUDGE_PX = 15
 const BATTLE_HOLOGRAM_W = 120
 const BATTLE_HOLOGRAM_H = 70
+
+function nudgeBattleStackX(rect: BattleStageRect): BattleStageRect {
+  return { ...rect, x: rect.x - BATTLE_STACK_LEFT_NUDGE_PX }
+}
 
 /**
  * Art aperture — landscape Modern seat, extended rightward for MotM fill.
@@ -216,50 +222,50 @@ function battleNameTopAlignDy(): number {
 
 export function getBattleNameRect(): BattleStageRect {
   const dy = battleNameTopAlignDy()
-  return { ...ZENDIKAR_FACE.name, y: ZENDIKAR_FACE.name.y + dy }
+  return nudgeBattleStackX({ ...ZENDIKAR_FACE.name, y: ZENDIKAR_FACE.name.y + dy })
 }
 
 export function getBattleManaRect(): BattleStageRect {
   const dy = battleNameTopAlignDy()
-  return { ...ZENDIKAR_FACE.mana, y: ZENDIKAR_FACE.mana.y + dy }
+  return nudgeBattleStackX({ ...ZENDIKAR_FACE.mana, y: ZENDIKAR_FACE.mana.y + dy })
 }
 
 /** Transform / DFC mark at left of Zendikar name plate. */
 export function getBattleTransformRect(): BattleStageRect {
   const dy = battleNameTopAlignDy()
-  return { ...ZENDIKAR_FACE.transform, y: ZENDIKAR_FACE.transform.y + dy }
+  return nudgeBattleStackX({ ...ZENDIKAR_FACE.transform, y: ZENDIKAR_FACE.transform.y + dy })
 }
 
 export function getBattleTypeRect(): BattleStageRect {
-  return { ...ZENDIKAR_FACE.type }
+  return nudgeBattleStackX({ ...ZENDIKAR_FACE.type })
 }
 
 /** Set symbol on the type line (Zendikar measure). */
 export function getBattleSetSymbolRect(): BattleStageRect {
-  return { ...ZENDIKAR_FACE.setSymbol }
+  return nudgeBattleStackX({ ...ZENDIKAR_FACE.setSymbol })
 }
 
 /** Rules panel — Zendikar seat, +20px height stretched downward. */
 export function getBattleRulesRect(): BattleStageRect {
-  return {
+  return nudgeBattleStackX({
     ...ZENDIKAR_FACE.rules,
     height: ZENDIKAR_FACE.rules.height + BATTLE_RULES_BOTTOM_EXTEND_PX,
-  }
+  })
 }
 
 /** Defense star seat — bottom-right of rules; tracks rules bottom extend. */
 export function getBattleDefenseRect(): BattleStageRect {
-  return {
+  return nudgeBattleStackX({
     ...ZENDIKAR_FACE.defense,
     y: ZENDIKAR_FACE.defense.y + BATTLE_RULES_BOTTOM_EXTEND_PX,
-  }
+  })
 }
 
 export function getBattleBackFacePTRect(): BattleStageRect {
-  return {
+  return nudgeBattleStackX({
     ...ZENDIKAR_FACE.backFacePT,
     y: ZENDIKAR_FACE.backFacePT.y + BATTLE_RULES_BOTTOM_EXTEND_PX,
-  }
+  })
 }
 
 /**
