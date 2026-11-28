@@ -261,11 +261,53 @@ export function getBattleDefenseRect(): BattleStageRect {
   })
 }
 
+/** MotM rules text insets — shared by autofit and the transform cue seat. */
+export const BATTLE_RULES_TEXT_INSETS = {
+  top: 22,
+  left: 32,
+  /**
+   * Clears BR defense star + hologram. Official MotM keeps air under "shuffle."
+   * before the star/holo band.
+   */
+  bottom: 128,
+  /**
+   * Narrow the text column (cue + star) so Siege reminder/ability wrap ~3 lines
+   * each like Zendikar, instead of two full-width jumbo lines.
+   */
+  right: 268,
+} as const
+
+/**
+ * Content seat inside the rules parchment (stage px). Autofit targets this rect;
+ * transform cue sits on its lower-right edge, clear of the defense star.
+ */
+export function getBattleRulesTextContentRect(): BattleStageRect {
+  const rules = getBattleRulesRect()
+  const { top, left, bottom, right } = BATTLE_RULES_TEXT_INSETS
+  return {
+    x: rules.x + left,
+    y: rules.y + top,
+    width: Math.max(200, rules.width - left - right),
+    height: Math.max(90, rules.height - top - bottom),
+  }
+}
+
+/**
+ * MotM transform cue (e.g. 4/4 ▶) — lower-right of the rules *text* seat
+ * (near last ability line), left of and above the BR defense star.
+ */
 export function getBattleBackFacePTRect(): BattleStageRect {
-  return nudgeBattleStackX({
-    ...ZENDIKAR_FACE.backFacePT,
-    y: ZENDIKAR_FACE.backFacePT.y + BATTLE_RULES_BOTTOM_EXTEND_PX,
-  })
+  const content = getBattleRulesTextContentRect()
+  const defense = getBattleDefenseRect()
+  const width = 122
+  const height = 38
+  const gapFromStarX = 48
+  return {
+    x: Math.round(defense.x - gapFromStarX - width),
+    y: Math.round(content.y + content.height - height - 4),
+    width,
+    height,
+  }
 }
 
 /**
