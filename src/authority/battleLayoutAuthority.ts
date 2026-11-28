@@ -190,7 +190,7 @@ const BATTLE_HOLOGRAM_H = 70
  * Inset from geometric trim for the drawn outer border + MotM face.
  * Keeps corners/collector/star fully inside the bleed-off crop (trim AABB).
  */
-export const BATTLE_FACE_INSET_PX = 16
+export const BATTLE_FACE_INSET_PX = 26
 /**
  * MotM art/collector intentionally sit a few px past geometric trim.
  * Source-face pads absorb that so the uniform remap lands inside drawn trim.
