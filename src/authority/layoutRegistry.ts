@@ -16,6 +16,7 @@ import {
 } from './spaceGothicLayoutAuthority'
 import { SPACE_GOTHIC_FRAME_OPTIONS } from '../data/spaceGothicFrameOptions'
 import { getPreModernTextBoxInnerRect } from './preModernTextBoxAuthority'
+import { getBattleArtRect } from './battleLayoutAuthority'
 import {
   getPreparedRulesRect,
   PREPARED_PANEL_BOTTOM_EXTEND_PX,
@@ -35,6 +36,7 @@ import type { LayoutRegionRect } from './layoutContract'
 import type { LayoutFamily, LayoutId, LayoutVariant } from './layoutTaxonomy'
 import { PKMN_FRAME_OPTIONS } from '../data/pkmnFrameOptions'
 import {
+  isBattleLayout,
   layoutCompatibility,
   layoutFromLegacyMode,
   layoutToLegacyMode,
@@ -1013,8 +1015,9 @@ function buildPreparedModernContract(): LayoutContract {
 }
 
 /**
- * Battle / Siege — identical geometry/chrome path to Standard / Modern.
- * No MotM / Zendikar side-column, no art=inner-border deviation, no BattleChromeLayer.
+ * Battle / Siege — Standard / Modern plate seats; art clip is the Modern inner-border
+ * aperture at draw time (see getActiveLayoutArtRectFromState). No BattleChromeLayer /
+ * MotM side-column; TextureBorderLayer skips the inner-border fill for Battle.
  */
 function buildBattleModernContract(): LayoutContract {
   const modern = buildStandardModernContract()
@@ -1284,6 +1287,11 @@ export function getActiveLayoutArtRectFromState(input: RuntimeLayoutInput): {
   width: number
   height: number
 } {
+  const layout = normalizeLayout(input?.cardData?.layout ?? null)
+  /** Battle art fills the Modern inner-border aperture; plate seats stay M15. */
+  if (isBattleLayout(layout)) {
+    return getBattleArtRect()
+  }
   const art = getActiveLayoutRegionsFromState(input).art
   return normalizedToStageRect(art)
 }

@@ -14,6 +14,7 @@ import {
   proxyPanelsUseM15Style,
 } from '../../../authority/m15ProxyPanelStyleAuthority'
 import {
+  isBattleLayout,
   isBorderlessArtTreatmentLayout,
   isStaticPngFrameLayout,
   isPreModernLayout,
@@ -188,6 +189,8 @@ function FrameLayer() {
   const useContractArtChrome = supportsModernDummyLayout || supportsPreModernFaceLayout || supportsSagaClassChrome
   const borderlessLike = isBorderlessArtTreatmentLayout(activeLayout)
   const staticPngFrame = isStaticPngFrameLayout(activeLayout)
+  /** Battle art = inner-border aperture; skip M15 art-window bevel (plates stay M15). */
+  const battleInnerBorderArt = isBattleLayout(activeLayout)
   const preModernShiftY = isPreModernLayout(activeLayout) ? getPreModernLayoutVerticalShiftPx() : 0
   const artYEff = artY - preModernShiftY
   const typeYEff = typeY - preModernShiftY
@@ -435,7 +438,7 @@ function FrameLayer() {
           fill="#bfbfbf"
         />
       )}
-      {!borderlessLike && !staticPngFrame && (
+      {!borderlessLike && !staticPngFrame && !battleInnerBorderArt && (
         <Shape
           x={artFrameX}
           y={artFrameY}

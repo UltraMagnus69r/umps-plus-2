@@ -1,7 +1,8 @@
 /**
  * Battle / Siege — geometry authority.
- * Baseline = Standard / Modern seating/chrome stack (same M15 recipe seats).
- * No MotM / Zendikar side-column; no art=inner-border deviation.
+ * Plates/text = Standard / Modern M15 seats. Art aperture = Modern inner-border
+ * rect + radii (inner-border fill/bevel is not drawn for Battle).
+ * No MotM / Zendikar side-column.
  */
 import {
   BLEED_PX,
@@ -75,12 +76,15 @@ export function getBattleModernInnerBorderRect(): BattleStageRect {
   }
 }
 
-/** Art aperture — Standard / Modern M15 art window (not the full inner border). */
+/**
+ * Art aperture — exact Modern inner-border seat (x/y/w/h + corner radii language).
+ * Contract/plate regions stay on the M15 art window; only the drawn art clip grows here.
+ */
 export function getBattleArtRect(): BattleStageRect {
-  return { ...modern().art }
+  return getBattleModernInnerBorderRect()
 }
 
-/** Inner-border mat seat (chrome), distinct from the art window. */
+/** Same seat as art for Battle (inner-border chrome itself is not drawn). */
 export function getBattleInnerBorderRect(): BattleStageRect {
   return getBattleModernInnerBorderRect()
 }

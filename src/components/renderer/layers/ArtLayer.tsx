@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useRef } from 'react'
-import { Group, Image, Layer } from 'react-konva'
+import { Group, Image, Layer, Shape } from 'react-konva'
 import type Konva from 'konva'
 import { shallow } from 'zustand/shallow'
 import { clampArtPlacementOffsets } from '../../../authority/artPlacementAuthority'
@@ -10,7 +10,8 @@ import {
 import { getPlaneswalkerModernV2ArtInnerRect } from '../../../authority/planeswalkerModernV2LayoutAuthority'
 import { useKonvaPublicImage } from '../../../hooks/useKonvaPublicImage'
 import { useCardStore } from '../../../store/useCardStore'
-import type { LayoutId } from '../../../authority/layoutTaxonomy'
+import { isBattleLayout, type LayoutId } from '../../../authority/layoutTaxonomy'
+import { addBattleArtInnerClipPath } from './battleArtPath'
 import { addPlaneswalkerModernV2ArtInnerClipPath } from './planeswalkerModernV2ArtPath'
 
 type ArtDragSession = {
@@ -32,7 +33,7 @@ type ArtDragSession = {
  * Art reposition uses custom pointer-delta drag (not Konva `draggable`) so CSS preview
  * pan/zoom on StudioCanvas cannot snap the image origin under the cursor.
  *
- * Battle uses the same art window path as Standard / Modern (contract art region).
+ * Battle: art fills the Modern inner-border aperture (same radii); plates stay M15.
  */
 function ArtLayer() {
   const {
@@ -58,6 +59,7 @@ function ArtLayer() {
     cardData: { layout: activeLayout },
   })
   const modernV2Layout = capabilities.supportsPlaneswalkerModernV2Layout
+  const battleLayout = isBattleLayout(activeLayout)
   const artR = modernV2Layout
     ? getPlaneswalkerModernV2ArtInnerRect()
     : getActiveLayoutArtRectFromState({
@@ -236,6 +238,18 @@ function ArtLayer() {
 
   return (
     <Layer ref={layerRef} listening={true}>
+      {battleLayout ? (
+        <Shape
+          listening={false}
+          sceneFunc={(ctx) => {
+            const c = ctx as unknown as CanvasRenderingContext2D
+            c.beginPath()
+            addBattleArtInnerClipPath(c)
+            c.fillStyle = '#0a0a0a'
+            c.fill()
+          }}
+        />
+      ) : null}
       {artImg && (
         <Group
           {...(modernV2Layout
@@ -246,12 +260,21 @@ function ArtLayer() {
                   c.clip()
                 },
               }
-            : {
-                clipX: artInnerX,
-                clipY: artInnerY,
-                clipWidth: artInnerW,
-                clipHeight: artInnerH,
-              })}
+            : battleLayout
+              ? {
+                  clipFunc: (ctx) => {
+                    const c = ctx as unknown as CanvasRenderingContext2D
+                    c.beginPath()
+                    addBattleArtInnerClipPath(c)
+                    c.clip()
+                  },
+                }
+              : {
+                  clipX: artInnerX,
+                  clipY: artInnerY,
+                  clipWidth: artInnerW,
+                  clipHeight: artInnerH,
+                })}
           listening={true}
           onWheel={(e) => {
             // Ctrl/Meta+wheel belongs to StudioCanvas preview zoom.

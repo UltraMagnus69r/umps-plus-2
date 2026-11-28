@@ -8,6 +8,7 @@ import {
 import {
   getInnerBorderCornerRadius,
   getInnerBorderStageRect,
+  isBattleLayout,
   isBorderlessArtTreatmentLayout,
   isStaticPngFrameLayout,
 } from '../../../authority/layoutTaxonomy'
@@ -120,6 +121,8 @@ function TextureBorderLayer() {
   // Hover-preview override (Outer Border picker). Falls back to the committed color.
   const effectiveOuterBorderColor = outerBorderColorPreview ?? outerBorderColor
   const borderlessLike = isBorderlessArtTreatmentLayout(activeLayout)
+  /** Battle: no inner-border fill/texture — art occupies that aperture instead. */
+  const battleNoInnerBorder = isBattleLayout(activeLayout)
   const { useLandFullArtManaCircle } = getActiveLayoutCapabilitiesFromState({
     cardData: { layout: activeLayout },
   })
@@ -413,8 +416,8 @@ function TextureBorderLayer() {
         />
       )}
 
-      {/* Inner Border */}
-      {!borderlessLike && innerBorderEnabled && (
+      {/* Inner Border — skipped for Battle (art fills this aperture). */}
+      {!borderlessLike && !battleNoInnerBorder && innerBorderEnabled && (
         <Rect
           listening={false}
           x={innerX}
@@ -429,8 +432,8 @@ function TextureBorderLayer() {
 
       {/* Card Frame Texture — stretched to exactly the Inner Border rect (same rounded
           corners), drawn just over the inner border and under everything else
-          (disabled when inner uses a picked image). */}
-      {textureImg && cardFrameTextureAllowed && (
+          (disabled when inner uses a picked image; skipped for Battle). */}
+      {textureImg && cardFrameTextureAllowed && !battleNoInnerBorder && (
         <Rect
           ref={textureGroupRef}
           listening={false}

@@ -1,10 +1,9 @@
 /**
- * Battle path helpers — retained for trim / inner-border utilities.
- * Art clip for Battle now uses the Standard / Modern contract art window
- * (ArtLayer clipX/Y/W/H), not a Battle-only inner-border aperture.
+ * Battle art clip path — Modern inner-border aperture (rect + INNER_BORDER_CORNER_RADIUS_MODERN).
+ * Inner-border fill is not drawn for Battle; ArtLayer clips to this same path.
  */
 import {
-  getBattleInnerBorderRect,
+  getBattleArtRect,
   getBattleInnerBorderCornerRadii,
   getBattleTrimCornerRadii,
 } from '../../../authority/battleLayoutAuthority'
@@ -52,10 +51,10 @@ export function addBattleTrimPath(
   addBattleRoundRectPath(ctx, x, y, w, h, getBattleTrimCornerRadii(), 0)
 }
 
-/** Modern inner-border mat path (not the art window). */
+/** Art clip = Modern inner-border seat + corner radii. */
 export function addBattleArtInnerClipPath(ctx: CanvasRenderingContext2D): void {
-  const border = getBattleInnerBorderRect()
-  addBattleArtInnerClipPathForRect(ctx, border.x, border.y, border.width, border.height)
+  const art = getBattleArtRect()
+  addBattleArtInnerClipPathForRect(ctx, art.x, art.y, art.width, art.height)
 }
 
 export function addBattleArtInnerClipPathForRect(
