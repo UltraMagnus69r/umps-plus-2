@@ -1027,7 +1027,8 @@ function buildBattleModernContract(): LayoutContract {
     capabilities: {
       ...modern.capabilities,
       supportsBattleChrome: false,
-      usesLandscapeStage: false,
+      /** Landscape stage so 90° CW outer border + art are not clipped by portrait 1650×2250. */
+      usesLandscapeStage: true,
     },
     familyExtensions: undefined,
   })

@@ -1,9 +1,9 @@
 /**
  * Battle / Siege — geometry authority.
- * Plates/text = Standard / Modern M15 seats (unmoved).
- * Outer border + art aperture: Modern seats rotated 90° CW about their centers
- * (swap W↔H, cycle per-corner radii TL→TR→BR→BL). Inner-border fill not drawn.
- * No MotM / Zendikar side-column.
+ * Plates/text = Standard / Modern M15 seats (unmoved — process step; may look odd).
+ * Outer border + art: Modern seats rotated 90° CW (swap W↔H, radii TL→TR→BR→BL),
+ * then seated on a **landscape** stage so the rotated footprint is not clipped.
+ * Inner-border fill not drawn. No MotM / Zendikar side-column.
  */
 import {
   BLEED_PX,
@@ -20,10 +20,19 @@ import type { LayoutId } from './layoutTaxonomy'
 import { isBattleLayout } from './layoutTaxonomy'
 
 /** Portrait trim — matches Standard / Modern (1500×2100) before 90° CW. */
-export const BATTLE_TRIM_WIDTH = 1500
-export const BATTLE_TRIM_HEIGHT = 2100
-export const BATTLE_STAGE_WIDTH = BATTLE_TRIM_WIDTH + 2 * BLEED_PX // 1650
-export const BATTLE_STAGE_HEIGHT = BATTLE_TRIM_HEIGHT + 2 * BLEED_PX // 2250
+export const BATTLE_TRIM_WIDTH_PORTRAIT = 1500
+export const BATTLE_TRIM_HEIGHT_PORTRAIT = 2100
+/** @deprecated Alias — portrait trim width before rotate. */
+export const BATTLE_TRIM_WIDTH = BATTLE_TRIM_WIDTH_PORTRAIT
+/** @deprecated Alias — portrait trim height before rotate. */
+export const BATTLE_TRIM_HEIGHT = BATTLE_TRIM_HEIGHT_PORTRAIT
+
+/**
+ * Landscape stage after 90° CW: trim becomes 2100×1500 → stage 2250×1650.
+ * (Was portrait 1650×2250, which clipped the rotated border+art.)
+ */
+export const BATTLE_STAGE_WIDTH = BATTLE_TRIM_HEIGHT_PORTRAIT + 2 * BLEED_PX // 2250
+export const BATTLE_STAGE_HEIGHT = BATTLE_TRIM_WIDTH_PORTRAIT + 2 * BLEED_PX // 1650
 
 /** Pre-rotate trim radii (uniform). */
 export const BATTLE_TRIM_CORNER_RADII_BEFORE_ROTATE = [
@@ -71,6 +80,34 @@ export function cycleBattleCornerRadii90Cw(radii: BattleCornerRadii): BattleCorn
   return [bl, tl, tr, br]
 }
 
+function translateBattleRect(rect: BattleStageRect, dx: number, dy: number): BattleStageRect {
+  return {
+    x: Math.round(rect.x + dx),
+    y: Math.round(rect.y + dy),
+    width: rect.width,
+    height: rect.height,
+  }
+}
+
+/**
+ * Offset that seats a portrait-stage rect (after 90° CW about portrait center)
+ * onto the landscape Battle stage with trim at (BLEED, BLEED).
+ */
+export function getBattlePortraitToLandscapeOffset(): { dx: number; dy: number } {
+  const portraitTrim = getBattleTrimRectBeforeRotate()
+  const rotatedOnPortrait = rotateBattleRect90CwAboutCenter(portraitTrim)
+  const landscapeTrim = {
+    x: BLEED_PX,
+    y: BLEED_PX,
+    width: BATTLE_TRIM_HEIGHT_PORTRAIT,
+    height: BATTLE_TRIM_WIDTH_PORTRAIT,
+  }
+  return {
+    dx: landscapeTrim.x - rotatedOnPortrait.x,
+    dy: landscapeTrim.y - rotatedOnPortrait.y,
+  }
+}
+
 /** Drawn Battle trim radii after 90° CW (still uniform). */
 export const BATTLE_TRIM_CORNER_RADII = cycleBattleCornerRadii90Cw(BATTLE_TRIM_CORNER_RADII_BEFORE_ROTATE)
 
@@ -90,6 +127,10 @@ export function getBattleStageSize(): { width: number; height: number } {
   return { width: BATTLE_STAGE_WIDTH, height: BATTLE_STAGE_HEIGHT }
 }
 
+export function getBattleBleedRect(): BattleStageRect {
+  return { x: 0, y: 0, width: BATTLE_STAGE_WIDTH, height: BATTLE_STAGE_HEIGHT }
+}
+
 function modern(): ReturnType<typeof buildModernDummyStageRects> {
   return buildModernDummyStageRects()
 }
@@ -107,13 +148,18 @@ export function getBattleModernInnerBorderRectBeforeRotate(): BattleStageRect {
   }
 }
 
-/** Drawn Battle art / former-inner-border aperture after 90° CW about its center. */
+/**
+ * Drawn Battle art / former-inner-border aperture after 90° CW, seated on landscape stage.
+ */
 export function getBattleModernInnerBorderRect(): BattleStageRect {
-  return rotateBattleRect90CwAboutCenter(getBattleModernInnerBorderRectBeforeRotate())
+  const rotated = rotateBattleRect90CwAboutCenter(getBattleModernInnerBorderRectBeforeRotate())
+  const { dx, dy } = getBattlePortraitToLandscapeOffset()
+  return translateBattleRect(rotated, dx, dy)
 }
 
 /**
- * Art aperture — Modern inner-border seat, rotated 90° CW (plates stay M15).
+ * Art aperture — Modern inner-border seat, rotated 90° CW onto landscape stage
+ * (plates stay portrait M15 numbers — unmoved this step).
  */
 export function getBattleArtRect(): BattleStageRect {
   return getBattleModernInnerBorderRect()
@@ -190,19 +236,24 @@ export function getBattleHologramRect(): BattleStageRect {
   return { x: 0, y: 0, width: 0, height: 0 }
 }
 
-/** Pre-rotate portrait trim (Standard Modern seat). */
+/** Pre-rotate portrait trim (Standard Modern seat on portrait stage). */
 export function getBattleTrimRectBeforeRotate(): BattleStageRect {
   return {
     x: BLEED_PX,
     y: BLEED_PX,
-    width: BATTLE_TRIM_WIDTH,
-    height: BATTLE_TRIM_HEIGHT,
+    width: BATTLE_TRIM_WIDTH_PORTRAIT,
+    height: BATTLE_TRIM_HEIGHT_PORTRAIT,
   }
 }
 
-/** Drawn outer-border / trim after 90° CW about the same center. */
+/**
+ * Drawn outer-border / trim after 90° CW, seated as landscape trim on Battle stage
+ * (75,75 × 2100×1500).
+ */
 export function getBattleTrimRect(): BattleStageRect {
-  return rotateBattleRect90CwAboutCenter(getBattleTrimRectBeforeRotate())
+  const rotated = rotateBattleRect90CwAboutCenter(getBattleTrimRectBeforeRotate())
+  const { dx, dy } = getBattlePortraitToLandscapeOffset()
+  return translateBattleRect(rotated, dx, dy)
 }
 
 export function getBattleTrimCornerRadii(): BattleCornerRadii {

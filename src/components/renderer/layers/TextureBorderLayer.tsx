@@ -6,6 +6,7 @@ import {
   getStandardLayoutGeometry,
 } from '../../../authority/geometryAuthority'
 import {
+  getBattleBleedRect,
   getBattleTrimCornerRadii,
   getBattleTrimRect,
 } from '../../../authority/battleLayoutAuthority'
@@ -127,15 +128,20 @@ function TextureBorderLayer() {
   const borderlessLike = isBorderlessArtTreatmentLayout(activeLayout)
   /** Battle: no inner-border fill/texture — art occupies that aperture instead. */
   const battleNoInnerBorder = isBattleLayout(activeLayout)
-  /** Battle: outer border / trim rotated 90° CW (plates unmoved). */
+  /** Battle: landscape stage + outer border/art rotated 90° CW (plates unmoved). */
   const battleOuter = useMemo(() => {
     if (!isBattleLayout(activeLayout)) return null
     const t = getBattleTrimRect()
+    const b = getBattleBleedRect()
     return {
       trimX: t.x,
       trimY: t.y,
       trimW: t.width,
       trimH: t.height,
+      bleedX: b.x,
+      bleedY: b.y,
+      bleedW: b.width,
+      bleedH: b.height,
       cornerRadius: [...getBattleTrimCornerRadii()] as number[],
     }
   }, [activeLayout])
@@ -143,6 +149,10 @@ function TextureBorderLayer() {
   const drawTrimY = battleOuter?.trimY ?? trimY
   const drawTrimW = battleOuter?.trimW ?? trimW
   const drawTrimH = battleOuter?.trimH ?? trimH
+  const drawBleedX = battleOuter?.bleedX ?? bleedX
+  const drawBleedY = battleOuter?.bleedY ?? bleedY
+  const drawBleedW = battleOuter?.bleedW ?? bleedW
+  const drawBleedH = battleOuter?.bleedH ?? bleedH
   const { useLandFullArtManaCircle } = getActiveLayoutCapabilitiesFromState({
     cardData: { layout: activeLayout },
   })
@@ -406,13 +416,14 @@ function TextureBorderLayer() {
 
   return (
     <Layer listening={false}>
-      {/* Bleed — matches outer border for trim continuity (Module 4.2). */}
+      {/* Bleed — matches outer border for trim continuity (Module 4.2).
+          Battle: landscape stage bleed so rotated trim is not clipped. */}
       <Rect
         listening={false}
-        x={bleedX}
-        y={bleedY}
-        width={bleedW}
-        height={bleedH}
+        x={drawBleedX}
+        y={drawBleedY}
+        width={drawBleedW}
+        height={drawBleedH}
         {...bleedFillProps}
       />
 
