@@ -647,16 +647,21 @@ function TextIconsLayer() {
       const fits = (size: number) => {
         const lineH = Math.max(1, size * opts.lineHeightRatio)
         const iconSize = size
+        /**
+         * Measure with an unconstrained height. measureRichText clamps heightUsed to
+         * maxHeight and early-breaks, so a clipped maxHeight always "fits" and the
+         * binary search never shrinks — which is what clipped Battle Siege text.
+         */
         const m = measureRichText(opts.chunks, {
           maxWidth: innerW,
-          maxHeight: innerH,
+          maxHeight: 1e9,
           fontSize: size,
           lineHeightPx: lineH,
           iconSize,
           fontFamily: opts.fontFamily,
           fontStyle: opts.fontStyle,
         })
-        return m.heightUsed <= innerH
+        return m.heightUsed <= innerH + 0.5
       }
       if (fits(startS)) return floorToHalfPx(startS)
       let lo = minS
@@ -1066,7 +1071,15 @@ function TextIconsLayer() {
   ])
 
   const rulesMaxFont = recipeRulesSizePx != null ? Math.max(RULES_MAX_FONT, recipeRulesSizePx) : RULES_MAX_FONT
-  const rulesMinFont = recipeRulesMinFont != null ? Math.max(RULES_MIN_FONT, recipeRulesMinFont) : RULES_MIN_FONT
+  /**
+   * Battle MotM rules box is shorter than portrait M15; recipe minSize (~0.018×trim)
+   * floors too high and clips Siege reminder + oracle. Allow a lower floor on Battle.
+   */
+  const rulesMinFont = battleLayout
+    ? 14
+    : recipeRulesMinFont != null
+      ? Math.max(RULES_MIN_FONT, recipeRulesMinFont)
+      : RULES_MIN_FONT
   const rulesSizeReferencePx = recipeRulesSizePx ?? TYPO_RULES_PT_REF_PX
 
   const rulesTargetStart = useMemo(
@@ -1078,6 +1091,34 @@ function TextIconsLayer() {
     [rulesTypography.sizePt, rulesMinFont, rulesMaxFont, rulesSizeReferencePx],
   )
 
+  /** Battle: reserve bottom for flavor + defense/back-face chrome so autofit matches MotM. */
+  const battleRulesFitBox = useMemo(() => {
+    if (!battleLayout) {
+      return { width: effectiveRulesInnerW, height: effectiveRulesInnerH }
+    }
+    const hasFlavor = Boolean(String(flavorText ?? '').trim()) && showFlavorTextOnCard
+    const flavorPx = typographyPtToStagePx(flavorTypography.sizePt, TYPO_FLAVOR_PT_REF_PX)
+    const flavorCap = Math.max(RULES_MIN_FONT, effectiveRulesInnerH * 0.14)
+    const flavorSize = Math.min(flavorPx, flavorCap)
+    const flavorReserve = hasFlavor
+      ? Math.round(flavorSize * FLAVOR_LINE_HEIGHT_RATIO * 2.6 + FLAVOR_PT_GAP + RULES_PADDING)
+      : Math.round(RULES_PADDING + 12)
+    /** Leave air above defense star / back-face P/T; keep most of the width for wrapping. */
+    const bottomChrome = 52
+    const rightChrome = 52
+    return {
+      width: Math.max(200, effectiveRulesInnerW - rightChrome),
+      height: Math.max(120, effectiveRulesInnerH - flavorReserve - bottomChrome),
+    }
+  }, [
+    battleLayout,
+    effectiveRulesInnerW,
+    effectiveRulesInnerH,
+    flavorText,
+    showFlavorTextOnCard,
+    flavorTypography.sizePt,
+  ])
+
   const rulesFontSize = useMemo(
     () =>
       getScaledRulesFontSize({
@@ -1085,8 +1126,8 @@ function TextIconsLayer() {
         startSize: rulesTargetStart,
         minSize: rulesMinFont,
         maxSize: rulesMaxFont,
-        boxWidth: effectiveRulesInnerW,
-        boxHeight: effectiveRulesInnerH,
+        boxWidth: battleRulesFitBox.width,
+        boxHeight: battleRulesFitBox.height,
         paddingTop: rulesTextPadTop,
         paddingBottom: rulesPadBottom,
         paddingX: rulesPadX,
@@ -1097,8 +1138,8 @@ function TextIconsLayer() {
     [
       getScaledRulesFontSize,
       rulesChunks,
-      effectiveRulesInnerW,
-      effectiveRulesInnerH,
+      battleRulesFitBox.width,
+      battleRulesFitBox.height,
       rulesTextPadTop,
       rulesPadBottom,
       rulesPadX,
@@ -1119,8 +1160,11 @@ function TextIconsLayer() {
 
   const rulesRender = useMemo((): RichItem[] => {
     const items: RichItem[] = []
-    const innerW = Math.max(1, effectiveRulesInnerW - rulesPadX * 2)
-    const innerH = Math.max(1, effectiveRulesInnerH - rulesTextPadTop - rulesPadBottom)
+    /** Battle layout uses the autofit box (leaves flavor / star room); others use full rules seat. */
+    const layoutW = battleLayout ? battleRulesFitBox.width : effectiveRulesInnerW
+    const layoutH = battleLayout ? battleRulesFitBox.height : effectiveRulesInnerH
+    const innerW = Math.max(1, layoutW - rulesPadX * 2)
+    const innerH = Math.max(1, layoutH - rulesTextPadTop - rulesPadBottom)
     const maxX = effectiveRulesInnerX + rulesPadX + innerW
     const maxY = effectiveRulesInnerY + rulesTextPadTop + innerH
     let x = effectiveRulesInnerX + rulesPadX
@@ -1168,6 +1212,9 @@ function TextIconsLayer() {
     }
     return items
   }, [
+    battleLayout,
+    battleRulesFitBox.width,
+    battleRulesFitBox.height,
     rulesChunks,
     effectiveRulesFontSize,
     rulesIconSize,

@@ -25,7 +25,11 @@ import {
   typographyPtToStagePx,
   TYPO_PT_BOX_REF_PX,
 } from '../../../authority/typographyAuthority'
-import { getBattleDefenseRect } from '../../../authority/battleLayoutAuthority'
+import {
+  formatBattleBackFacePT,
+  getBattleBackFacePTRect,
+  getBattleDefenseRect,
+} from '../../../authority/battleLayoutAuthority'
 import { isBattleLayout, isPkmnLayout, isSpaceGothicLayout, type LayoutId } from '../../../authority/layoutTaxonomy'
 import { landFullArtManaCircleKeyToBracketToken } from '../../../authority/landFullArtManaCircle'
 import { resolveProceduralIdentity, useCardStore } from '../../../store/useCardStore'
@@ -561,6 +565,53 @@ function PowerToughnessOverlayLayer() {
           />
         </Group>
       ) : null}
+      {/* Battle Siege: back-face P/T + right-pointing triangle (MotM transform cue). */}
+      {battleLayout && formatBattleBackFacePT(cardPower, cardToughness)
+        ? (() => {
+            const pt = formatBattleBackFacePT(cardPower, cardToughness)
+            const seat = getBattleBackFacePTRect()
+            const fontSize = Math.max(22, Math.round(seat.height * 0.72))
+            const triW = Math.round(fontSize * 0.55)
+            const triH = Math.round(fontSize * 0.7)
+            const gap = 6
+            return (
+              <Group listening={false}>
+                <Text
+                  text={pt}
+                  x={seat.x}
+                  y={seat.y}
+                  width={Math.max(1, seat.width - triW - gap)}
+                  height={seat.height}
+                  fontFamily={ptStack}
+                  fontStyle="bold"
+                  fontSize={fontSize}
+                  fill="#111111"
+                  verticalAlign="middle"
+                  align="right"
+                  listening={false}
+                />
+                <Shape
+                  x={seat.x + seat.width - triW}
+                  y={seat.y + (seat.height - triH) / 2}
+                  width={triW}
+                  height={triH}
+                  listening={false}
+                  perfectDrawEnabled={false}
+                  sceneFunc={(ctx) => {
+                    const c = ctx as unknown as CanvasRenderingContext2D
+                    c.beginPath()
+                    c.moveTo(triW, triH / 2)
+                    c.lineTo(0, 0)
+                    c.lineTo(0, triH)
+                    c.closePath()
+                    c.fillStyle = '#111111'
+                    c.fill()
+                  }}
+                />
+              </Group>
+            )
+          })()
+        : null}
       {/* PKMN: frame PNG already has the pill + divider — ink only, P and T in each half. Untouched. */}
       {showPowerToughness && supportsPowerToughnessBox && pkmnPtSplit && (
         <Group listening={false}>
