@@ -1,7 +1,8 @@
 /**
  * Battle / Siege — geometry authority.
- * Plates/text = Standard / Modern M15 seats. Art aperture = Modern inner-border
- * rect + radii (inner-border fill/bevel is not drawn for Battle).
+ * Plates/text = Standard / Modern M15 seats (unmoved).
+ * Outer border + art aperture: Modern seats rotated 90° CW about their centers
+ * (swap W↔H, cycle per-corner radii TL→TR→BR→BL). Inner-border fill not drawn.
  * No MotM / Zendikar side-column.
  */
 import {
@@ -18,25 +19,22 @@ import {
 import type { LayoutId } from './layoutTaxonomy'
 import { isBattleLayout } from './layoutTaxonomy'
 
-/** Portrait trim — matches Standard / Modern (1500×2100). */
+/** Portrait trim — matches Standard / Modern (1500×2100) before 90° CW. */
 export const BATTLE_TRIM_WIDTH = 1500
 export const BATTLE_TRIM_HEIGHT = 2100
 export const BATTLE_STAGE_WIDTH = BATTLE_TRIM_WIDTH + 2 * BLEED_PX // 1650
 export const BATTLE_STAGE_HEIGHT = BATTLE_TRIM_HEIGHT + 2 * BLEED_PX // 2250
 
-export const BATTLE_TRIM_CORNER_RADII = [
+/** Pre-rotate trim radii (uniform). */
+export const BATTLE_TRIM_CORNER_RADII_BEFORE_ROTATE = [
   TRIM_CORNER_RADIUS_PX,
   TRIM_CORNER_RADIUS_PX,
   TRIM_CORNER_RADIUS_PX,
   TRIM_CORNER_RADIUS_PX,
 ] as const
 
-/**
- * Inner-border corner radii — exact Modern language
- * (TL/TR 30, BR/BL 175). Same array TextureBorderLayer uses via getInnerBorderCornerRadius.
- */
-export const BATTLE_ART_CORNER_RADII = INNER_BORDER_CORNER_RADIUS_MODERN
-export const BATTLE_ART_CORNER_RADIUS_PX = INNER_BORDER_CORNER_RADIUS_MODERN[0]
+/** Pre-rotate Modern inner-border / art radii (TL/TR 30, BR/BL 175). */
+export const BATTLE_ART_CORNER_RADII_BEFORE_ROTATE = INNER_BORDER_CORNER_RADIUS_MODERN
 
 /** @deprecated Presentation rotate retired with side-column chrome. */
 export const BATTLE_STUDIO_PRESENTATION_ROTATION_DEG = 90
@@ -45,6 +43,40 @@ export const BATTLE_STUDIO_PRESENTATION_ROTATION_DEG = 90
 export const BATTLE_LEFT_CORNER_TANGENT_EXTRA_PX = 0
 
 export type BattleStageRect = { x: number; y: number; width: number; height: number }
+export type BattleCornerRadii = readonly [number, number, number, number]
+
+/**
+ * Swap W↔H and keep the same center (90° CW / CCW box geometry without a matrix).
+ */
+export function rotateBattleRect90CwAboutCenter(rect: BattleStageRect): BattleStageRect {
+  const cx = rect.x + rect.width / 2
+  const cy = rect.y + rect.height / 2
+  const width = rect.height
+  const height = rect.width
+  return {
+    x: Math.round(cx - width / 2),
+    y: Math.round(cy - height / 2),
+    width,
+    height,
+  }
+}
+
+/**
+ * 90° CW: each corner radius moves one step TL→TR→BR→BL
+ * (newTL=oldBL, newTR=oldTL, newBR=oldTR, newBL=oldBR).
+ * Former bottom becomes the new left edge.
+ */
+export function cycleBattleCornerRadii90Cw(radii: BattleCornerRadii): BattleCornerRadii {
+  const [tl, tr, br, bl] = radii
+  return [bl, tl, tr, br]
+}
+
+/** Drawn Battle trim radii after 90° CW (still uniform). */
+export const BATTLE_TRIM_CORNER_RADII = cycleBattleCornerRadii90Cw(BATTLE_TRIM_CORNER_RADII_BEFORE_ROTATE)
+
+/** Drawn Battle art radii after 90° CW. */
+export const BATTLE_ART_CORNER_RADII = cycleBattleCornerRadii90Cw(BATTLE_ART_CORNER_RADII_BEFORE_ROTATE)
+export const BATTLE_ART_CORNER_RADIUS_PX = BATTLE_ART_CORNER_RADII[0]
 
 /**
  * Battle no longer owns a separate chrome layer — Studio uses the Standard / Modern
@@ -63,10 +95,9 @@ function modern(): ReturnType<typeof buildModernDummyStageRects> {
 }
 
 /**
- * Exact Modern inner-border stage rect (canonical geometry + modernDummy bottom extend).
- * TextureBorderLayer uses the same seat for modernDummy layouts — not the art window.
+ * Pre-rotate Modern inner-border stage rect (canonical + modernDummy bottom extend).
  */
-export function getBattleModernInnerBorderRect(): BattleStageRect {
+export function getBattleModernInnerBorderRectBeforeRotate(): BattleStageRect {
   const g = getStandardLayoutGeometry()
   return {
     x: g.innerX,
@@ -76,9 +107,13 @@ export function getBattleModernInnerBorderRect(): BattleStageRect {
   }
 }
 
+/** Drawn Battle art / former-inner-border aperture after 90° CW about its center. */
+export function getBattleModernInnerBorderRect(): BattleStageRect {
+  return rotateBattleRect90CwAboutCenter(getBattleModernInnerBorderRectBeforeRotate())
+}
+
 /**
- * Art aperture — exact Modern inner-border seat (x/y/w/h + corner radii language).
- * Contract/plate regions stay on the M15 art window; only the drawn art clip grows here.
+ * Art aperture — Modern inner-border seat, rotated 90° CW (plates stay M15).
  */
 export function getBattleArtRect(): BattleStageRect {
   return getBattleModernInnerBorderRect()
@@ -155,7 +190,8 @@ export function getBattleHologramRect(): BattleStageRect {
   return { x: 0, y: 0, width: 0, height: 0 }
 }
 
-export function getBattleTrimRect(): BattleStageRect {
+/** Pre-rotate portrait trim (Standard Modern seat). */
+export function getBattleTrimRectBeforeRotate(): BattleStageRect {
   return {
     x: BLEED_PX,
     y: BLEED_PX,
@@ -164,11 +200,16 @@ export function getBattleTrimRect(): BattleStageRect {
   }
 }
 
-export function getBattleTrimCornerRadii(): readonly [number, number, number, number] {
+/** Drawn outer-border / trim after 90° CW about the same center. */
+export function getBattleTrimRect(): BattleStageRect {
+  return rotateBattleRect90CwAboutCenter(getBattleTrimRectBeforeRotate())
+}
+
+export function getBattleTrimCornerRadii(): BattleCornerRadii {
   return BATTLE_TRIM_CORNER_RADII
 }
 
-export function getBattleInnerBorderCornerRadii(): readonly [number, number, number, number] {
+export function getBattleInnerBorderCornerRadii(): BattleCornerRadii {
   return BATTLE_ART_CORNER_RADII
 }
 

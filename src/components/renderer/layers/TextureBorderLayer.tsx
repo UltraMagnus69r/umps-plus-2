@@ -6,6 +6,10 @@ import {
   getStandardLayoutGeometry,
 } from '../../../authority/geometryAuthority'
 import {
+  getBattleTrimCornerRadii,
+  getBattleTrimRect,
+} from '../../../authority/battleLayoutAuthority'
+import {
   getInnerBorderCornerRadius,
   getInnerBorderStageRect,
   isBattleLayout,
@@ -123,6 +127,22 @@ function TextureBorderLayer() {
   const borderlessLike = isBorderlessArtTreatmentLayout(activeLayout)
   /** Battle: no inner-border fill/texture — art occupies that aperture instead. */
   const battleNoInnerBorder = isBattleLayout(activeLayout)
+  /** Battle: outer border / trim rotated 90° CW (plates unmoved). */
+  const battleOuter = useMemo(() => {
+    if (!isBattleLayout(activeLayout)) return null
+    const t = getBattleTrimRect()
+    return {
+      trimX: t.x,
+      trimY: t.y,
+      trimW: t.width,
+      trimH: t.height,
+      cornerRadius: [...getBattleTrimCornerRadii()] as number[],
+    }
+  }, [activeLayout])
+  const drawTrimX = battleOuter?.trimX ?? trimX
+  const drawTrimY = battleOuter?.trimY ?? trimY
+  const drawTrimW = battleOuter?.trimW ?? trimW
+  const drawTrimH = battleOuter?.trimH ?? trimH
   const { useLandFullArtManaCircle } = getActiveLayoutCapabilitiesFromState({
     cardData: { layout: activeLayout },
   })
@@ -273,15 +293,24 @@ function TextureBorderLayer() {
     const outerFill = getOuterBorderFill(effectiveOuterBorderColor)
     if (outerFill.type !== 'gradient') return { fill: outerFill.hex }
     const trimLinearDir = colorBlendDirection === 'swirl' ? 'vertical' : colorBlendDirection
-    const { start, end } = linearGradientBoxPoints(trimLinearDir, trimX, trimY, trimW, trimH)
+    const { start, end } = linearGradientBoxPoints(
+      trimLinearDir,
+      drawTrimX,
+      drawTrimY,
+      drawTrimW,
+      drawTrimH,
+    )
     return {
       fillLinearGradientStartPoint: start,
       fillLinearGradientEndPoint: end,
       fillLinearGradientColorStops: [0, outerFill.hex1, 1, outerFill.hex2],
     }
-  }, [colorBlendDirection, effectiveOuterBorderColor, trimH, trimW, trimX, trimY])
+  }, [colorBlendDirection, effectiveOuterBorderColor, drawTrimH, drawTrimW, drawTrimX, drawTrimY])
 
-  /** Bleed always matches the Outer Border (absolute gradient points = seamless join). */
+  /**
+   * Bleed stays stage-sized (portrait) underfill. For Battle the drawn outer border
+   * is the rotated trim; bleed gradient still mirrors that fill color for continuity.
+   */
   const bleedFillProps = trimFillProps
 
   const innerLinearDir = colorBlendDirection === 'swirl' ? 'vertical' : colorBlendDirection
@@ -387,19 +416,28 @@ function TextureBorderLayer() {
         {...bleedFillProps}
       />
 
-      {/* Trim / Outer Border */}
-      <Rect listening={false} x={trimX} y={trimY} width={trimW} height={trimH} {...trimFillProps} />
+      {/* Trim / Outer Border (Battle: 90° CW about center). */}
+      <Rect
+        listening={false}
+        x={drawTrimX}
+        y={drawTrimY}
+        width={drawTrimW}
+        height={drawTrimH}
+        {...trimFillProps}
+        {...(battleOuter ? { cornerRadius: battleOuter.cornerRadius } : {})}
+      />
 
       {/* Outer Border PNG (M15 Solid / M15 Texture) — stretched to fill the whole card;
-          inner border + boxes draw on top, leaving the textured/solid outer band visible. */}
+          inner border + boxes draw on top, leaving the textured/solid outer band visible.
+          Battle: stretch to the rotated trim instead of the portrait bleed. */}
       {outerBorderImg && (
         <Image
           listening={false}
           image={outerBorderImg}
-          x={bleedX}
-          y={bleedY}
-          width={bleedW}
-          height={bleedH}
+          x={battleOuter ? drawTrimX : bleedX}
+          y={battleOuter ? drawTrimY : bleedY}
+          width={battleOuter ? drawTrimW : bleedW}
+          height={battleOuter ? drawTrimH : bleedH}
         />
       )}
 
@@ -408,10 +446,10 @@ function TextureBorderLayer() {
         <Image
           listening={false}
           image={obfTextureImg}
-          x={trimX}
-          y={trimY}
-          width={trimW}
-          height={trimH}
+          x={drawTrimX}
+          y={drawTrimY}
+          width={drawTrimW}
+          height={drawTrimH}
           opacity={Math.max(0, Math.min(1, outerBorderFrameTextureOpacity ?? 1))}
         />
       )}
