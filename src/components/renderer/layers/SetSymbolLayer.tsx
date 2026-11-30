@@ -13,7 +13,8 @@ import {
   normalizeRarity,
   SET_SYMBOL_RARITY_FILLS,
 } from '../../../../rarityAuthority'
-import { isBattleLayout, type LayoutId } from '../../../authority/layoutTaxonomy'
+import { getSpaceGothicSetSymbolSize } from '../../../authority/spaceGothicLayoutAuthority'
+import { isBattleLayout, isSpaceGothicLayout, type LayoutId } from '../../../authority/layoutTaxonomy'
 import { TYPE_LINE_BASE_HEIGHT_RATIO } from './textIconsShared'
 
 function setSymbolFillFromRarity(rarity: string | undefined): string {
@@ -112,9 +113,6 @@ function SetSymbolLayer() {
     cardData: { layout: activeLayout },
   })
   const supportsPreModernFaceLayout = layoutCaps.supportsPreModernFaceLayout
-  const iconBoxS =
-    resolveSetSymbolBoxPx(iconScale) *
-    (supportsPreModernFaceLayout ? SPELL_PRE_MODERN_SET_SYMBOL_SCALE : 1)
   const setIconPad = getStandardLayoutGeometry().setIconPad
   const regions = getActiveLayoutRegionsFromState({
     currentLayout,
@@ -123,6 +121,10 @@ function SetSymbolLayer() {
   const preModernFaceText = layoutCaps.supportsPreModernFooterLayout
   const artRect = layoutRegionToStageRect(regions.art)
   const typeRect = layoutRegionToStageRect(regions.typeLine)
+  const setSymbolSize = resolveSetSymbolBoxPx(iconScale)
+  const iconBoxS = isSpaceGothicLayout(activeLayout)
+    ? getSpaceGothicSetSymbolSize(setSymbolSize, typeRect.height)
+    : setSymbolSize * (supportsPreModernFaceLayout ? SPELL_PRE_MODERN_SET_SYMBOL_SCALE : 1)
   const layout = getStandardLayoutGeometry()
   const typeCapEstimate = Math.max(1, Math.floor(layout.typeH * TYPE_LINE_BASE_HEIGHT_RATIO))
   const spellPreModernTypeTextY = artRect.y + artRect.height + BEVEL_INSET + SPELL_PRE_MODERN_TYPE_LINE_STRIP_PADDING_PX

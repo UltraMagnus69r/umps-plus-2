@@ -379,7 +379,7 @@ function KonvaStage({
             alignItems: 'center',
             justifyContent: 'center',
           }}
-          className="relative"
+          className="studio-card-face relative"
           aria-label={
             battlePresentation
               ? 'Battle preview (landscape MotM; PNG export rotates 90° CCW to portrait)'
@@ -404,7 +404,7 @@ function KonvaStage({
             alignItems: 'center',
             justifyContent: 'center',
           }}
-          className="relative shrink-0 overflow-hidden"
+          className="studio-card-face relative shrink-0 overflow-hidden"
           aria-label={
             battlePresentation
               ? 'Battle trim preview (landscape MotM; PNG export rotates 90° CCW to portrait)'

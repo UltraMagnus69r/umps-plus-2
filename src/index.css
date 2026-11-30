@@ -3074,10 +3074,27 @@ body,
   -webkit-overflow-scrolling: touch;
 }
 
+/*
+ * Shared Magic-card face silhouette (preview chrome only — export stays full-bleed square).
+ * Matches TRIM_CORNER_RADIUS_PX ≈ 72 @ 1500×2100 trim (≈4.8% / 3.4%); elliptical 4.5%/3.5% is the back’s source of truth.
+ */
+:root {
+  --studio-card-face-radius: 4.5% / 3.5%;
+  --studio-card-face-shadow: 0 18px 40px rgba(0, 0, 0, 0.18);
+}
+
 /* Preview flip overlay (Konva stays in normal flow — no preserve-3d blanking). */
 .studio-card-front--hidden {
   visibility: hidden;
   pointer-events: none;
+}
+
+/* Front stage face — same corner clip as .studio-card-back-img (Standard/Modern, Battle, Space Gothic, shared PKMN shell). */
+.studio-card-face,
+[data-studio-card-face] {
+  border-radius: var(--studio-card-face-radius);
+  overflow: hidden;
+  box-shadow: var(--studio-card-face-shadow);
 }
 
 .studio-card-back-overlay {
@@ -3097,8 +3114,8 @@ body,
   width: auto;
   height: auto;
   object-fit: fill;
-  border-radius: 4.5% / 3.5%;
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.18);
+  border-radius: var(--studio-card-face-radius);
+  box-shadow: var(--studio-card-face-shadow);
   user-select: none;
 }
 

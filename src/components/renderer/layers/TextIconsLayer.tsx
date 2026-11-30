@@ -77,7 +77,8 @@ import {
   getBattleRulesRect,
   getBattleRulesTextContentRect,
 } from '../../../authority/battleLayoutAuthority'
-import { isBattleLayout, isFullArtVariantLayout, getInnerBorderStageRect, isPkmnLayout, type LayoutId } from '../../../authority/layoutTaxonomy'
+import { getSpaceGothicSetSymbolSize } from '../../../authority/spaceGothicLayoutAuthority'
+import { isBattleLayout, isFullArtVariantLayout, getInnerBorderStageRect, isPkmnLayout, isSpaceGothicLayout, type LayoutId } from '../../../authority/layoutTaxonomy'
 import {
   PKMN_COLLECTOR_BAR_CONTRAST_HEX,
   PKMN_COPYRIGHT_LEFT_NUDGE_PX,
@@ -275,6 +276,10 @@ function TextIconsLayer() {
     cardData: { layout: activeLayout },
   })
   const landFullArtManaCircle = activeCapabilities.useLandFullArtManaCircle
+  const spaceGothic = isSpaceGothicLayout(activeLayout)
+  const gothicFloatingType = spaceGothic && (activeLayout.variant === 'with-sides' || activeLayout.variant === 'nameplate-footer')
+  const gothicFloatingRules = spaceGothic && activeLayout.variant === 'nameplate-footer'
+  const gothicCompactRules = spaceGothic && activeLayout.variant === 'with-sides'
   const standardFullArt = activeCapabilities.supportsFloatingTextTreatment
   const identityManaCost = landFullArtManaCircle
     ? landFullArtManaCircleKeyToBracketToken(landFullArtManaCircleKey)
@@ -317,7 +322,7 @@ function TextIconsLayer() {
   /** Battle name-bar pips — 20% larger than Modern baseline. */
   const nameManaIconSize = battleLayout
     ? Math.round(nameManaIconSizeBase * 1.2)
-    : nameManaIconSizeBase
+    : spaceGothic ? Math.min(nameManaIconSizeBase, 64) : nameManaIconSizeBase
   const nameManaIconGap = supportsModernDummyLayout ? getModernDummyManaPipGapPx() : MANA_COST_ICON_GAP
   const recipeManaRect = battleLayout
     ? getBattleManaRect()
@@ -375,10 +380,10 @@ function TextIconsLayer() {
   const metadataRightX = metadataRect.x + metadataRect.width
   const pkmnCollectorLayout = isPkmnLayout(activeLayout)
   /** PKMN: keep collector ink inside the recessed strip (do not use type-line width). */
-  const metadataTextW = pkmnCollectorLayout ? metadataRect.width : typeW
-  const metadataLeftY = layout.metadataLeftY
-  const metadataBaseline2 = layout.metadataBaseline2
-  const copyrightY = layout.copyrightY
+  const metadataTextW = pkmnCollectorLayout || spaceGothic ? metadataRect.width : typeW
+  const metadataLeftY = spaceGothic ? metadataRect.y + 34 : layout.metadataLeftY
+  const metadataBaseline2 = spaceGothic ? metadataRect.y + 70 : layout.metadataBaseline2
+  const copyrightY = spaceGothic ? metadataBaseline2 : layout.copyrightY
   /** Battle: Zendikar left-border strip; draw collector at −90° (90° left). */
   const battleCollectorStrip = battleLayout ? metadataRect : null
 
@@ -388,7 +393,10 @@ function TextIconsLayer() {
     activeLayout.family === 'standard' || activeLayout.family === 'land'
 
   /** Matches set-symbol slot sizing (uploaded icon + Scryfall layer). */
-  const iconBoxS = resolveSetSymbolBoxPx(iconScale) * (supportsPreModernFaceLayout ? SPELL_PRE_MODERN_SET_SYMBOL_SCALE : 1)
+  const setSymbolSize = resolveSetSymbolBoxPx(iconScale)
+  const iconBoxS = spaceGothic
+    ? getSpaceGothicSetSymbolSize(setSymbolSize, typeH)
+    : setSymbolSize * (supportsPreModernFaceLayout ? SPELL_PRE_MODERN_SET_SYMBOL_SCALE : 1)
   const typeLineLeftPad = preModernFaceText ? 0 : 10
   const typeLineIconGap = 8
   const hasCustomSetIcon = Boolean(String(setIconImage ?? '').trim())
@@ -490,6 +498,7 @@ function TextIconsLayer() {
   )
 
   const rulesPanelAutoInk = useCallback(() => {
+    if (spaceGothic) return gothicFloatingRules ? '#fff' : '#17130f'
     if (supportsSpellTextBoxPanel) {
       return resolveReadableInkOnPanel(spellRulesPanelContrastHex)
     }
@@ -507,6 +516,8 @@ function TextIconsLayer() {
     supportsSpellTextBoxPanel,
     supportsPreModernTextBoxFrame,
     spellRulesPanelContrastHex,
+    spaceGothic,
+    gothicFloatingRules,
     preModernRulesPanelContrastHex,
     rulesTextBoxColor,
     rulesTextBoxGradientEnabled,
@@ -620,11 +631,13 @@ function TextIconsLayer() {
     [measureTextWidth]
   )
 
-  const rulesPadTop = supportsSpellTextBoxPanel ? SPELL_PRE_MODERN_RULES_TOP_PADDING_PX : RULES_PADDING
+  const rulesPadTop = supportsSpellTextBoxPanel
+    ? SPELL_PRE_MODERN_RULES_TOP_PADDING_PX
+    : gothicCompactRules ? 5 : RULES_PADDING
   const rulesTextPadTop = supportsSpellTextBoxPanel
     ? rulesPadTop - SPELL_PRE_MODERN_RULES_TEXT_SHIFT_UP_PX
     : rulesPadTop
-  const rulesPadBottom = RULES_PADDING
+  const rulesPadBottom = gothicCompactRules ? 5 : RULES_PADDING
   const rulesPadX = RULES_PADDING
 
   const getScaledRulesFontSize = useCallback(
@@ -710,7 +723,7 @@ function TextIconsLayer() {
   const nameStack = nameFace.fontStack
   const nameFontStyle = nameFace.fontStyle
   const nameInkOnPanel = useMemo(() => {
-    const autoInk = supportsNamePlateBox
+    const autoInk = spaceGothic ? '#17130f' : supportsNamePlateBox
       ? resolveReadableInkOnBoxPanel(
           nameBoxColor,
           undefined,
@@ -722,6 +735,7 @@ function TextIconsLayer() {
     return resolveTypographyInkColor(nameTypography, autoInk)
   }, [
     supportsNamePlateBox,
+    spaceGothic,
     innerBorderContrastHex,
     nameBoxColor,
     nameTypography,
@@ -740,7 +754,7 @@ function TextIconsLayer() {
   const typeStack = typeFace.fontStack
   const typeFontStyle = typeFace.fontStyle
   const typeInkOnPanel = useMemo(() => {
-    const autoInk = supportsTypeLineBox
+    const autoInk = spaceGothic ? (gothicFloatingType ? '#fff' : '#17130f') : supportsTypeLineBox
       ? resolveReadableInkOnBoxPanel(
           typeLineBoxColor,
           undefined,
@@ -752,6 +766,8 @@ function TextIconsLayer() {
     return resolveTypographyInkColor(typeTypography, autoInk)
   }, [
     supportsTypeLineBox,
+    spaceGothic,
+    gothicFloatingType,
     innerBorderContrastHex,
     typeLineBoxColor,
     typeTypography,
@@ -798,11 +814,13 @@ function TextIconsLayer() {
   )
   const metadataFill = useMemo(() => {
     if (metadataTypography.colorManual) return metadataTypography.color
+    if (spaceGothic) return '#fff'
     return resolveReadableInkOnPanel(metadataFooterContrastHex, metadataTypography.color)
   }, [
     metadataTypography.color,
     metadataTypography.colorManual,
     metadataFooterContrastHex,
+    spaceGothic,
   ])
   const preModernPtInk = useMemo(
     () => resolveTypographyInkColor(ptTypography, resolveReadableInkOnPanel(innerBorderContrastHex)),
@@ -917,7 +935,7 @@ function TextIconsLayer() {
 
   const nameFontSize = useMemo(() => {
     const nameText = String(cardName ?? '')
-    const target = nameTargetPx
+    const target = spaceGothic ? Math.min(nameTargetPx, nameInnerH - 10) : nameTargetPx
     const minSize = Math.max(NAME_MIN_FONT, recipeNameMinFont ?? NAME_MIN_FONT)
     const fits = (size: number) => measureTextWidth(nameText, nameStack, nameFontStyle, size) <= nameTextMaxW
     let lo = minSize
@@ -938,6 +956,8 @@ function TextIconsLayer() {
     nameStack,
     nameFontStyle,
     nameTargetPx,
+    spaceGothic,
+    nameInnerH,
     recipeNameMinFont,
   ])
 
@@ -948,7 +968,7 @@ function TextIconsLayer() {
 
   const typeFontSize = useMemo(() => {
     const minSize = Math.max(TYPE_MIN_FONT, recipeTypeMinFont ?? TYPE_MIN_FONT)
-    const start = Math.max(minSize, typeTargetPx)
+    const start = Math.max(minSize, spaceGothic ? Math.min(typeTargetPx, typeInnerH - 12) : typeTargetPx)
     return getScaledSingleLineFontSize({
       text: String(cardTypeLine ?? ''),
       fontFamily: typeStack,
@@ -965,6 +985,8 @@ function TextIconsLayer() {
     typeStack,
     typeFontStyle,
     typeTargetPx,
+    spaceGothic,
+    typeInnerH,
     recipeTypeMinFont,
   ])
 
@@ -1088,7 +1110,7 @@ function TextIconsLayer() {
     : recipeRulesSizePx != null
       ? Math.max(RULES_MAX_FONT, recipeRulesSizePx)
       : RULES_MAX_FONT
-  const rulesMinFont = battleLayout
+  const rulesMinFont = battleLayout || spaceGothic
     ? 14
     : recipeRulesMinFont != null
       ? Math.max(RULES_MIN_FONT, recipeRulesMinFont)
@@ -1102,6 +1124,115 @@ function TextIconsLayer() {
     return Math.max(rulesMinFont, Math.min(rulesMaxFont, preferred))
   }, [battleLayout, rulesTypography.sizePt, rulesMinFont, rulesMaxFont, rulesSizeReferencePx])
 
+  const flavorFontSize = useMemo(() => {
+    const raw = typographyPtToStagePx(flavorTypography.sizePt, TYPO_FLAVOR_PT_REF_PX)
+    const cap = gothicCompactRules ? 18 : Math.max(RULES_MIN_FONT, effectiveRulesInnerH * 0.14)
+    return floorToHalfPx(Math.min(raw, cap))
+  }, [flavorTypography.sizePt, effectiveRulesInnerH, floorToHalfPx, gothicCompactRules])
+  const effectiveFlavorFontSize = fullArtOnly ? floorToHalfPx(flavorFontSize * 1.25) : flavorFontSize
+  const flavorLineHeight = useMemo(
+    () => floorToHalfPx(effectiveFlavorFontSize * FLAVOR_LINE_HEIGHT_RATIO),
+    [effectiveFlavorFontSize, floorToHalfPx]
+  )
+  const flavorMaxWidth = Math.max(1, effectiveRulesInnerW - RULES_PADDING * 2)
+  const fullWidth = flavorMaxWidth
+  const supportsMetadataStrip = activeCapabilities.supportsMetadataStrip
+  const landRulesAsSecondaryArt = activeCapabilities.supportsLandSecondaryArtInRulesRegion
+  const showPowerToughnessEffective = showPowerToughness && supportsPowerToughnessBox
+
+  const narrowWidth = showPowerToughnessEffective
+    ? Math.max(1, ptInnerX - (effectiveRulesInnerX + RULES_PADDING) - FLAVOR_PT_GAP)
+    : fullWidth
+
+  const flavorRender = useMemo(() => {
+    if (supportsPlaneswalkerAbilities && !showFlavorTextOnCard) return []
+    const raw = String(flavorText ?? '').trim()
+    if (!raw) return []
+    const leftX = effectiveRulesInnerX + RULES_PADDING
+    const bottomY = effectiveRulesInnerY + effectiveRulesInnerH - rulesPadBottom
+    const maxWidth = fullWidth
+    const lines: string[] = []
+    const paragraphs = raw.split(/\n+/)
+    for (const para of paragraphs) {
+      const words = para.split(/\s+/).filter(Boolean)
+      if (words.length === 0) continue
+      let line = ''
+      for (const word of words) {
+        const candidate = line ? line + ' ' + word : word
+        const w = measureTextWidth(candidate, flavorStack, effectiveFlavorFontStyle, effectiveFlavorFontSize)
+        if (w > maxWidth && line) {
+          lines.push(line)
+          line = word
+        } else if (w > maxWidth && !line) {
+          lines.push(word)
+          line = ''
+        } else {
+          line = candidate
+        }
+      }
+      if (line) lines.push(line)
+    }
+    if (showPowerToughnessEffective && narrowWidth < fullWidth && lines.length > 0) {
+      const lastLine = lines[lines.length - 1]
+      const lastW = measureTextWidth(lastLine, flavorStack, effectiveFlavorFontStyle, effectiveFlavorFontSize)
+      if (lastW > narrowWidth) {
+        const words = lastLine.split(' ')
+        let fitsLine = ''
+        let splitIdx = 0
+        for (let i = 0; i < words.length; i++) {
+          const candidate = fitsLine ? fitsLine + ' ' + words[i] : words[i]
+          const w = measureTextWidth(candidate, flavorStack, effectiveFlavorFontStyle, effectiveFlavorFontSize)
+          if (w > narrowWidth) break
+          fitsLine = candidate
+          splitIdx = i + 1
+        }
+        if (splitIdx > 0 && splitIdx < words.length) {
+          const overflowLine = words.slice(splitIdx).join(' ')
+          lines[lines.length - 1] = fitsLine
+          lines.splice(lines.length - 1, 0, overflowLine)
+        }
+      }
+    }
+    if (spaceGothic) lines.splice(effectiveRulesInnerH < 100 ? 1 : 2)
+    const flavorLift = spaceGothic ? 0 : flavorLineHeight
+    const pkmnFlavorNudge = pkmnCollectorLayout ? PKMN_FLAVOR_Y_NUDGE : 0
+    return lines.map((text, i) => {
+      const naturalY = bottomY - (lines.length - i) * flavorLineHeight - flavorLift + pkmnFlavorNudge
+      const maxY = bottomY - (lines.length - i) * flavorLineHeight
+      return {
+        text,
+        x: leftX,
+        y: Math.min(naturalY, maxY),
+        width: maxWidth,
+        align: undefined as 'center' | undefined,
+      }
+    })
+  }, [
+    flavorText,
+    effectiveRulesInnerX,
+    effectiveRulesInnerY,
+    effectiveRulesInnerW,
+    effectiveRulesInnerH,
+    effectiveFlavorFontSize,
+    flavorLineHeight,
+    rulesPadBottom,
+    measureTextWidth,
+    showPowerToughnessEffective,
+    pkmnCollectorLayout,
+    ptInnerX,
+    fullWidth,
+    narrowWidth,
+    flavorStack,
+    effectiveFlavorFontStyle,
+    supportsPlaneswalkerAbilities,
+    spaceGothic,
+    showFlavorTextOnCard,
+  ])
+
+  const gothicRulesHeight = spaceGothic && flavorRender.length > 0
+    ? flavorRender[0].y - effectiveRulesInnerY
+    : effectiveRulesInnerH
+
   /**
    * Battle MotM text content seat — authority insets (padding 0 to the scaler).
    * Extra flavor reserve when flavor is shown.
@@ -1112,7 +1243,7 @@ function TextIconsLayer() {
         x: effectiveRulesInnerX,
         y: effectiveRulesInnerY,
         width: effectiveRulesInnerW,
-        height: effectiveRulesInnerH,
+        height: spaceGothic ? gothicRulesHeight : effectiveRulesInnerH,
         padX: rulesPadX,
         padTop: rulesTextPadTop,
         padBottom: rulesPadBottom,
@@ -1137,6 +1268,8 @@ function TextIconsLayer() {
     }
   }, [
     battleLayout,
+    spaceGothic,
+    gothicRulesHeight,
     effectiveRulesInnerX,
     effectiveRulesInnerY,
     effectiveRulesInnerW,
@@ -1203,7 +1336,7 @@ function TextIconsLayer() {
       1,
       battleLayout
         ? battleRulesFitBox.height
-        : effectiveRulesInnerH - rulesTextPadTop - rulesPadBottom,
+        : battleRulesFitBox.height - rulesTextPadTop - rulesPadBottom,
     )
     const maxX = originX + innerW
     const maxY = originY + innerH
@@ -1271,108 +1404,6 @@ function TextIconsLayer() {
     measureTextWidth,
     rulesStack,
     effectiveRulesFontStyle,
-  ])
-
-  const flavorFontSize = useMemo(() => {
-    const raw = typographyPtToStagePx(flavorTypography.sizePt, TYPO_FLAVOR_PT_REF_PX)
-    const cap = Math.max(RULES_MIN_FONT, effectiveRulesInnerH * 0.14)
-    return floorToHalfPx(Math.min(raw, cap))
-  }, [flavorTypography.sizePt, effectiveRulesInnerH, floorToHalfPx])
-  const effectiveFlavorFontSize = fullArtOnly ? floorToHalfPx(flavorFontSize * 1.25) : flavorFontSize
-  const flavorLineHeight = useMemo(
-    () => floorToHalfPx(effectiveFlavorFontSize * FLAVOR_LINE_HEIGHT_RATIO),
-    [effectiveFlavorFontSize, floorToHalfPx]
-  )
-  const flavorMaxWidth = Math.max(1, effectiveRulesInnerW - RULES_PADDING * 2)
-  const fullWidth = flavorMaxWidth
-  const supportsMetadataStrip = activeCapabilities.supportsMetadataStrip
-  const landRulesAsSecondaryArt = activeCapabilities.supportsLandSecondaryArtInRulesRegion
-  const showPowerToughnessEffective = showPowerToughness && supportsPowerToughnessBox
-
-  const narrowWidth = showPowerToughnessEffective
-    ? Math.max(1, ptInnerX - (effectiveRulesInnerX + RULES_PADDING) - FLAVOR_PT_GAP)
-    : fullWidth
-
-  const flavorRender = useMemo(() => {
-    if (supportsPlaneswalkerAbilities && !showFlavorTextOnCard) return []
-    const raw = String(flavorText ?? '').trim()
-    if (!raw) return []
-    const leftX = effectiveRulesInnerX + RULES_PADDING
-    const bottomY = effectiveRulesInnerY + effectiveRulesInnerH - RULES_PADDING
-    const maxWidth = fullWidth
-    const lines: string[] = []
-    const paragraphs = raw.split(/\n+/)
-    for (const para of paragraphs) {
-      const words = para.split(/\s+/).filter(Boolean)
-      if (words.length === 0) continue
-      let line = ''
-      for (const word of words) {
-        const candidate = line ? line + ' ' + word : word
-        const w = measureTextWidth(candidate, flavorStack, effectiveFlavorFontStyle, effectiveFlavorFontSize)
-        if (w > maxWidth && line) {
-          lines.push(line)
-          line = word
-        } else if (w > maxWidth && !line) {
-          lines.push(word)
-          line = ''
-        } else {
-          line = candidate
-        }
-      }
-      if (line) lines.push(line)
-    }
-    if (showPowerToughnessEffective && narrowWidth < fullWidth && lines.length > 0) {
-      const lastLine = lines[lines.length - 1]
-      const lastW = measureTextWidth(lastLine, flavorStack, effectiveFlavorFontStyle, effectiveFlavorFontSize)
-      if (lastW > narrowWidth) {
-        const words = lastLine.split(' ')
-        let fitsLine = ''
-        let splitIdx = 0
-        for (let i = 0; i < words.length; i++) {
-          const candidate = fitsLine ? fitsLine + ' ' + words[i] : words[i]
-          const w = measureTextWidth(candidate, flavorStack, effectiveFlavorFontStyle, effectiveFlavorFontSize)
-          if (w > narrowWidth) break
-          fitsLine = candidate
-          splitIdx = i + 1
-        }
-        if (splitIdx > 0 && splitIdx < words.length) {
-          const overflowLine = words.slice(splitIdx).join(' ')
-          lines[lines.length - 1] = fitsLine
-          lines.splice(lines.length - 1, 0, overflowLine)
-        }
-      }
-    }
-    const flavorLift = flavorLineHeight
-    const pkmnFlavorNudge = pkmnCollectorLayout ? PKMN_FLAVOR_Y_NUDGE : 0
-    return lines.map((text, i) => {
-      const naturalY = bottomY - (lines.length - i) * flavorLineHeight - flavorLift + pkmnFlavorNudge
-      const maxY = bottomY - (lines.length - i) * flavorLineHeight
-      return {
-        text,
-        x: leftX,
-        y: Math.min(naturalY, maxY),
-        width: maxWidth,
-        align: undefined as 'center' | undefined,
-      }
-    })
-  }, [
-    flavorText,
-    effectiveRulesInnerX,
-    effectiveRulesInnerY,
-    effectiveRulesInnerW,
-    effectiveRulesInnerH,
-    effectiveFlavorFontSize,
-    flavorLineHeight,
-    measureTextWidth,
-    showPowerToughnessEffective,
-    pkmnCollectorLayout,
-    ptInnerX,
-    fullWidth,
-    narrowWidth,
-    flavorStack,
-    effectiveFlavorFontStyle,
-    supportsPlaneswalkerAbilities,
-    showFlavorTextOnCard,
   ])
 
   const [setIconImg, setSetIconImg] = useState<HTMLImageElement | null>(null)
@@ -1616,8 +1647,9 @@ function TextIconsLayer() {
         fontStyle={standardFullArt ? 'bold' : typeFontStyle}
         fontSize={typeFontSize}
         fill={standardFullArt ? secondaryStyleFill : typeInkOnPanel}
-        stroke={standardFullArt ? secondaryStyleStroke : modernPlateTextStroke}
-        strokeWidth={standardFullArt ? SECONDARY_STYLE_STROKE_WIDTH : modernPlateTextStrokeWidth}
+        stroke={standardFullArt ? secondaryStyleStroke : gothicFloatingType ? '#17130f' : modernPlateTextStroke}
+        strokeWidth={standardFullArt ? SECONDARY_STYLE_STROKE_WIDTH : gothicFloatingType ? 4 : modernPlateTextStrokeWidth}
+        fillAfterStrokeEnabled={gothicFloatingType}
         shadowColor={standardFullArt ? secondaryStyleShadow : undefined}
         shadowBlur={standardFullArt ? SECONDARY_STYLE_SHADOW_BLUR : 0}
         shadowOffset={standardFullArt ? TEXT_SHADOW_OFFSET : undefined}
@@ -1651,8 +1683,9 @@ function TextIconsLayer() {
                 fontStyle={effectiveRulesFontStyle}
                 fontSize={effectiveRulesFontSize}
                 fill={standardFullArt ? secondaryStyleFill : fullArtOnly ? fullArtTextFill : rulesFallbackInkOnPanel}
-                stroke={standardFullArt ? secondaryStyleStroke : fullArtOnly ? fullArtTextStroke : undefined}
-                strokeWidth={standardFullArt ? SECONDARY_STYLE_STROKE_WIDTH : fullArtOnly ? getFullArtStrokeWidth(effectiveRulesFontSize) : 0}
+                stroke={standardFullArt ? secondaryStyleStroke : fullArtOnly ? fullArtTextStroke : gothicFloatingRules ? '#17130f' : undefined}
+                strokeWidth={standardFullArt ? SECONDARY_STYLE_STROKE_WIDTH : fullArtOnly ? getFullArtStrokeWidth(effectiveRulesFontSize) : gothicFloatingRules ? 3 : 0}
+                fillAfterStrokeEnabled={gothicFloatingRules}
                 shadowColor={standardFullArt ? secondaryStyleShadow : fullArtOnly ? fullArtTextShadow : undefined}
                 shadowBlur={standardFullArt ? SECONDARY_STYLE_SHADOW_BLUR : fullArtOnly ? 2 : 0}
                 shadowOffset={standardFullArt ? TEXT_SHADOW_OFFSET : fullArtOnly ? TEXT_SHADOW_OFFSET : undefined}
@@ -1691,8 +1724,9 @@ function TextIconsLayer() {
               fontStyle={standardFullArt ? 'bold' : effectiveRulesFontStyle}
               fontSize={effectiveRulesFontSize}
               fill={standardFullArt ? secondaryStyleFill : fullArtOnly ? fullArtTextFill : rulesInkOnPanel}
-              stroke={standardFullArt ? secondaryStyleStroke : fullArtOnly ? fullArtTextStroke : undefined}
-              strokeWidth={standardFullArt ? SECONDARY_STYLE_STROKE_WIDTH : fullArtOnly ? getFullArtStrokeWidth(effectiveRulesFontSize) : 0}
+              stroke={standardFullArt ? secondaryStyleStroke : fullArtOnly ? fullArtTextStroke : gothicFloatingRules ? '#17130f' : undefined}
+              strokeWidth={standardFullArt ? SECONDARY_STYLE_STROKE_WIDTH : fullArtOnly ? getFullArtStrokeWidth(effectiveRulesFontSize) : gothicFloatingRules ? 3 : 0}
+              fillAfterStrokeEnabled={gothicFloatingRules}
               shadowColor={standardFullArt ? secondaryStyleShadow : fullArtOnly ? fullArtTextShadow : undefined}
               shadowBlur={standardFullArt ? SECONDARY_STYLE_SHADOW_BLUR : fullArtOnly ? 2 : 0}
               shadowOffset={standardFullArt ? TEXT_SHADOW_OFFSET : fullArtOnly ? TEXT_SHADOW_OFFSET : undefined}
@@ -1713,8 +1747,9 @@ function TextIconsLayer() {
             fontStyle={effectiveFlavorFontStyle}
             fontSize={effectiveFlavorFontSize}
             fill={standardFullArt ? secondaryStyleFill : fullArtOnly ? fullArtTextFill : flavorInkOnPanel}
-            stroke={standardFullArt ? secondaryStyleStroke : fullArtOnly ? fullArtTextStroke : undefined}
-            strokeWidth={standardFullArt ? SECONDARY_STYLE_STROKE_WIDTH : fullArtOnly ? getFullArtStrokeWidth(effectiveFlavorFontSize) : 0}
+            stroke={standardFullArt ? secondaryStyleStroke : fullArtOnly ? fullArtTextStroke : gothicFloatingRules ? '#17130f' : undefined}
+            strokeWidth={standardFullArt ? SECONDARY_STYLE_STROKE_WIDTH : fullArtOnly ? getFullArtStrokeWidth(effectiveFlavorFontSize) : gothicFloatingRules ? 3 : 0}
+            fillAfterStrokeEnabled={gothicFloatingRules}
             shadowColor={standardFullArt ? secondaryStyleShadow : fullArtOnly ? fullArtTextShadow : undefined}
             shadowBlur={standardFullArt ? SECONDARY_STYLE_SHADOW_BLUR : fullArtOnly ? 2 : 0}
             shadowOffset={standardFullArt ? TEXT_SHADOW_OFFSET : fullArtOnly ? TEXT_SHADOW_OFFSET : undefined}
@@ -1840,6 +1875,9 @@ function TextIconsLayer() {
               fontStyle={metadataFontStyle}
               fontSize={metadataFontSize}
               fill={metadataFill}
+              stroke={spaceGothic ? '#17130f' : undefined}
+              strokeWidth={spaceGothic ? 3 : 0}
+              fillAfterStrokeEnabled={spaceGothic}
               opacity={1}
               letterSpacing={-0.2}
               listening={false}
@@ -1853,6 +1891,9 @@ function TextIconsLayer() {
                 fontStyle={metadataFontStyle}
                 fontSize={metadataFontSize}
                 fill={rarityFill}
+                stroke={spaceGothic ? '#17130f' : undefined}
+                strokeWidth={spaceGothic ? 3 : 0}
+                fillAfterStrokeEnabled={spaceGothic}
                 opacity={1}
                 letterSpacing={-0.2}
                 listening={false}
@@ -2094,11 +2135,14 @@ function TextIconsLayer() {
         text={`${String(language || 'EN').toUpperCase()} • ${artist || ''}`.trim()}
         x={metadataLeftX}
         y={metadataBaseline2Eff - metadataFontSize + (pkmnCollectorLayout ? 0 : collectorDataYAdjust)}
-        width={metadataTextW}
+        width={spaceGothic ? metadataTextW / 2 - 12 : metadataTextW}
         fontFamily={metadataStack}
         fontStyle={metadataFontStyle}
         fontSize={metadataFontSize}
         fill={metadataFill}
+        stroke={spaceGothic ? '#17130f' : undefined}
+        strokeWidth={spaceGothic ? 3 : 0}
+        fillAfterStrokeEnabled={spaceGothic}
         opacity={1}
         letterSpacing={-0.2}
         listening={false}
@@ -2108,14 +2152,17 @@ function TextIconsLayer() {
         x={
           pkmnCollectorLayout
             ? metadataLeftX - PKMN_COPYRIGHT_LEFT_NUDGE_PX
-            : metadataRightX - typeW
+            : spaceGothic ? metadataRightX - metadataTextW / 2 + 12 : metadataRightX - metadataTextW
         }
         y={copyrightYEff - metadataFontSize + (pkmnCollectorLayout ? 0 : collectorDataYAdjust)}
-        width={metadataTextW}
+        width={spaceGothic ? metadataTextW / 2 - 12 : metadataTextW}
         fontFamily={metadataStack}
         fontStyle={metadataFontStyle}
         fontSize={metadataFontSize}
         fill={metadataFill}
+        stroke={spaceGothic ? '#17130f' : undefined}
+        strokeWidth={spaceGothic ? 3 : 0}
+        fillAfterStrokeEnabled={spaceGothic}
         opacity={1}
         align="right"
         letterSpacing={-0.2}

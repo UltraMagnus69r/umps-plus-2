@@ -15,6 +15,7 @@ export const TRIM_HEIGHT = STAGE_HEIGHT - 2 * BLEED_PX // 2100
 export const SAFE_ZONE_WIDTH = TRIM_WIDTH - 2 * BLEED_PX // 1350
 export const SAFE_ZONE_HEIGHT = TRIM_HEIGHT - 2 * BLEED_PX // 1950
 
+/** Stage-space circular trim radius; studio CSS uses `--studio-card-face-radius` (4.5% / 3.5%). */
 export const TRIM_CORNER_RADIUS_PX = 72
 
 /** PNG pHYs pixels-per-meter for 600 DPI (rounded). */
