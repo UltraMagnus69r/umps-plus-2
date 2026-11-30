@@ -17,6 +17,7 @@ import { UI_PREVIEW_SURFACE } from '../../authority/panelSurfaceAuthority'
 import { shouldRenderNameplateCrown } from '../../authority/crownLayoutAuthority'
 import { getActiveLayoutCapabilitiesFromState } from '../../authority/layoutRegistry'
 import type { LayoutId } from '../../authority/layoutTaxonomy'
+import { useStudioPreviewShowBleed } from '../../hooks/useStudioPreviewShowBleed'
 import { useCardStore } from '../../store/useCardStore'
 
 import ArtLayer from './layers/ArtLayer'
@@ -99,7 +100,8 @@ function KonvaStage({
   previewSurfaceChrome = true,
 }: KonvaStageProps) {
   const registerStageExporter = useCardStore((s) => s.registerStageExporter)
-  const exportPngIncludeBleed = useCardStore((s) => s.exportPngIncludeBleed)
+  /** Preview-only; PNG export still uses `exportPngIncludeBleed` + full-stage capture. */
+  const [studioPreviewShowBleed] = useStudioPreviewShowBleed()
   const currentLayout = useCardStore((s) => s.currentLayout)
   const clonedCardImage = useCardStore((s) => s.cardData.clonedCardImage)
   const activeLayout = useCardStore((s) => s.cardData.layout as LayoutId)
@@ -145,8 +147,20 @@ function KonvaStage({
     const cw = size.width || 1
     const ch = size.height || 1
     // When presenting Battle rotated, the on-screen box swaps axes — fit to that.
-    const fitW = battlePresentation ? (exportPngIncludeBleed ? h : th) : exportPngIncludeBleed ? w : tw
-    const fitH = battlePresentation ? (exportPngIncludeBleed ? w : tw) : exportPngIncludeBleed ? h : th
+    const fitW = battlePresentation
+      ? studioPreviewShowBleed
+        ? h
+        : th
+      : studioPreviewShowBleed
+        ? w
+        : tw
+    const fitH = battlePresentation
+      ? studioPreviewShowBleed
+        ? w
+        : tw
+      : studioPreviewShowBleed
+        ? h
+        : th
     return Math.min(cw / fitW, ch / fitH)
   }, [
     size.width,
@@ -155,7 +169,7 @@ function KonvaStage({
     h,
     tw,
     th,
-    exportPngIncludeBleed,
+    studioPreviewShowBleed,
     battlePresentation,
   ])
 
@@ -354,7 +368,7 @@ function KonvaStage({
 
   return (
     <div ref={containerRef} className={shellClass}>
-      {exportPngIncludeBleed ? (
+      {studioPreviewShowBleed ? (
         <div
           data-studio-card-face
           data-battle-presentation={battlePresentation ? 'rotated-90' : undefined}
@@ -394,9 +408,13 @@ function KonvaStage({
           aria-label={
             battlePresentation
               ? 'Battle trim preview (landscape MotM; PNG export rotates 90° CCW to portrait)'
-              : 'Trim preview (matches PNG export without bleed)'
+              : 'Trim preview (studio Show bleed off; export bleed unchanged)'
           }
         >
+          {/*
+            Clip at the preview boundary only: full stage stays mounted/exportable;
+            overflow hides bleed outside geometryAuthority BLEED_PX trim inset.
+          */}
           <div
             className="relative shrink-0 overflow-hidden"
             style={{

@@ -3119,6 +3119,42 @@ body,
   min-width: 8.75rem;
 }
 
+/* Show bleed — clear on/off beside zoom; keep label readable on phone footer. */
+.studio-empty-cta--show-bleed {
+  min-width: 7.5rem;
+}
+
+.studio-empty-cta--pressed {
+  background: color-mix(in srgb, var(--accent) 28%, var(--surface-inset));
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border-subtle));
+  color: var(--accent-ink);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+.studio-empty-cta--pressed:hover {
+  background: color-mix(in srgb, var(--accent) 34%, var(--surface-inset));
+}
+
+@media (max-width: 420px) {
+  .studio-empty-cta--show-bleed {
+    min-width: 2.5rem;
+    padding-inline: 0.55rem;
+  }
+
+  .studio-empty-cta--show-bleed .studio-empty-cta__label {
+    /* Icon + aria-label remain; short footer on narrow phones. */
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+}
+
 .studio-canvas-chrome__row {
   scrollbar-width: thin;
 }
