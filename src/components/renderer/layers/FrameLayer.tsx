@@ -16,6 +16,7 @@ import {
 import {
   isBattleLayout,
   isBorderlessArtTreatmentLayout,
+  isSpaceGothicLayout,
   isStaticPngFrameLayout,
   isPreModernLayout,
   isStandardModernBorderlessLayout,
@@ -194,6 +195,8 @@ function FrameLayer() {
   const useContractArtChrome = supportsModernDummyLayout || supportsPreModernFaceLayout || supportsSagaClassChrome
   const borderlessLike = isBorderlessArtTreatmentLayout(activeLayout)
   const staticPngFrame = isStaticPngFrameLayout(activeLayout)
+  /** Space Gothic: full-card art under chrome — no inset grey Modern art window. */
+  const spaceGothicFullCardArt = isSpaceGothicLayout(activeLayout)
   /** Battle art = inner-border aperture; skip M15 art-window bevel (plates stay M15). */
   const battleInnerBorderArt = isBattleLayout(activeLayout)
   const preModernShiftY = isPreModernLayout(activeLayout) ? getPreModernLayoutVerticalShiftPx() : 0
@@ -207,8 +210,9 @@ function FrameLayer() {
   const identityAutoColorEnabled = useLandFullArtManaCircle ? true : autoColorEnabled
 
   const contractRegions = getActiveLayoutRegionsFromState({ currentLayout, cardData: { layout: activeLayout } })
-  /** Static PNG frames: art aperture matches the chrome hole (same rect ArtLayer clips to). */
-  const staticPngArtRect = staticPngFrame ? layoutRegionToStageRect(contractRegions.art) : null
+  /** PKMN static PNG: empty grey fills the measured art hole. Space Gothic uses full-card art (no hole fill). */
+  const staticPngArtRect =
+    staticPngFrame && !spaceGothicFullCardArt ? layoutRegionToStageRect(contractRegions.art) : null
 
   const plateOuterFromInner = useMemo(
     () => (inner: { x: number; y: number; width: number; height: number }) => ({
@@ -473,8 +477,8 @@ function FrameLayer() {
           shadowOpacity={0.85}
         />
       ) : null}
-      {/* Static PNG frames: empty grey fills the art hole only; hide procedural art chrome once art is set. */}
-      {staticPngFrame && !artImage && staticPngArtRect && (
+      {/* PKMN: empty grey fills the art hole only. Space Gothic: no inset art window (full-card under chrome). */}
+      {staticPngFrame && !spaceGothicFullCardArt && !artImage && staticPngArtRect && (
         <Rect
           listening={false}
           x={staticPngArtRect.x}

@@ -18,7 +18,7 @@ export type SpaceGothicFrameOption = {
   nativeHeight: number
   /** Creature P/T pocket present in chrome. */
   hasPtPocket: boolean
-  /** Side pillars present (narrower art aperture). */
+  /** Side pillars present in chrome (art remains full-card under frame). */
   hasSidePillars: boolean
   /** Only nameplate + footer flourish — no type/rules chrome boxes. */
   nameplateFooterOnly?: boolean

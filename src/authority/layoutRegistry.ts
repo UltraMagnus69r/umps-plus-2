@@ -1136,7 +1136,8 @@ function buildSpaceGothicContract(variant: LayoutVariant): LayoutContract {
       supportsFlavorText: true,
       supportsPowerToughnessBox: hasPt,
       supportsMetadataStrip: false,
-      supportsEdgeToBleedArt: false,
+      /** Full-card art under chrome (no Modern-style inset art window). */
+      supportsEdgeToBleedArt: true,
       supportsFloatingTextTreatment: false,
       supportsSecondaryStructuralRegions: false,
       supportsLandSecondaryArtInRulesRegion: false,

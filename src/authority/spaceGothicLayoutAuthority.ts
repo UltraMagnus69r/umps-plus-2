@@ -2,6 +2,9 @@
  * Space Gothic layout geometry — cream plate holes measured on source PNGs,
  * scaled uniformly to trim 1500×2100 (same aspect as 1060×1484), then +75 bleed
  * into the 1650×2250 stage. Frame PNG is drawn in the trim rect (not stretched into bleed).
+ *
+ * Art is full-card (stage) under chrome — not a Modern-style inset aperture.
+ * Name / type / rules / P/T seat into open cream plate areas per variant.
  */
 import { BLEED_PX, STAGE_HEIGHT, STAGE_WIDTH, TRIM_HEIGHT, TRIM_WIDTH } from './geometryAuthority'
 import {
@@ -19,12 +22,20 @@ export const SPACE_GOTHIC_FRAME_TRIM_RECT: SpaceGothicStageRect = {
   height: TRIM_HEIGHT,
 }
 
+/** Full-card art under ornate chrome (all variants). */
+const FULL_CARD_ART: SpaceGothicStageRect = {
+  x: 0,
+  y: 0,
+  width: STAGE_WIDTH,
+  height: STAGE_HEIGHT,
+}
+
 /**
  * Seats authored as stage px (trim measure + BLEED).
  * Primary / With P/T — `space-gothic-with-pt.png` (1060×1484 → trim).
  */
 const WITH_PT = {
-  art: { x: 130, y: 364, width: 1390, height: 859 },
+  art: FULL_CARD_ART,
   nameBar: { x: 143, y: 258, width: 1364, height: 88 },
   typeLine: { x: 129, y: 1254, width: 1392, height: 83 },
   /** Ends above the BR P/T pocket so oracle text clears the pill. */
@@ -35,7 +46,7 @@ const WITH_PT = {
 
 /** With Sides — side pillars; name + thin type + footer rules band. */
 const WITH_SIDES = {
-  art: { x: 215, y: 364, width: 1220, height: 1425 },
+  art: FULL_CARD_ART,
   nameBar: { x: 139, y: 235, width: 1373, height: 112 },
   typeLine: { x: 163, y: 1817, width: 1325, height: 51 },
   rulesText: { x: 139, y: 1883, width: 1373, height: 103 },
@@ -45,7 +56,7 @@ const WITH_SIDES = {
 
 /** Name / Type / Rules — joined bottom block, no P/T pocket. */
 const NAME_TYPE_RULES = {
-  art: { x: 130, y: 307, width: 1390, height: 1015 },
+  art: FULL_CARD_ART,
   nameBar: { x: 119, y: 200, width: 1412, height: 91 },
   typeLine: { x: 132, y: 1353, width: 1400, height: 91 },
   rulesText: { x: 112, y: 1466, width: 1426, height: 536 },
@@ -55,10 +66,10 @@ const NAME_TYPE_RULES = {
 
 /**
  * Nameplate + Footer (trim-native 1500×2100) — name capsule + bottom flourish only.
- * Type / rules float in the open art void above the footer.
+ * Type / rules float in the open face above the footer.
  */
 const NAMEPLATE_FOOTER = {
-  art: { x: 119, y: 309, width: 1412, height: 1582 },
+  art: FULL_CARD_ART,
   nameBar: { x: 123, y: 199, width: 1404, height: 92 },
   typeLine: { x: 180, y: 1680, width: 1290, height: 70 },
   rulesText: { x: 180, y: 1760, width: 1290, height: 140 },
