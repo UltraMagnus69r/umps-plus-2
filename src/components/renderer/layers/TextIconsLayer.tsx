@@ -358,6 +358,7 @@ function TextIconsLayer() {
 
   const nameInnerX = nameRect.x
   const nameInnerY = nameRect.y
+  const preModernNameRowY = nameInnerY + SPELL_PRE_MODERN_NAME_STRIP_PADDING_PX
   const nameInnerW = nameRect.width
   const nameInnerH = nameRect.height
   const typeInnerX = typeRect.x
@@ -1508,7 +1509,7 @@ function TextIconsLayer() {
         x={suppressNameBarManaCostRendering ? nameInnerX : preModernFaceText ? artRect.x : nameInnerX + nameLeftInset}
         y={
           supportsPreModernFaceLayout
-            ? nameInnerY + SPELL_PRE_MODERN_NAME_STRIP_PADDING_PX
+            ? preModernNameRowY
             : preModernFaceText
               ? nameInnerY
               : nameInnerY + 2
@@ -1545,9 +1546,11 @@ function TextIconsLayer() {
                 : nameInnerX + nameInnerW - 10) - manaCostRender.totalWidth,
           )}
           y={Math.round(
-            recipeManaRect
-              ? recipeManaRect.y + (recipeManaRect.height - nameManaIconSize) / 2
-              : nameInnerY + (nameInnerH - nameManaIconSize) / 2,
+            supportsPreModernFaceLayout
+              ? preModernNameRowY
+              : recipeManaRect
+                ? recipeManaRect.y + (recipeManaRect.height - nameManaIconSize) / 2
+                : nameInnerY + (nameInnerH - nameManaIconSize) / 2,
           )}
         >
           {(() => {

@@ -86,7 +86,7 @@ export default function StudioPrintSheet({ open, onClose }: Props) {
           </div>
           <button
             type="button"
-            className="ui-focus-ring rounded-lg p-1.5 text-[var(--text-tertiary)] hover:bg-[var(--surface-inset)]"
+            className="ui-focus-ring rounded-lg p-1.5 text-[var(--text-secondary)] hover:bg-[var(--surface-inset)]"
             aria-label="Close"
             onClick={onClose}
           >

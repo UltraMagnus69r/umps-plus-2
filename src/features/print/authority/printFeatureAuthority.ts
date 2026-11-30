@@ -28,7 +28,7 @@ const MARK_OUTSIDE_GAP_PX = 20
 const MARK_LENGTH_PX = 40
 const MARK_REACH_PX = MARK_OUTSIDE_GAP_PX + MARK_LENGTH_PX
 
-/** Built-in sheet backs. Only the Magic back is full-bleed art and fills the slot. */
+/** Built-in sheet backs. The Magic back fills the slot, and the Default back retains its native sizing. */
 export const printBuiltinBacks = [
   {
     id: 'default',
@@ -60,7 +60,7 @@ export function resolveSlotBack(
   if (card.backMode === 'custom' && card.backImageUrl) {
     return {
       url: card.backImageUrl,
-      fillBleedBox: false,
+      fillBleedBox: true,
       label: 'Custom',
       widthPx: card.backWidthPx ?? 0,
       heightPx: card.backHeightPx ?? 0,

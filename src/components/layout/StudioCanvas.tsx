@@ -6,6 +6,7 @@ import {
   isCardEffectivelyEmptyForGuidance,
 } from '../../authority/guidanceAuthority'
 import { resetStudioFlowToStart } from '../../authority/studioFlowAuthority'
+import { isBattleLayout } from '../../authority/layoutTaxonomy'
 import { useStudioPreviewShowBleed } from '../../hooks/useStudioPreviewShowBleed'
 import { useCardStore } from '../../store/useCardStore'
 import type { InspectorSegment } from '../../hooks/useInspectorSegment'
@@ -49,6 +50,7 @@ function StudioCanvas({ onRequestSegment, onRequestImport }: Props) {
   })
   const resetCard = useCardStore((s) => s.resetCard)
   const printBackImage = useCardStore((s) => s.cardData.printBackImage)
+  const battleBack = useCardStore((s) => isBattleLayout(s.cardData.layout))
   const flipBackSrc = printBackImage || CARD_BACK_SRC
   const [studioPreviewShowBleed, setStudioPreviewShowBleed] = useStudioPreviewShowBleed()
   const [showTip, setShowTip] = useState(false)
@@ -357,11 +359,14 @@ function StudioCanvas({ onRequestSegment, onRequestImport }: Props) {
                   <img
                     src={flipBackSrc}
                     alt="Card back"
-                    className="studio-card-back-img"
+                    className={`studio-card-back-img${battleBack ? ' studio-card-back-img--battle' : ''}`}
                     draggable={false}
                     style={
                       faceBoxPx
-                        ? { width: faceBoxPx.width, height: faceBoxPx.height }
+                        ? {
+                            width: battleBack ? faceBoxPx.height : faceBoxPx.width,
+                            height: battleBack ? faceBoxPx.width : faceBoxPx.height,
+                          }
                         : undefined
                     }
                   />

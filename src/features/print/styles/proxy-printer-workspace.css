@@ -1,10 +1,9 @@
 /* Shared Proxy Printer workspace (page + Studio sheet). Lives under .print-feature-root. */
 
 /* When embedded in Studio Print sheet, don't force a full-viewport page shell. */
-.studio-sheet.print-feature-root,
 .studio-sheet--print.print-feature-root {
   min-height: 0;
-  background: transparent;
+  background: var(--ui-surface);
 }
 
 .print-feature-root .proxy-printer {

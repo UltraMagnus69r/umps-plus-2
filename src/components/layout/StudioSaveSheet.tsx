@@ -117,12 +117,12 @@ export default function StudioSaveSheet({ open, onClose }: Props) {
               Save
             </h2>
             <p className="mt-1 text-[0.8125rem] text-[var(--text-secondary)]">
-              Filename, design JSON, and PNG download with bleed or trim.
+              Save or load an editable card, or download a PNG with bleed or trim.
             </p>
           </div>
           <button
             type="button"
-            className="ui-focus-ring rounded-lg p-1.5 text-[var(--text-tertiary)] hover:bg-[var(--surface-inset)]"
+            className="ui-focus-ring rounded-lg p-1.5 text-[var(--text-secondary)] hover:bg-[var(--surface-inset)]"
             aria-label="Close"
             onClick={onClose}
           >
@@ -148,11 +148,11 @@ export default function StudioSaveSheet({ open, onClose }: Props) {
         <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
           <SecondaryUtilityButton
             onClick={handleSaveJson}
-            ariaLabel="Save design as JSON"
+            ariaLabel="Save Card"
             className="!w-full !justify-center"
           >
             <FileJson2 className="h-3.5 w-3.5" aria-hidden />
-            <span>Save JSON</span>
+            <span>Save Card</span>
           </SecondaryUtilityButton>
           <input
             type="file"
@@ -168,7 +168,7 @@ export default function StudioSaveSheet({ open, onClose }: Props) {
           <SecondaryUtilityButton
             onClick={() => loadRef.current?.click()}
             disabled={asyncDesignLoad.status === 'loading'}
-            ariaLabel="Load design from JSON"
+            ariaLabel="Load Card"
             className={`!w-full !justify-center ${asyncDesignLoad.status === 'success' ? UI_ACTION_SUCCESS_SURFACE : ''}`}
           >
             {asyncDesignLoad.status === 'loading' ? (
@@ -178,7 +178,7 @@ export default function StudioSaveSheet({ open, onClose }: Props) {
             ) : (
               <FolderOpen className="h-3.5 w-3.5" aria-hidden />
             )}
-            <span>Load JSON</span>
+            <span>Load Card</span>
           </SecondaryUtilityButton>
         </div>
 

@@ -3119,6 +3119,14 @@ body,
   user-select: none;
 }
 
+.studio-card-back-img--battle {
+  max-width: none;
+  max-height: none;
+  flex-shrink: 0;
+  border-radius: 3.5% / 4.5%;
+  transform: rotate(90deg);
+}
+
 /* Flip label toggles "Flip card" ↔ "Show front" — reserve width so the toolbar never reflows. */
 .studio-empty-cta--flip {
   min-width: 8.75rem;
@@ -3246,7 +3254,8 @@ html[data-theme="light"] .mana-picker-sheet-veil.is-top {
   overflow: auto;
   border-radius: var(--radius-sheet);
   border: 1px solid var(--border-subtle);
-  background: color-mix(in srgb, var(--surface-raised) 70%, var(--surface-inset));
+  background: var(--surface-base);
+  color: var(--text-primary);
   box-shadow: var(--ui-elevation-3);
   padding: 1rem 1.1rem 1.15rem;
   animation: studio-sheet-present var(--dur-med) var(--ease-out);
@@ -3277,7 +3286,6 @@ html[data-theme="light"] .mana-picker-sheet-veil.is-top {
   animation: studio-sheet-center-in var(--dur-med) var(--ease-out);
   overflow-x: hidden;
   overflow-y: hidden;
-  background: color-mix(in srgb, var(--surface-raised) 55%, var(--surface-inset));
   box-sizing: border-box;
 }
 
