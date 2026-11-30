@@ -398,18 +398,18 @@ function StudioCanvas({ onRequestSegment, onRequestImport }: Props) {
                 aria-pressed={studioPreviewShowBleed}
                 aria-label={
                   studioPreviewShowBleed
-                    ? 'Show bleed: full stage visible. Activate to hide bleed and clip to trim.'
-                    : 'Hide bleed: preview clipped to trim. Activate to show bleed.'
+                    ? 'Hide bleed: full stage visible. Activate to clip preview to trim.'
+                    : 'Show bleed: preview clipped to trim. Activate to show full bleed.'
                 }
                 title={
                   studioPreviewShowBleed
-                    ? 'Show bleed — preview includes bleed margin (export unchanged)'
-                    : 'Hide bleed — preview clipped to trim (export unchanged)'
+                    ? 'Hide bleed — preview includes bleed margin (export unchanged)'
+                    : 'Show bleed — preview clipped to trim (export unchanged)'
                 }
               >
                 <Crop className="h-4 w-4" aria-hidden />
                 <span className="studio-empty-cta__label">
-                  {studioPreviewShowBleed ? 'Show bleed' : 'Hide bleed'}
+                  {studioPreviewShowBleed ? 'Hide bleed' : 'Show bleed'}
                 </span>
               </button>
               <button
