@@ -1,10 +1,11 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
-import { CloudDownload, Minus, Plus, RefreshCw, RotateCcw } from 'lucide-react'
+import { CloudDownload, Crop, Minus, Plus, RefreshCw, RotateCcw } from 'lucide-react'
 import { WORKING_PREVIEW_FOCUS_ID } from '../../data/layoutConstants'
 import {
   isCardEffectivelyEmptyForGuidance,
 } from '../../authority/guidanceAuthority'
 import { resetStudioFlowToStart } from '../../authority/studioFlowAuthority'
+import { useStudioPreviewShowBleed } from '../../hooks/useStudioPreviewShowBleed'
 import { useCardStore } from '../../store/useCardStore'
 import type { InspectorSegment } from '../../hooks/useInspectorSegment'
 import CardPreviewSelectionShell from './CardPreviewSelectionShell'
@@ -46,6 +47,7 @@ function StudioCanvas({ onRequestSegment, onRequestImport }: Props) {
   const resetCard = useCardStore((s) => s.resetCard)
   const printBackImage = useCardStore((s) => s.cardData.printBackImage)
   const flipBackSrc = printBackImage || CARD_BACK_SRC
+  const [studioPreviewShowBleed, setStudioPreviewShowBleed] = useStudioPreviewShowBleed()
   const [showTip, setShowTip] = useState(false)
   const [settleKey, setSettleKey] = useState(0)
   const [pan, setPan] = useState<PanState>({ x: 0, y: 0 })
@@ -384,6 +386,32 @@ function StudioCanvas({ onRequestSegment, onRequestImport }: Props) {
                   <Plus className="h-3.5 w-3.5" />
                 </button>
               </div>
+              <button
+                type="button"
+                className={[
+                  'studio-empty-cta studio-empty-cta--show-bleed',
+                  studioPreviewShowBleed ? 'studio-empty-cta--pressed' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
+                onClick={() => setStudioPreviewShowBleed((v) => !v)}
+                aria-pressed={studioPreviewShowBleed}
+                aria-label={
+                  studioPreviewShowBleed
+                    ? 'Hide bleed: full stage visible. Activate to clip preview to trim.'
+                    : 'Show bleed: preview clipped to trim. Activate to show full bleed.'
+                }
+                title={
+                  studioPreviewShowBleed
+                    ? 'Hide bleed — preview includes bleed margin (export unchanged)'
+                    : 'Show bleed — preview clipped to trim (export unchanged)'
+                }
+              >
+                <Crop className="h-4 w-4" aria-hidden />
+                <span className="studio-empty-cta__label">
+                  {studioPreviewShowBleed ? 'Hide bleed' : 'Show bleed'}
+                </span>
+              </button>
               <button
                 type="button"
                 className="studio-empty-cta studio-empty-cta--flip"

@@ -13,6 +13,7 @@ import {
 } from '../../authority/stateFeedbackAuthority'
 import { UI_TEXT_LABEL_COMPACT } from '../../authority/typographyAuthority'
 import { WORKING_PREVIEW_FOCUS_ID } from '../../data/layoutConstants'
+import { useStudioPreviewShowBleed } from '../../hooks/useStudioPreviewShowBleed'
 import { useCardStore } from '../../store/useCardStore'
 import ExportOptionsControls from '../ui/ExportOptionsControls'
 import KonvaStage from '../renderer/KonvaStage'
@@ -23,7 +24,7 @@ const QUICK_VIEW_ACTION_BTN_CLASS =
 export default function QuickViewModalBody() {
   const closeQuickView = useCardStore((s) => s.closeQuickView)
   const exportCardImage = useCardStore((s) => s.exportCardImage)
-  const exportPngIncludeBleed = useCardStore((s) => s.exportPngIncludeBleed)
+  const [studioPreviewShowBleed] = useStudioPreviewShowBleed()
   const workflowState = useCardStore((s) => s.workflowState)
   const asyncExport = useCardStore((s) => s.asyncStatus.export)
   const quickViewExportOptionsBleedId = useId()
@@ -42,8 +43,8 @@ export default function QuickViewModalBody() {
   const exportDisabled =
     workflowState !== 'EXPORT_READY' || asyncExport.status === 'loading'
 
-  const previewAspectW = exportPngIncludeBleed ? DIMENSIONS.FULL_BLEED.width : DIMENSIONS.TRIM.width
-  const previewAspectH = exportPngIncludeBleed ? DIMENSIONS.FULL_BLEED.height : DIMENSIONS.TRIM.height
+  const previewAspectW = studioPreviewShowBleed ? DIMENSIONS.FULL_BLEED.width : DIMENSIONS.TRIM.width
+  const previewAspectH = studioPreviewShowBleed ? DIMENSIONS.FULL_BLEED.height : DIMENSIONS.TRIM.height
 
   return (
     <div
