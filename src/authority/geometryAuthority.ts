@@ -37,7 +37,11 @@ export const DIMENSIONS = {
 export const STAGE_EXPORT_WIDTH = STAGE_WIDTH
 export const STAGE_EXPORT_HEIGHT = STAGE_HEIGHT
 
-/** Module 5.4 — rounded trim silhouette radius for clone-card clipping. */
+/**
+ * Module 5.4 — rounded trim silhouette radius for clone-card / Battle outer clip (stage px @ 600 DPI).
+ * Studio preview CSS mirrors this as elliptical `--studio-card-face-radius: 4.5% / 3.5%`
+ * (same source as the card-back overlay) so front and back silhouettes match.
+ */
 export const TRIM_CORNER_RADIUS_PX = 72
 
 /**
