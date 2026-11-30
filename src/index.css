@@ -3119,9 +3119,9 @@ body,
   min-width: 8.75rem;
 }
 
-/* Show bleed — clear on/off beside zoom; keep label readable on phone footer. */
+/* Show/Hide bleed — reserve width so Show ↔ Hide never reflows the toolbar. */
 .studio-empty-cta--show-bleed {
-  min-width: 7.5rem;
+  min-width: 7.75rem;
 }
 
 .studio-empty-cta--pressed {
