@@ -242,9 +242,10 @@ type SidebarLeftProps = {
   inspectorSegment?: SidebarLeftInspectorSegment
   /** Active step pill — scopes which menu rows appear (no overlapping editors). */
   flowStepId?: StudioFlowStepId | null
+  creatorSections?: readonly string[]
 }
 
-export default function SidebarLeft({ inspectorSegment, flowStepId = null }: SidebarLeftProps) {
+export default function SidebarLeft({ inspectorSegment, flowStepId = null, creatorSections }: SidebarLeftProps) {
   const embedded = inspectorSegment != null
   const [collapsed, setCollapsed] = useState(false)
   const [leftOpenStored, setLeftOpenStored] = usePersistedUiState<LeftOpenStored>(
@@ -268,14 +269,14 @@ export default function SidebarLeft({ inspectorSegment, flowStepId = null }: Sid
   const showContentSections = !embedded || inspectorSegment === 'content'
   const showDetailsSections = !embedded || inspectorSegment === 'details'
   /** Studio inspector: drill-in panels instead of nested accordion scroll. */
-  const drillMode = embedded
+  const drillMode = embedded && !creatorSections
   const sectionMode = drillMode ? 'drill' : 'accordion'
   const stackOccupied = drillMode && leftOpenSection != null
   const [cardImageUrl, setCardImageUrl] = useState('')
   const showSection = (key: LeftSectionKey) =>
-    !embedded || isFlowSectionVisible(flowStepId, 'left', key)
+    creatorSections?.includes(key) ?? (!embedded || isFlowSectionVisible(flowStepId, 'left', key))
   const sectionInline = (key: LeftSectionKey) =>
-    embedded && isSoleInlineSection(flowStepId, 'left', key)
+    creatorSections != null || (embedded && isSoleInlineSection(flowStepId, 'left', key))
 
   const toggleLeftSection = (key: LeftSectionKey) => {
     startTransition(() => {
@@ -517,6 +518,50 @@ export default function SidebarLeft({ inspectorSegment, flowStepId = null }: Sid
     })
     return () => setRegisterManaInputFocus(null)
   }, [setRegisterManaInputFocus])
+
+  const powerToughnessControls = shouldShowPowerToughnessControls(pdInput) ? (
+    <>
+      <div className="space-y-2" data-mana-keep-clear="pt">
+        <div className="grid w-full max-w-full grid-cols-1 gap-2 sm:grid-cols-2">
+          <FieldRow label="Power" layout="stacked">
+            <input
+              {...powerField}
+              onBlur={commitState}
+              className={INPUT_CLASS}
+              placeholder="e.g., 3"
+            />
+          </FieldRow>
+          <FieldRow label="Toughness" layout="stacked">
+            <input
+              {...toughnessField}
+              onBlur={commitState}
+              className={INPUT_CLASS}
+              placeholder="e.g., 2"
+            />
+          </FieldRow>
+        </div>
+        {shouldShowPtTypographySubsection(activeLayoutCapabilities) ? (
+          <div data-mana-keep-clear="font">
+            <Suspense fallback={null}>
+              <FontMenu typographyKey="ptTypography" legend="Power / toughness typography" compact />
+            </Suspense>
+          </div>
+        ) : null}
+      </div>
+
+      <div className="space-y-1">
+        <SwitchRow
+          label="Show Power/Toughness Box"
+          checked={!!showPowerToughness}
+          onToggle={() => {
+            setField('showPowerToughness', !showPowerToughness)
+            commitState()
+          }}
+          ariaLabel="Show power toughness box"
+        />
+      </div>
+    </>
+  ) : null
 
   const asideWidthClass = embedded
     ? 'w-full max-w-none lg:max-w-none'
@@ -787,49 +832,7 @@ export default function SidebarLeft({ inspectorSegment, flowStepId = null }: Sid
                   </div>
                   ) : null}
 
-                  {shouldShowPowerToughnessControls(pdInput) ? (
-                    <>
-                      <div className="space-y-2" data-mana-keep-clear="pt">
-                        <div className="grid w-full max-w-full grid-cols-1 gap-2 sm:grid-cols-2">
-                          <FieldRow label="Power" layout="stacked">
-                            <input
-                              {...powerField}
-                              onBlur={commitState}
-                              className={INPUT_CLASS}
-                              placeholder="e.g., 3"
-                            />
-                          </FieldRow>
-                          <FieldRow label="Toughness" layout="stacked">
-                            <input
-                              {...toughnessField}
-                              onBlur={commitState}
-                              className={INPUT_CLASS}
-                              placeholder="e.g., 2"
-                            />
-                          </FieldRow>
-                        </div>
-                        {shouldShowPtTypographySubsection(activeLayoutCapabilities) ? (
-                          <div data-mana-keep-clear="font">
-                            <Suspense fallback={null}>
-                              <FontMenu typographyKey="ptTypography" legend="Power / toughness typography" compact />
-                            </Suspense>
-                          </div>
-                        ) : null}
-                      </div>
-
-                      <div className="space-y-1">
-                        <SwitchRow
-                          label="Show Power/Toughness Box"
-                          checked={!!showPowerToughness}
-                          onToggle={() => {
-                            setField('showPowerToughness', !showPowerToughness)
-                            commitState()
-                          }}
-                          ariaLabel="Show power toughness box"
-                        />
-                      </div>
-                    </>
-                  ) : null}
+                  {!creatorSections && powerToughnessControls}
                 </>
               )}
 
@@ -1118,6 +1121,8 @@ export default function SidebarLeft({ inspectorSegment, flowStepId = null }: Sid
               stackOccupied={stackOccupied}
               inline={sectionInline('text')}
             >
+              {creatorSections && powerToughnessControls}
+
               {shouldShowPlaneswalkerCoreInputs(pdInput) ? (
                 <PlaneswalkerCoreInputs
                   startingLoyalty={startingLoyalty}

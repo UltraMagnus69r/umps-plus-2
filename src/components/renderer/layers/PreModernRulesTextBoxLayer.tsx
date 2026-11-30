@@ -35,8 +35,8 @@ function PreModernRulesTextBoxLayer() {
   const { currentLayout, activeLayout, panelId } = useCardStore(
     (s) => ({
       currentLayout: s.currentLayout,
-      activeLayout: s.cardData.layout as LayoutId,
-      panelId: s.cardData.preModernRulesTextBoxId,
+      activeLayout: (s.creatorLayoutPreview ?? s.cardData.layout) as LayoutId,
+      panelId: (s.creatorStylePreview.preModernRulesTextBoxId ?? s.cardData.preModernRulesTextBoxId),
     }),
     shallow,
   )

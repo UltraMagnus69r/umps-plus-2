@@ -15,6 +15,7 @@ import StudioMoreMenu from './StudioMoreMenu'
 type Props = {
   segment: InspectorSegment
   onSegmentChange: (next: InspectorSegment) => void
+  onOpenCreator: () => void
   onOpenSave: () => void
   onOpenPrint: () => void
 }
@@ -25,7 +26,7 @@ const SEGMENTS: { id: InspectorSegment; label: string }[] = [
   { id: 'details', label: 'Details' },
 ]
 
-function StudioTopBar({ segment, onSegmentChange, onOpenSave, onOpenPrint }: Props) {
+function StudioTopBar({ segment, onSegmentChange, onOpenSave, onOpenPrint, onOpenCreator }: Props) {
   const {
     workflowState,
     asyncScryfall,
@@ -102,6 +103,9 @@ function StudioTopBar({ segment, onSegmentChange, onOpenSave, onOpenPrint }: Pro
       </h1>
 
       <div className="studio-topbar__right">
+        <button type="button" className="studio-empty-cta" onClick={onOpenCreator} aria-label="Switch from Advanced Mode to Creator Mode" title="Advanced Mode is active. Open Creator Mode.">
+          Creator Mode
+        </button>
         <div className="studio-segmented" role="tablist" aria-label="Inspector">
           {SEGMENTS.map(({ id, label }) => (
             <button

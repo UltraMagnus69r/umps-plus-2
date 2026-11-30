@@ -35,7 +35,7 @@ function SecondaryNameLayer() {
   } = useCardStore(
     (s) => ({
       currentLayout: s.currentLayout,
-      activeLayout: s.cardData.layout as LayoutId,
+      activeLayout: (s.creatorLayoutPreview ?? s.cardData.layout) as LayoutId,
       secondaryName: s.cardData.secondaryName,
       showSecondaryName: s.cardData.showSecondaryName,
       secondaryNameFontSize: s.cardData.secondaryNameFontSize,

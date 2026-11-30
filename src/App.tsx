@@ -8,6 +8,7 @@ import StudioInspector from './components/layout/StudioInspector'
 import StudioSaveSheet from './components/layout/StudioSaveSheet'
 import StudioPrintSheet from './components/layout/StudioPrintSheet'
 import QuickViewModal from './components/layout/QuickViewModal'
+import CreatorStudio, { INITIAL_CREATOR_PROGRESS } from './components/layout/CreatorStudio'
 
 const ManaSymbolPopup = lazy(() => import('./components/layout/ManaSymbolPopup'))
 import { useCardStore } from './store/useCardStore'
@@ -33,6 +34,10 @@ export default function App() {
   const [printOpen, setPrintOpen] = useState(false)
   const [segment, setSegment] = useInspectorSegment()
   const [searchParams, setSearchParams] = useSearchParams()
+  const creatorMode = searchParams.get('mode') === 'creator'
+  const [creatorProgress, setCreatorProgress] = useState(INITIAL_CREATOR_PROGRESS)
+  const [askForNewCard, setAskForNewCard] = useState(false)
+  const [pngOnly, setPngOnly] = useState(false)
   const fontsLoaded = useCardStore((s) => s.fontsLoaded)
   const setFontsLoaded = useCardStore((s) => s.setFontsLoaded)
 
@@ -90,6 +95,7 @@ export default function App() {
       const detail = (e as CustomEvent<{ stepId?: string }>).detail
       if (detail?.stepId === 'start') {
         setSegment('content')
+        setCreatorProgress(INITIAL_CREATOR_PROGRESS)
       }
     }
     window.addEventListener('umps-flow-step', onFlowStep)
@@ -121,7 +127,25 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  const openSave = useCallback(() => setSaveOpen(true), [])
+  const openSave = useCallback(() => {
+    setPngOnly(false)
+    setSaveOpen(true)
+  }, [])
+  const openExport = useCallback(() => {
+    setPngOnly(true)
+    setSaveOpen(true)
+  }, [])
+  const handleCreatorSaved = useCallback(() => {
+    setSaveOpen(false)
+    setAskForNewCard(true)
+  }, [])
+  function setCreatorMode(enabled: boolean) {
+    const params = new URLSearchParams(searchParams)
+    if (enabled) params.set('mode', 'creator')
+    else params.delete('mode')
+    setAskForNewCard(false)
+    setSearchParams(params)
+  }
   const closeSave = useCallback(() => setSaveOpen(false), [])
   const openPrint = useCallback(() => setPrintOpen(true), [])
   const closePrint = useCallback(() => setPrintOpen(false), [])
@@ -158,9 +182,19 @@ export default function App() {
           </div>
         ) : null}
 
-        <div className="app-workspace-inset flex h-full min-h-0 w-full flex-col">
+        {creatorMode ? <CreatorStudio
+          progress={creatorProgress}
+          onProgress={setCreatorProgress}
+          onAdvanced={() => setCreatorMode(false)}
+          onSave={openSave}
+          onExport={openExport}
+          onPrint={openPrint}
+          askForNewCard={askForNewCard}
+          onKeepWorking={() => setAskForNewCard(false)}
+        /> : <div className="app-workspace-inset flex h-full min-h-0 w-full flex-col">
           <StudioTopBar
             segment={segment}
+            onOpenCreator={() => setCreatorMode(true)}
             onSegmentChange={selectSegment}
             onOpenSave={openSave}
             onOpenPrint={openPrint}
@@ -184,8 +218,9 @@ export default function App() {
               onSegmentChange={selectSegment}
             />
           </div>
-        </div>
-        {isMounted ? <StudioSaveSheet open={saveOpen} onClose={closeSave} /> : null}
+        </div>}
+        {isMounted ? <StudioSaveSheet open={saveOpen} onClose={closeSave}
+          onCardSaved={creatorMode ? handleCreatorSaved : undefined} pngOnly={pngOnly} /> : null}
         {isMounted ? <StudioPrintSheet open={printOpen} onClose={closePrint} /> : null}
         {isMounted ? <QuickViewModal /> : null}
         {/* Single mount — desktop+phone both have SidebarLeft; avoid duplicate portals. */}

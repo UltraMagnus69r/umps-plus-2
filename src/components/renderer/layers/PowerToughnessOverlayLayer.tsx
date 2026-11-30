@@ -136,7 +136,7 @@ function PowerToughnessOverlayLayer() {
       ptTypography: s.cardData.ptTypography,
       fontsLoaded: s.fontsLoaded,
       currentLayout: s.currentLayout,
-      activeLayout: s.cardData.layout as LayoutId,
+      activeLayout: (s.creatorLayoutPreview ?? s.cardData.layout) as LayoutId,
       landFullArtManaCircleKey: s.cardData.landFullArtManaCircleKey,
       ptBoxColor: s.cardData.ptBoxColor,
       ptBoxGradientEnabled: s.cardData.ptBoxGradientEnabled,

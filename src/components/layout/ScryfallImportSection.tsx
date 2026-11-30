@@ -29,7 +29,11 @@ const SCRYFALL_PRINT_ACTION_BTN_CLASS =
 const INPUT_CLASS =
   `sidebar-input ${UI_FOCUS_RING_CONTROL} h-10 w-full px-3 text-sm outline-none [direction:ltr]`
 
+export type CreatorImportMode = 'editable' | 'proxy' | 'url'
+
 type Props = {
+  creatorMode?: CreatorImportMode
+  onEditableImported?: () => void
   cardImageUrl: string
   setCardImageUrl: (v: string) => void
   cloneExportHint?: string | null
@@ -39,6 +43,8 @@ export default function ScryfallImportSection({
   cardImageUrl,
   setCardImageUrl,
   cloneExportHint,
+  creatorMode,
+  onEditableImported,
 }: Props) {
   const [scryfallSearchQuery, setScryfallSearchQuery] = useState('')
   const [scryfallCloneQuery, setScryfallCloneQuery] = useState('')
@@ -78,6 +84,10 @@ export default function ScryfallImportSection({
     clearScryfallCloneFlow()
   }, [workspaceInitEpoch, clearScryfallSearchFlow, clearScryfallCloneFlow])
 
+  useEffect(() => {
+    if (creatorMode === 'editable' && scryfallImportStatus.status === 'success') onEditableImported?.()
+  }, [creatorMode, onEditableImported, scryfallImportStatus.status])
+
   const filteredScryfallImportPrints = useMemo(
     () => filterScryfallPrintCandidates(scryfallSearchResults, scryfallImportPrintFilter),
     [scryfallSearchResults, scryfallImportPrintFilter],
@@ -89,7 +99,7 @@ export default function ScryfallImportSection({
 
   return (
     <>
-      <FieldRow label="Custom Proxy from Scryfall" layout="stacked">
+      {(!creatorMode || creatorMode === 'editable') && <FieldRow label="Custom Proxy from Scryfall" layout="stacked">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-2 min-w-0">
           <input
             value={scryfallSearchQuery}
@@ -238,18 +248,18 @@ export default function ScryfallImportSection({
             </div>
           </div>
         )}
-      </FieldRow>
+      </FieldRow>}
 
-      <div className="space-y-3 rounded-xl border border-neutral-200/45 bg-white/40 p-3 dark:border-neutral-800/45 dark:bg-neutral-900/28">
-        <div className="space-y-1">
+      {creatorMode !== 'editable' && <div className="space-y-3 rounded-xl border border-neutral-200/45 bg-white/40 p-3 dark:border-neutral-800/45 dark:bg-neutral-900/28">
+        {!creatorMode && <div className="space-y-1">
           <div className="text-xs font-semibold text-neutral-800 dark:text-neutral-100">Full-card overlay</div>
           <p className={`${UI_TEXT_HELP_COMPACT} leading-snug`}>
             For Hidden layout: drop in a printable full-card image. Unlike Custom Proxy from Scryfall, this
             does not fill name, rules, or art fields. Whichever you apply last wins.
           </p>
-        </div>
+        </div>}
 
-        <FieldRow label="From Scryfall" layout="stacked">
+        {creatorMode !== 'url' && <FieldRow label="From Scryfall" layout="stacked">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-2 min-w-0">
             <input
               value={scryfallCloneQuery}
@@ -403,9 +413,9 @@ export default function ScryfallImportSection({
               </div>
             </div>
           )}
-        </FieldRow>
+        </FieldRow>}
 
-        <FieldRow label="From image URL" layout="stacked">
+        {creatorMode !== 'proxy' && <FieldRow label="From image URL" layout="stacked">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-2 min-w-0">
             <input
               value={cardImageUrl}
@@ -422,7 +432,7 @@ export default function ScryfallImportSection({
               Apply overlay
             </SecondaryUtilityButton>
           </div>
-        </FieldRow>
+        </FieldRow>}
 
         <FieldRow label="Remove overlay" layout="stacked">
           <SecondaryUtilityButton
@@ -439,7 +449,7 @@ export default function ScryfallImportSection({
             <ConstraintHint>{CONSTRAINT_COPY.sidebarClearClone}</ConstraintHint>
           ) : null}
         </FieldRow>
-      </div>
+      </div>}
     </>
   )
 }

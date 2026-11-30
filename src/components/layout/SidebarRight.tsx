@@ -116,14 +116,66 @@ const AdvancedPanelsSection = lazy(() => import('./AdvancedPanelsSection'))
 
 export type SidebarRightInspectorSegment = 'look' | 'details'
 
+const COLOR_BLEND_OPTIONS = [
+  { id: 'vertical', label: 'Vertical' },
+  { id: 'horizontal', label: 'Horizontal' },
+  { id: 'diagonal', label: 'Diagonal' },
+  { id: 'swirl', label: 'Swirl' },
+] as const
+
+type CreatorStylePreview = ReturnType<typeof useCardStore.getState>['creatorStylePreview']
+
+function StyleOptionPicker({
+  creator, name, value, options, preview, onSelect,
+}: {
+  creator: boolean
+  name: string
+  value: string
+  options: readonly { id: string; label: string }[]
+  preview: (id: string) => CreatorStylePreview
+  onSelect: (id: string) => void
+}) {
+  const clear = () => useCardStore.setState({ creatorStylePreview: {} })
+  useEffect(() => creator ? clear : undefined, [creator])
+  if (!creator) {
+    return (
+      <select value={value} onChange={(event) => onSelect(event.currentTarget.value)}
+        className="w-full h-10 rounded-xl border border-neutral-200 bg-white px-3 ui-text-control outline-none ui-focus-ring-control dark:border-[var(--sb-border)] dark:bg-[var(--sb-surface-soft)]"
+        aria-label={name}>
+        {options.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+      </select>
+    )
+  }
+  return (
+    <details className="creator-style-choices">
+      <summary>{options.find((option) => option.id === value)?.label ?? 'Choose option'}</summary>
+      <div role="group" aria-label={name}>
+        {options.map(({ id, label }) => (
+          <button key={id} type="button" aria-pressed={id === value}
+            onPointerEnter={(event) => {
+              if (event.pointerType !== 'touch') useCardStore.setState({ creatorStylePreview: preview(id) })
+            }}
+            onPointerLeave={clear}
+            onFocus={() => useCardStore.setState({ creatorStylePreview: preview(id) })}
+            onBlur={clear}
+            onClick={() => { onSelect(id); clear() }}>
+            {label}
+          </button>
+        ))}
+      </div>
+    </details>
+  )
+}
+
 type SidebarRightProps = {
   /** When set, renders as inspector content (no rail chrome). */
   inspectorSegment?: SidebarRightInspectorSegment
   /** Active step pill — scopes which menu rows appear (no overlapping editors). */
   flowStepId?: StudioFlowStepId | null
+  creatorSections?: readonly string[]
 }
 
-export default function SidebarRight({ inspectorSegment, flowStepId = null }: SidebarRightProps) {
+export default function SidebarRight({ inspectorSegment, flowStepId = null, creatorSections }: SidebarRightProps) {
   const embedded = inspectorSegment != null
   const [collapsed, setCollapsed] = useState(false)
   const [rightOpenStored, setRightOpenStored] = usePersistedUiState<RightOpenStored>(
@@ -137,14 +189,14 @@ export default function SidebarRight({ inspectorSegment, flowStepId = null }: Si
   const showDetailsSections = !embedded || inspectorSegment === 'details'
   /** Frame Options + Panels live under Frame (Look) only — not Details. */
   const showFrameExtras = !embedded || inspectorSegment === 'look'
-  const drillMode = embedded
+  const drillMode = embedded && !creatorSections
   const sectionMode = drillMode ? 'drill' : 'accordion'
   const stackOccupied = drillMode && rightOpenSection != null
   const scrollFieldIntoView = useScrollFieldIntoView()
   const showSection = (key: RightSectionId) =>
-    !embedded || isFlowSectionVisible(flowStepId, 'right', key)
+    creatorSections?.includes(key) ?? (!embedded || isFlowSectionVisible(flowStepId, 'right', key))
   const sectionInline = (key: RightSectionId) =>
-    embedded && isSoleInlineSection(flowStepId, 'right', key)
+    creatorSections != null || (embedded && isSoleInlineSection(flowStepId, 'right', key))
   const toggleRightSection = (id: RightSectionId) => {
     startTransition(() => {
       setRightOpenStored((cur) => {
@@ -392,6 +444,23 @@ const activeLayoutCapabilities = useMemo(
     }
   }, [setRightOpenStored])
 
+  function getCrownPreview(id: string): CreatorStylePreview {
+    const preset = getCrownTintPreset(normalizeCrownTintPreset(id))
+    return {
+      crownColor: rgbToHex(...preset.crownRgb),
+      ...(crownShadowEnabled && !crownShadowColorManual ? { crownShadowColor: rgbToHex(...preset.shadowRgb) } : {}),
+    }
+  }
+
+  function applyCrownPreset(id: string) {
+    const presetId = normalizeCrownTintPreset(id) as CrownTintPresetId
+    const { crownColor, crownShadowColor } = getCrownPreview(id)
+    setField('crownTintPreset', presetId)
+    if (crownColor) setField('crownColor', crownColor)
+    if (crownShadowColor) setField('crownShadowColor', crownShadowColor)
+    commitState()
+  }
+
   const shellClass = embedded
     ? inspectorSegment === 'details'
       ? `min-h-0 min-w-0 w-full flex flex-col overflow-x-hidden`
@@ -517,17 +586,10 @@ const activeLayoutCapabilities = useMemo(
 
       <div className="space-y-2">
         <div className={UI_TEXT_LABEL_SEMIBOLD}>Color identity blend</div>
-        <select
-          value={colorBlendDirection}
-          onChange={(e) => setColorBlendDirection(e.target.value as ColorBlendDirection)}
-          className="w-full h-10 rounded-xl border border-neutral-200 bg-white px-3 ui-text-control outline-none ui-focus-ring-control dark:border-[var(--sb-border)] dark:bg-[var(--sb-surface-soft)]"
-          aria-label="Color identity blend mode"
-        >
-          <option value="vertical">Vertical</option>
-          <option value="horizontal">Horizontal</option>
-          <option value="diagonal">Diagonal</option>
-          <option value="swirl">Swirl</option>
-        </select>
+        <StyleOptionPicker creator={!!creatorSections} name="Color identity blend mode"
+          value={colorBlendDirection} options={COLOR_BLEND_OPTIONS} preview={(id) => ({ colorBlendDirection: id as ColorBlendDirection })}
+          onSelect={(id) => setColorBlendDirection(id as ColorBlendDirection)}
+        />
         {colorBlendDirection === 'swirl' ? (
           <p className={`${UI_TEXT_HELP_COMPACT} leading-snug`}>
             Procedural swirl matches the card inner border in preview and export (no linear direction).
@@ -819,40 +881,24 @@ const activeLayoutCapabilities = useMemo(
     <div className="space-y-2" onFocusCapture={scrollFieldIntoView}>
       {shouldShowSpellTextBoxSelector({ layoutFamily: activeLayout.family, layout: activeLayout }) ? (
         <FieldRow label="Spell Text Box" layout="stacked">
-          <select
-            value={spellTextBoxId}
-            onChange={(e) => {
-              setField('spellTextBoxId', e.target.value)
-              commitState()
-            }}
-            className="w-full h-10 rounded-xl border border-neutral-200 bg-white px-3 ui-text-control outline-none ui-focus-ring-control dark:border-[var(--sb-border)] dark:bg-[var(--sb-surface-soft)]"
-            aria-label="Spell text box parchment panel"
-          >
-            {SPELL_PANEL_OPTIONS.map((o) => (
-              <option key={o.id} value={o.id}>
-                {o.label}
-              </option>
-            ))}
-          </select>
+          <StyleOptionPicker creator={!!creatorSections} name="Spell text box parchment panel"
+            value={spellTextBoxId} options={SPELL_PANEL_OPTIONS} preview={(id) => ({ spellTextBoxId: id })}
+            onSelect={(id) => {
+            setField('spellTextBoxId', id)
+            commitState()
+          }}
+          />
         </FieldRow>
       ) : null}
       {shouldShowPreModernTextBoxSelector({ layoutFamily: activeLayout.family, layout: activeLayout }) ? (
         <FieldRow label="Rules Text Box" layout="stacked">
-          <select
-            value={preModernRulesTextBoxId}
-            onChange={(e) => {
-              setField('preModernRulesTextBoxId', e.target.value)
-              commitState()
-            }}
-            className="w-full h-10 rounded-xl border border-neutral-200 bg-white px-3 ui-text-control outline-none ui-focus-ring-control dark:border-[var(--sb-border)] dark:bg-[var(--sb-surface-soft)]"
-            aria-label="Rules text box background"
-          >
-            {PRE_MODERN_RULES_TEXT_BOX_OPTIONS.map((o) => (
-              <option key={o.id} value={o.id}>
-                {o.label}
-              </option>
-            ))}
-          </select>
+          <StyleOptionPicker creator={!!creatorSections} name="Rules text box background"
+            value={preModernRulesTextBoxId} options={PRE_MODERN_RULES_TEXT_BOX_OPTIONS} preview={(id) => ({ preModernRulesTextBoxId: id })}
+            onSelect={(id) => {
+            setField('preModernRulesTextBoxId', id)
+            commitState()
+          }}
+          />
         </FieldRow>
       ) : null}
       {shouldShowPlateGeometry(activeLayoutCapabilities) ? (
@@ -869,46 +915,21 @@ const activeLayoutCapabilities = useMemo(
       {shouldShowCrownArmorSelectors({ layout: activeLayout }) ? (
         <>
           <FieldRow label="Crown" layout="stacked">
-            <select
-              value={crownAssetId}
-              onChange={(e) => {
-                setField('crownAssetId', e.target.value)
-                commitState()
-              }}
-              className="w-full h-10 rounded-xl border border-neutral-200 bg-white px-3 ui-text-control outline-none ui-focus-ring-control dark:border-[var(--sb-border)] dark:bg-[var(--sb-surface-soft)]"
-              aria-label="Crown asset"
-            >
-              {CROWN_OPTIONS.map((o) => (
-                <option key={o.id || 'none'} value={o.id}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
+            <StyleOptionPicker creator={!!creatorSections} name="Crown asset"
+              value={crownAssetId} options={CROWN_OPTIONS} preview={(id) => ({ crownAssetId: id })}
+              onSelect={(id) => {
+              setField('crownAssetId', id)
+              commitState()
+            }}
+            />
           </FieldRow>
           {crownAssetId ? (
             <>
               <FieldRow label="Crown tint" layout="stacked">
-                <select
-                  value={crownTintPreset}
-                  onChange={(e) => {
-                    const presetId = normalizeCrownTintPreset(e.target.value) as CrownTintPresetId
-                    const preset = getCrownTintPreset(presetId)
-                    setField('crownTintPreset', presetId)
-                    setField('crownColor', rgbToHex(...preset.crownRgb))
-                    if (crownShadowEnabled && !crownShadowColorManual) {
-                      setField('crownShadowColor', rgbToHex(...preset.shadowRgb))
-                    }
-                    commitState()
-                  }}
-                  className="w-full h-10 rounded-xl border border-neutral-200 bg-white px-3 ui-text-control outline-none ui-focus-ring-control dark:border-[var(--sb-border)] dark:bg-[var(--sb-surface-soft)]"
-                  aria-label="Crown tint preset"
-                >
-                  {CROWN_TINT_PRESETS.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.label}
-                    </option>
-                  ))}
-                </select>
+                <StyleOptionPicker creator={!!creatorSections} name="Crown tint preset"
+                  value={crownTintPreset} options={CROWN_TINT_PRESETS} preview={getCrownPreview}
+                  onSelect={applyCrownPreset}
+                />
               </FieldRow>
               <FieldRow label="Crown color" layout="stacked">
                 <ColorSwatchPopover

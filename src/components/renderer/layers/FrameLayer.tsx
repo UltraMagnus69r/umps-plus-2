@@ -149,7 +149,7 @@ function FrameLayer() {
       landFullArtManaCircleKey: s.cardData.landFullArtManaCircleKey,
       artImage: s.cardData.artImage,
       currentLayout: s.currentLayout,
-      activeLayout: s.cardData.layout as LayoutId,
+      activeLayout: (s.creatorLayoutPreview ?? s.cardData.layout) as LayoutId,
       rulesTextBoxColor: s.cardData.rulesTextBoxColor,
       typeLineBoxColor: s.cardData.typeLineBoxColor,
       typeBarShape: s.cardData.typeBarShape,

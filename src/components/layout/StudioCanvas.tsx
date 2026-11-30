@@ -25,6 +25,7 @@ const PREVIEW_ZOOM_STEP = 0.12
 type Props = {
   onRequestSegment: (segment: InspectorSegment) => void
   onRequestImport: () => void
+  creatorPreview?: boolean
 }
 
 type PanState = { x: number; y: number }
@@ -33,7 +34,7 @@ function clampPreviewZoom(z: number) {
   return Math.min(PREVIEW_ZOOM_MAX, Math.max(PREVIEW_ZOOM_MIN, z))
 }
 
-function StudioCanvas({ onRequestSegment, onRequestImport }: Props) {
+function StudioCanvas({ onRequestSegment, onRequestImport, creatorPreview = false }: Props) {
   const showEmpty = useCardStore((s) => {
     const cd = s.cardData
     return isCardEffectivelyEmptyForGuidance({
@@ -299,7 +300,7 @@ function StudioCanvas({ onRequestSegment, onRequestImport }: Props) {
 
   return (
     <main className="studio-canvas-stage flex min-h-0 min-w-0 flex-1 flex-col" data-phone-surface="card">
-      {showTip ? (
+      {showTip && !creatorPreview ? (
         <div className="studio-onboarding-tip" role="status" data-no-canvas-pan>
           <div className="font-semibold text-[var(--text-primary)]">Studio flow</div>
           <p className="mt-0.5">
@@ -382,7 +383,7 @@ function StudioCanvas({ onRequestSegment, onRequestImport }: Props) {
         >
           <div className="studio-canvas-chrome__row mx-auto flex w-full max-w-[56rem] flex-nowrap items-center justify-center gap-2 overflow-x-auto sm:justify-between">
             <div className="flex shrink-0 flex-nowrap items-center justify-center gap-2">
-              {showEmpty ? (
+              {creatorPreview ? null : showEmpty ? (
                 <>
                   <p className="shrink-0 whitespace-nowrap text-center text-[0.8125rem] font-medium tracking-[-0.01em] text-[var(--text-secondary)] sm:text-left">
                     Start a proxy
@@ -410,7 +411,7 @@ function StudioCanvas({ onRequestSegment, onRequestImport }: Props) {
               )}
             </div>
             <div className="flex shrink-0 flex-nowrap items-center justify-center gap-2">
-              <button
+              {!creatorPreview && <button
                 type="button"
                 className="studio-empty-cta studio-empty-cta--danger"
                 onClick={startBlank}
@@ -419,7 +420,7 @@ function StudioCanvas({ onRequestSegment, onRequestImport }: Props) {
               >
                 <RefreshCw className="h-4 w-4" />
                 RESET CARD
-              </button>
+              </button>}
               <div
                 className="studio-preview-zoom"
                 role="group"

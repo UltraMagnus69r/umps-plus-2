@@ -132,12 +132,12 @@ function CrownLayer() {
     nameBarShape,
   } = useCardStore(
     (s) => ({
-      crownAssetId: s.cardData.crownAssetId,
-      crownColor: s.cardData.crownColor,
+      crownAssetId: (s.creatorStylePreview.crownAssetId ?? s.cardData.crownAssetId),
+      crownColor: (s.creatorStylePreview.crownColor ?? s.cardData.crownColor),
       crownShadowEnabled: s.cardData.crownShadowEnabled,
-      crownShadowColor: s.cardData.crownShadowColor,
+      crownShadowColor: (s.creatorStylePreview.crownShadowColor ?? s.cardData.crownShadowColor),
       currentLayout: s.currentLayout,
-      activeLayout: s.cardData.layout as LayoutId,
+      activeLayout: (s.creatorLayoutPreview ?? s.cardData.layout) as LayoutId,
       bezierPlateEnabled: s.cardData.bezierPlateEnabled,
       nameBarShape: s.cardData.nameBarShape as NameplateBoxShape,
     }),

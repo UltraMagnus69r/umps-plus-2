@@ -399,6 +399,8 @@ export default function OuterBorderPicker({
                 aria-selected={value === identityOption.value}
                 onMouseEnter={() => setPreview(identityOption.value)}
                 onFocus={() => setPreview(identityOption.value)}
+                onBlur={() => setPreview(null)}
+                onMouseLeave={() => setPreview(null)}
                 onClick={() => handlePick(identityOption.value)}
                 className={`mb-2 block w-full truncate rounded-lg border border-neutral-200 px-3 py-2 text-left ui-text-control text-neutral-800 hover:bg-neutral-100 dark:border-[var(--sb-border)] dark:text-neutral-100 dark:hover:bg-neutral-800 ${
                   value === identityOption.value ? 'bg-neutral-100 font-semibold dark:bg-neutral-800' : ''
@@ -427,6 +429,8 @@ export default function OuterBorderPicker({
                           aria-selected={selected}
                           onMouseEnter={() => setPreview(it.value)}
                           onFocus={() => setPreview(it.value)}
+                          onBlur={() => setPreview(null)}
+                          onMouseLeave={() => setPreview(null)}
                           onClick={() => handlePick(it.value)}
                           className={`flex flex-col overflow-hidden rounded-lg border text-left transition-colors ${
                             selected

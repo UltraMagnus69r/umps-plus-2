@@ -83,22 +83,38 @@ type Props = {
   layout: LayoutId
   onSelectFamily: (family: LayoutFamily) => void
   onSelectVariant: (variant: LayoutVariant) => void
+  onPreview?: (layout: LayoutId | null) => void
+}
+
+function previewHandlers(layout: LayoutId, onPreview?: Props['onPreview']) {
+  if (!onPreview) return {}
+  return {
+    onPointerEnter: (event: React.PointerEvent) => {
+      if (event.pointerType !== 'touch') onPreview(layout)
+    },
+    onPointerLeave: () => onPreview(null),
+    onFocus: () => onPreview(layout),
+    onBlur: () => onPreview(null),
+  }
 }
 
 function VariantChip({
   variant,
   selected,
   onSelect,
+  preview,
 }: {
   variant: LayoutVariant
   selected: boolean
   onSelect: (variant: LayoutVariant) => void
+  preview: ReturnType<typeof previewHandlers>
 }) {
   return (
     <button
       type="button"
       role="option"
       aria-selected={selected}
+      {...preview}
       onClick={() => onSelect(variant)}
       className={[
         'ui-focus-ring rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition-colors',
@@ -112,7 +128,7 @@ function VariantChip({
   )
 }
 
-export default function LayoutThumbnailPicker({ layout, onSelectFamily, onSelectVariant }: Props) {
+export default function LayoutThumbnailPicker({ layout, onSelectFamily, onSelectVariant, onPreview }: Props) {
   const variants = getAllowedVariantsForFamily(layout.family)
   const pkmnLandVariants =
     layout.family === 'pkmn' ? variants.filter((v) => isPkmnBasicLandFrameVariantId(v)) : []
@@ -134,6 +150,7 @@ export default function LayoutThumbnailPicker({ layout, onSelectFamily, onSelect
                 type="button"
                 role="option"
                 aria-selected={selected}
+                {...previewHandlers({ family, variant: layout.variant }, onPreview)}
                 onClick={() => onSelectFamily(family)}
                 className={[
                   'ui-focus-ring flex flex-col items-center gap-1 rounded-xl border px-2 py-2 text-center transition-colors',
@@ -160,6 +177,7 @@ export default function LayoutThumbnailPicker({ layout, onSelectFamily, onSelect
               variant={variant}
               selected={layout.variant === variant}
               onSelect={onSelectVariant}
+              preview={previewHandlers({ ...layout, variant }, onPreview)}
             />
           ))}
         </div>
@@ -175,6 +193,7 @@ export default function LayoutThumbnailPicker({ layout, onSelectFamily, onSelect
                   variant={variant}
                   selected={layout.variant === variant}
                   onSelect={onSelectVariant}
+                  preview={previewHandlers({ ...layout, variant }, onPreview)}
                 />
               ))}
             </div>

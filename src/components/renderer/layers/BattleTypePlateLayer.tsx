@@ -76,7 +76,7 @@ function BattleTypePlateLayer() {
     panelBackgroundPreview,
   } = useCardStore(
     (s) => ({
-      activeLayout: s.cardData.layout as LayoutId,
+      activeLayout: (s.creatorLayoutPreview ?? s.cardData.layout) as LayoutId,
       cardTypeLine: s.cardData.typeLine,
       colorIdentity: s.cardData.colorIdentity,
       cardName: s.cardData.name,

@@ -27,8 +27,8 @@ function SpellTextBoxLayer() {
     useCardStore(
       (s) => ({
         currentLayout: s.currentLayout,
-        activeLayout: s.cardData.layout as LayoutId,
-        panelId: s.cardData.spellTextBoxId,
+        activeLayout: (s.creatorLayoutPreview ?? s.cardData.layout) as LayoutId,
+        panelId: (s.creatorStylePreview.spellTextBoxId ?? s.cardData.spellTextBoxId),
         typeLine: s.cardData.typeLine,
         typeTypography: s.cardData.typeTypography,
         set: s.cardData.set,

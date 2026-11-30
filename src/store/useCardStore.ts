@@ -1051,6 +1051,11 @@ setManualUseTwoColors: (enabled: boolean) => void
   /** Transient hover-preview for Outer Border selection (not persisted, not in undo). null = use committed value. */
   outerBorderColorPreview: string | null
   setOuterBorderColorPreview: (value: string | null) => void
+  /** Transient Creator choices used only by the live renderer. */
+  creatorLayoutPreview: LayoutId | null
+  creatorStylePreview: Partial<Pick<CardData,
+    'spellTextBoxId' | 'preModernRulesTextBoxId' | 'crownAssetId' | 'crownColor' | 'crownShadowColor'
+  >> & { colorBlendDirection?: ColorBlendDirection }
   /** Transient hover-preview for Inner Border background selection (not persisted, not in undo). null = use committed value. */
   innerBorderBackgroundPreview: string | null
   setInnerBorderBackgroundPreview: (value: string | null) => void
@@ -1695,6 +1700,8 @@ colorBlendDirection: 'vertical',
       outerBorderColorPreview: null,
       setOuterBorderColorPreview: (value) => set({ outerBorderColorPreview: value }),
 
+      creatorLayoutPreview: null,
+      creatorStylePreview: {},
       innerBorderBackgroundPreview: null,
       setInnerBorderBackgroundPreview: (value) => set({ innerBorderBackgroundPreview: value }),
 
@@ -2924,6 +2931,7 @@ setManualUseTwoColors: (enabled) =>
       markDesignSaved: () => set({ designDirty: false }),
 
       resetCard: () => {
+        beginScryfallContentAction()
         set((state) => {
           const nextCardData: CardData = {
             ...defaultCardData,
@@ -3011,6 +3019,7 @@ setManualUseTwoColors: (enabled) =>
       },
 
       hydrateFromDesign: (payload: DesignSnapshot) => {
+        beginScryfallContentAction()
         set((state) => {
           const cardData = normalizeSnapshot(payload.cardData)
           const layoutFromDesign =
@@ -3024,7 +3033,9 @@ setManualUseTwoColors: (enabled) =>
               layout: layoutFromDesign,
             },
             settings: payload.settings ?? state.settings,
-            currentLayout: layoutToLegacyMode(layoutFromDesign),
+            currentLayout: payload.currentLayout === 'Hidden' && cardData.clonedCardImage
+              ? 'Hidden'
+              : layoutToLegacyMode(layoutFromDesign),
             showTooltips: typeof payload.showTooltips === 'boolean' ? payload.showTooltips : state.showTooltips,
             showHologram: typeof payload.showHologram === 'boolean' ? payload.showHologram : state.showHologram,
             past: [],

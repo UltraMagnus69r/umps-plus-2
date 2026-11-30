@@ -103,7 +103,7 @@ function NamePlateLayer() {
       manualColorCount: s.manualColorCount,
       landFullArtManaCircleKey: s.cardData.landFullArtManaCircleKey,
       currentLayout: s.currentLayout,
-      activeLayout: s.cardData.layout as LayoutId,
+      activeLayout: (s.creatorLayoutPreview ?? s.cardData.layout) as LayoutId,
       nameBoxColor: s.cardData.nameBoxColor,
       nameBarShape: s.cardData.nameBarShape,
       bezierPlateEnabled: s.cardData.bezierPlateEnabled,

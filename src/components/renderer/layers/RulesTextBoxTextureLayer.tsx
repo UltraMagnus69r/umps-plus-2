@@ -43,7 +43,7 @@ function RulesTextBoxTextureLayer() {
   } = useCardStore(
     (s) => ({
       currentLayout: s.currentLayout,
-      activeLayout: s.cardData.layout as LayoutId,
+      activeLayout: (s.creatorLayoutPreview ?? s.cardData.layout) as LayoutId,
       rulesTextBoxTexture: s.cardData.rulesTextBoxTexture,
       rulesTextBoxTextureOpacity: s.cardData.rulesTextBoxTextureOpacity,
       rulesTextBoxColor: s.cardData.rulesTextBoxColor,

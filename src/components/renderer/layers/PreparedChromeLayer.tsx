@@ -28,7 +28,7 @@ function PreparedChromeLayer() {
   } = useCardStore(
     (s) => ({
       currentLayout: s.currentLayout,
-      activeLayout: s.cardData.layout as LayoutId,
+      activeLayout: (s.creatorLayoutPreview ?? s.cardData.layout) as LayoutId,
       cardText: s.cardData.cardText,
       preparedSpellName: s.cardData.preparedSpellName,
       preparedSpellManaCost: s.cardData.preparedSpellManaCost,

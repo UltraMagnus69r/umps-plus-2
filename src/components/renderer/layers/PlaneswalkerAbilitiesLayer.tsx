@@ -89,7 +89,7 @@ function PlaneswalkerAbilitiesLayer() {
       rulesTextBoxGradientSaturation: s.cardData.rulesTextBoxGradientSaturation,
       secondaryNameLightText: s.cardData.secondaryNameLightText,
       currentLayout: s.currentLayout,
-      activeLayout: s.cardData.layout as LayoutId,
+      activeLayout: (s.creatorLayoutPreview ?? s.cardData.layout) as LayoutId,
     }),
     shallow,
   )

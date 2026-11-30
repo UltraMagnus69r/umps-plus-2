@@ -18,7 +18,7 @@ function LandSecondaryArtLayer() {
   const { currentLayout, activeLayout, panelId } = useCardStore(
     (s) => ({
       currentLayout: s.currentLayout,
-      activeLayout: s.cardData.layout as LayoutId,
+      activeLayout: (s.creatorLayoutPreview ?? s.cardData.layout) as LayoutId,
       panelId: s.cardData.landSecondaryPanelId,
     }),
     shallow,

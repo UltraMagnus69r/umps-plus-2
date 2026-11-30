@@ -1,4 +1,4 @@
-import { useCallback, useId, useRef } from 'react'
+import { useCallback, useId, useRef, useState } from 'react'
 import {
   Check,
   Download,
@@ -23,13 +23,17 @@ import SecondaryUtilityButton from '../ui/SecondaryUtilityButton'
 type Props = {
   open: boolean
   onClose: () => void
+  onCardSaved?: () => void
+  pngOnly?: boolean
 }
 
 const INPUT_CLASS =
   `h-10 w-full rounded-[var(--radius-control)] px-3 ${UI_TEXT_FOOTER_INPUT} ${UI_FOCUS_RING_CONTROL} outline-none ` +
   'border border-[var(--border-subtle)] bg-[var(--surface-inset)] text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)]'
 
-export default function StudioSaveSheet({ open, onClose }: Props) {
+export default function StudioSaveSheet({ open, onClose, onCardSaved, pngOnly = false }: Props) {
+  const [saveError, setSaveError] = useState('')
+  const creatorSave = Boolean(onCardSaved) && !pngOnly
   const bleedId = useId()
   const loadRef = useRef<HTMLInputElement>(null)
   const {
@@ -62,14 +66,18 @@ export default function StudioSaveSheet({ open, onClose }: Props) {
   )
 
   const handleSaveJson = useCallback(() => {
+    setSaveError('')
     const st = useCardStore.getState()
     void saveDesign(
       st.getDesignSnapshot(),
       st.cardData.filename,
       st.cardData.filenameSlug,
       st.isFieldDirty.filename,
-    ).then(() => markDesignSaved())
-  }, [markDesignSaved])
+    ).then(() => {
+      markDesignSaved()
+      onCardSaved?.()
+    }).catch(() => setSaveError('Could not save the card. Try again.'))
+  }, [markDesignSaved, onCardSaved])
 
   const handleLoadJson = useCallback(
     (file: File) => {
@@ -114,10 +122,14 @@ export default function StudioSaveSheet({ open, onClose }: Props) {
         <div className="mb-3 flex items-start justify-between gap-3">
           <div>
             <h2 id="studio-save-title" className="text-[1.05rem] font-semibold tracking-[-0.02em]">
-              Save
+              {pngOnly ? 'Download PNG' : creatorSave ? 'Save Card' : 'Save'}
             </h2>
             <p className="mt-1 text-[0.8125rem] text-[var(--text-secondary)]">
-              Save or load an editable card, or download a PNG with bleed or trim.
+              {pngOnly
+                ? 'Choose the output size and whether to include bleed.'
+                : creatorSave
+                  ? 'Save an editable PipMint card file.'
+                  : 'Save or load an editable card, or download a PNG with bleed or trim.'}
             </p>
           </div>
           <button
@@ -145,7 +157,7 @@ export default function StudioSaveSheet({ open, onClose }: Props) {
           placeholder="Enter filename…"
         />
 
-        <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+        {!pngOnly && <div className={`mb-4 grid grid-cols-1 gap-2 ${creatorSave ? '' : 'sm:grid-cols-2'}`}>
           <SecondaryUtilityButton
             onClick={handleSaveJson}
             ariaLabel="Save Card"
@@ -154,6 +166,7 @@ export default function StudioSaveSheet({ open, onClose }: Props) {
             <FileJson2 className="h-3.5 w-3.5" aria-hidden />
             <span>Save Card</span>
           </SecondaryUtilityButton>
+          {!creatorSave && <>
           <input
             type="file"
             accept=".json,application/json"
@@ -180,8 +193,11 @@ export default function StudioSaveSheet({ open, onClose }: Props) {
             )}
             <span>Load Card</span>
           </SecondaryUtilityButton>
-        </div>
+          </>}
+        </div>}
+        {!pngOnly && saveError && <p role="alert" className="mb-3 text-sm">{saveError}</p>}
 
+        {!creatorSave && <>
         <div className="mb-1 text-[0.75rem] font-semibold text-[var(--text-secondary)]">Download PNG</div>
         <div className="mb-4">
           <ExportOptionsControls disabled={asyncExport.status === 'loading'} bleedCheckboxId={bleedId} />
@@ -205,6 +221,7 @@ export default function StudioSaveSheet({ open, onClose }: Props) {
           <span>Download PNG</span>
           <Download className="h-3.5 w-3.5 opacity-70" aria-hidden />
         </PrimaryActionButton>
+        </>}
       </div>
     </>
   )

@@ -20,7 +20,7 @@ function WatermarkLayer() {
       watermarkOpacity: s.cardData.watermarkOpacity,
       customWatermarkDataUrl: s.cardData.customWatermarkDataUrl,
       currentLayout: s.currentLayout,
-      activeLayout: s.cardData.layout as LayoutId,
+      activeLayout: (s.creatorLayoutPreview ?? s.cardData.layout) as LayoutId,
     }),
     shallow,
   )

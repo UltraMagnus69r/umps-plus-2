@@ -60,7 +60,7 @@ function LandFullArtManaCircleLayer() {
     (s) => ({
       landFullArtManaCircleKey: s.cardData.landFullArtManaCircleKey,
       currentLayout: s.currentLayout,
-      activeLayout: s.cardData.layout as LayoutId,
+      activeLayout: (s.creatorLayoutPreview ?? s.cardData.layout) as LayoutId,
       cardTypeLine: s.cardData.typeLine,
       cardName: s.cardData.name,
       manualColorKey: s.manualColorKey,

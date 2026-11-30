@@ -104,8 +104,8 @@ function KonvaStage({
   const [studioPreviewShowBleed] = useStudioPreviewShowBleed()
   const currentLayout = useCardStore((s) => s.currentLayout)
   const clonedCardImage = useCardStore((s) => s.cardData.clonedCardImage)
-  const activeLayout = useCardStore((s) => s.cardData.layout as LayoutId)
-  const crownAssetId = useCardStore((s) => s.cardData.crownAssetId)
+  const activeLayout = useCardStore((s) => (s.creatorLayoutPreview ?? s.cardData.layout) as LayoutId)
+  const crownAssetId = useCardStore((s) => (s.creatorStylePreview.crownAssetId ?? s.cardData.crownAssetId))
   const layoutCaps = useMemo(
     () =>
       getActiveLayoutCapabilitiesFromState({

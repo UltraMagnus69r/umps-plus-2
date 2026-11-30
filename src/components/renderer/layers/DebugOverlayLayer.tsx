@@ -79,7 +79,7 @@ function DebugOverlayLayer() {
         showSafeZone: s.cardData.showSafeZone,
         showLayoutLabels: s.showTooltips,
         showPowerToughness: s.cardData.showPowerToughness,
-        activeLayout: s.cardData.layout as LayoutId,
+        activeLayout: (s.creatorLayoutPreview ?? s.cardData.layout) as LayoutId,
       }),
       shallow,
     )

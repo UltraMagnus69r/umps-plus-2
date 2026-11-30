@@ -103,7 +103,7 @@ function SetSymbolLayer() {
       setIconImage: s.cardData.setIconImage,
       iconScale: s.cardData.iconScale,
       currentLayout: s.currentLayout,
-      activeLayout: s.cardData.layout as LayoutId,
+      activeLayout: (s.creatorLayoutPreview ?? s.cardData.layout) as LayoutId,
     }),
     shallow,
   )

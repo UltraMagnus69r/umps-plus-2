@@ -94,7 +94,7 @@ function SagaClassChromeLayer() {
   } = useCardStore(
     (s) => ({
       currentLayout: s.currentLayout,
-      activeLayout: s.cardData.layout as LayoutId,
+      activeLayout: (s.creatorLayoutPreview ?? s.cardData.layout) as LayoutId,
       sagaReminderText: s.cardData.sagaReminderText,
       sagaChapterCount: s.cardData.sagaChapterCount,
       sagaStageTexts: s.cardData.sagaStageTexts,

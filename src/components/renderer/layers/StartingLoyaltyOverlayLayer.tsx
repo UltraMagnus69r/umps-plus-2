@@ -37,7 +37,7 @@ function StartingLoyaltyOverlayLayer() {
       startingLoyalty: s.cardData.startingLoyalty,
       ptTypography: s.cardData.ptTypography,
       currentLayout: s.currentLayout,
-      activeLayout: s.cardData.layout as LayoutId,
+      activeLayout: (s.creatorLayoutPreview ?? s.cardData.layout) as LayoutId,
     }),
     shallow,
   )
