@@ -1,7 +1,6 @@
 /**
  * Space Gothic layout geometry — cream plate holes measured on source PNGs,
- * scaled uniformly to trim 1500×2100 (same aspect as 1060×1484), then +75 bleed
- * into the 1650×2250 stage. Frame PNG is drawn in the trim rect (not stretched into bleed).
+ * mapped to an inset frame rectangle that reserves room for collector text.
  *
  * Art is full-card (stage) under chrome — not a Modern-style inset aperture.
  * Name / type / rules / P/T seat into open cream plate areas per variant.
@@ -14,68 +13,70 @@ import {
 
 export type SpaceGothicStageRect = { x: number; y: number; width: number; height: number }
 
-/** Trim placement for the frame PNG on stage (bleed outside stays matte). */
+/** Uniform frame scale with a dedicated footer inside the physical trim. */
+const FRAME_SCALE = 0.92
 export const SPACE_GOTHIC_FRAME_TRIM_RECT: SpaceGothicStageRect = {
-  x: BLEED_PX,
-  y: BLEED_PX,
-  width: TRIM_WIDTH,
-  height: TRIM_HEIGHT,
+  x: BLEED_PX + (TRIM_WIDTH * (1 - FRAME_SCALE)) / 2,
+  y: BLEED_PX + 30,
+  width: TRIM_WIDTH * FRAME_SCALE,
+  height: TRIM_HEIGHT * FRAME_SCALE,
 }
 
-/** Full-card art under ornate chrome (all variants). */
-const FULL_CARD_ART: SpaceGothicStageRect = {
-  x: 0,
-  y: 0,
-  width: STAGE_WIDTH,
-  height: STAGE_HEIGHT,
+const FULL_CARD_ART = { x: 0, y: 0, width: STAGE_WIDTH, height: STAGE_HEIGHT }
+const COLLECTOR_STRIP = { x: 135, y: 2050, width: 1380, height: 102 }
+const NO_PT = { x: 1200, y: 2060, width: 1, height: 1 }
+
+/** Measurements in a common 531×744 reference view of the frame PNGs. */
+function frameSeat(left: number, top: number, right: number, bottom: number): SpaceGothicStageRect {
+  const frame = SPACE_GOTHIC_FRAME_TRIM_RECT
+  return {
+    x: frame.x + (left / 531) * frame.width,
+    y: frame.y + (top / 744) * frame.height,
+    width: ((right - left) / 531) * frame.width,
+    height: ((bottom - top) / 744) * frame.height,
+  }
 }
 
-/**
- * Seats authored as stage px (trim measure + BLEED).
- * Primary / With P/T — `space-gothic-with-pt.png` (1060×1484 → trim).
- */
 const WITH_PT = {
   art: FULL_CARD_ART,
-  nameBar: { x: 143, y: 258, width: 1364, height: 88 },
-  typeLine: { x: 129, y: 1254, width: 1392, height: 83 },
-  /** Ends above the BR P/T pocket so oracle text clears the pill. */
-  rulesText: { x: 129, y: 1375, width: 1392, height: 449 },
-  metadataStrip: { x: 140, y: 2060, width: 900, height: 48 },
-  lowerRight: { x: 1156, y: 1844, width: 243, height: 88 },
-} as const satisfies Record<string, SpaceGothicStageRect>
+  nameBar: frameSeat(65, 65, 466, 96),
+  typeLine: frameSeat(56, 418, 475, 445),
+  rulesText: frameSeat(76, 466, 454, 605),
+  metadataStrip: COLLECTOR_STRIP,
+  lowerRight: frameSeat(379, 626, 466, 654),
+}
 
-/** With Sides — side pillars; name + thin type + footer rules band. */
 const WITH_SIDES = {
   art: FULL_CARD_ART,
-  nameBar: { x: 139, y: 235, width: 1373, height: 112 },
-  typeLine: { x: 163, y: 1817, width: 1325, height: 51 },
-  rulesText: { x: 139, y: 1883, width: 1373, height: 103 },
-  metadataStrip: { x: 160, y: 2060, width: 900, height: 40 },
-  lowerRight: { x: 1200, y: 2060, width: 1, height: 1 },
-} as const satisfies Record<string, SpaceGothicStageRect>
+  nameBar: frameSeat(53, 58, 479, 91),
+  // The only lower cream plate belongs to rules. Type floats above the center ornament.
+  typeLine: frameSeat(71, 542, 460, 578),
+  rulesText: frameSeat(51, 644, 480, 672),
+  metadataStrip: COLLECTOR_STRIP,
+  lowerRight: NO_PT,
+}
 
-/** Name / Type / Rules — joined bottom block, no P/T pocket. */
 const NAME_TYPE_RULES = {
   art: FULL_CARD_ART,
-  nameBar: { x: 119, y: 200, width: 1412, height: 91 },
-  typeLine: { x: 132, y: 1353, width: 1400, height: 91 },
-  rulesText: { x: 112, y: 1466, width: 1426, height: 536 },
-  metadataStrip: { x: 140, y: 2060, width: 900, height: 48 },
-  lowerRight: { x: 1200, y: 2060, width: 1, height: 1 },
-} as const satisfies Record<string, SpaceGothicStageRect>
+  nameBar: frameSeat(52, 46, 479, 77),
+  typeLine: frameSeat(51, 457, 480, 484),
+  rulesText: frameSeat(54, 499, 477, 646),
+  metadataStrip: COLLECTOR_STRIP,
+  lowerRight: NO_PT,
+}
 
-/**
- * Nameplate + Footer (trim-native 1500×2100) — name capsule + bottom flourish only.
- * Type / rules float in the open face above the footer.
- */
 const NAMEPLATE_FOOTER = {
   art: FULL_CARD_ART,
-  nameBar: { x: 123, y: 199, width: 1404, height: 92 },
-  typeLine: { x: 180, y: 1680, width: 1290, height: 70 },
-  rulesText: { x: 180, y: 1760, width: 1290, height: 140 },
-  metadataStrip: { x: 162, y: 1919, width: 900, height: 48 },
-  lowerRight: { x: 1200, y: 2060, width: 1, height: 1 },
-} as const satisfies Record<string, SpaceGothicStageRect>
+  nameBar: frameSeat(52, 46, 479, 77),
+  typeLine: frameSeat(57, 540, 474, 574),
+  rulesText: frameSeat(57, 581, 474, 646),
+  metadataStrip: COLLECTOR_STRIP,
+  lowerRight: NO_PT,
+}
+
+export function getSpaceGothicSetSymbolSize(size: number, typeHeight: number): number {
+  return Math.min(size, typeHeight - 6)
+}
 
 const VARIANT_RECTS: Record<
   SpaceGothicFrameVariantId,
