@@ -1,4 +1,5 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { CloudDownload, Crop, Minus, Plus, RefreshCw, RotateCcw } from 'lucide-react'
 import { WORKING_PREVIEW_FOCUS_ID } from '../../data/layoutConstants'
 import {
@@ -13,6 +14,8 @@ import CardPreviewSelectionShell from './CardPreviewSelectionShell'
 const TIP_KEY = 'umps-studio-onboarding-tip-v1'
 /** Proxy Printer “Default back” — classic print back (not Magic bleed). */
 const CARD_BACK_SRC = '/assets/print/card-back.png'
+
+const FLIP_HALF_DURATION_MS = 200
 
 const PREVIEW_ZOOM_MIN = 0.55
 const PREVIEW_ZOOM_MAX = 2.4
@@ -53,6 +56,9 @@ function StudioCanvas({ onRequestSegment, onRequestImport }: Props) {
   const [pan, setPan] = useState<PanState>({ x: 0, y: 0 })
   const [zoom, setZoom] = useState(1)
   const [flipped, setFlipped] = useState(false)
+  const [isFlipping, setIsFlipping] = useState(false)
+  const flipSurfaceRef = useRef<HTMLDivElement | null>(null)
+  const flipAnimationRef = useRef<Animation | null>(null)
   /** Match flip-back image to the live Konva face box at every zoom. */
   const [faceBoxPx, setFaceBoxPx] = useState<{ width: number; height: number } | null>(null)
   const panSurfaceRef = useRef<HTMLDivElement | null>(null)
@@ -81,6 +87,12 @@ function StudioCanvas({ onRequestSegment, onRequestImport }: Props) {
     setPan({ x: 0, y: 0 })
     setZoom(1)
     setFlipped(false)
+    setIsFlipping(false)
+    return () => {
+      const animation = flipAnimationRef.current
+      flipAnimationRef.current = null
+      animation?.cancel()
+    }
   }, [showEmpty])
 
   useEffect(() => {
@@ -102,6 +114,50 @@ function StudioCanvas({ onRequestSegment, onRequestImport }: Props) {
     return () => ro.disconnect()
   }, [settleKey, showEmpty, flipped, zoom])
 
+  const flipCard = useCallback(async () => {
+    if (flipAnimationRef.current) return
+    const surface = flipSurfaceRef.current
+    if (!surface?.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setFlipped((value) => !value)
+      return
+    }
+
+    const axis = faceBoxPx && faceBoxPx.width > faceBoxPx.height ? 'X' : 'Y'
+    const angle = flipped ? -90 : 90
+    const transform = (degrees: number) => `perspective(1400px) rotate${axis}(${degrees}deg)`
+    let animation = surface.animate(
+      [{ transform: transform(0) }, { transform: transform(angle) }],
+      { duration: FLIP_HALF_DURATION_MS, easing: 'ease-in', fill: 'forwards' },
+    )
+    flipAnimationRef.current = animation
+    setIsFlipping(true)
+
+    try {
+      await animation.finished
+      if (flipAnimationRef.current !== animation) return
+      // Swap faces at the edge without putting the Konva canvas in a preserve-3d context.
+      flushSync(() => setFlipped((value) => !value))
+      if (flipAnimationRef.current !== animation) return
+
+      const reveal = surface.animate(
+        [{ transform: transform(-angle) }, { transform: transform(0) }],
+        { duration: FLIP_HALF_DURATION_MS, easing: 'ease-out', fill: 'both' },
+      )
+      animation.cancel()
+      animation = reveal
+      flipAnimationRef.current = reveal
+      await reveal.finished
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === 'AbortError')) throw error
+    } finally {
+      if (flipAnimationRef.current === animation) {
+        flipAnimationRef.current = null
+        animation.cancel()
+        setIsFlipping(false)
+      }
+    }
+  }, [faceBoxPx, flipped])
+
   const dismissTip = useCallback(() => {
     setShowTip(false)
     try {
@@ -121,7 +177,7 @@ function StudioCanvas({ onRequestSegment, onRequestImport }: Props) {
 
   const beginPan = useCallback(
     (clientX: number, clientY: number, pointerId: number, target: Element | null) => {
-      if (flipped) return
+      if (flipped || flipAnimationRef.current) return
       if (target?.closest?.('[data-no-canvas-pan]')) return
       panDragRef.current = {
         pointerId,
@@ -284,18 +340,20 @@ function StudioCanvas({ onRequestSegment, onRequestImport }: Props) {
               }}
             >
               <div
-                className={[
-                  'relative h-full w-full min-h-0',
-                  flipped ? 'studio-card-front--hidden' : '',
-                ]
-                  .filter(Boolean)
-                  .join(' ')}
-                aria-hidden={flipped}
+                ref={flipSurfaceRef}
+                className="relative h-full w-full min-h-0"
+                style={{ pointerEvents: isFlipping ? 'none' : undefined }}
               >
-                <CardPreviewSelectionShell hideInlineGuidance />
-              </div>
-              {flipped ? (
-                <div className="studio-card-back-overlay" aria-hidden={false}>
+                <div
+                  className={`relative h-full w-full min-h-0${flipped ? ' studio-card-front--hidden' : ''}`}
+                  aria-hidden={flipped}
+                >
+                  <CardPreviewSelectionShell hideInlineGuidance />
+                </div>
+                <div
+                  className={`studio-card-back-overlay${flipped ? '' : ' invisible'}`}
+                  aria-hidden={!flipped}
+                >
                   <img
                     src={flipBackSrc}
                     alt="Card back"
@@ -308,7 +366,7 @@ function StudioCanvas({ onRequestSegment, onRequestImport }: Props) {
                     }
                   />
                 </div>
-              ) : null}
+              </div>
             </div>
           </div>
         </div>
@@ -415,7 +473,8 @@ function StudioCanvas({ onRequestSegment, onRequestImport }: Props) {
               <button
                 type="button"
                 className="studio-empty-cta studio-empty-cta--flip"
-                onClick={() => setFlipped((v) => !v)}
+                onClick={flipCard}
+                aria-disabled={isFlipping}
                 aria-pressed={flipped}
                 aria-label={flipped ? 'Show card front' : 'Show card back'}
                 title={flipped ? 'Show front' : printBackImage ? 'Flip to card back' : 'Flip to default card back'}
