@@ -10,6 +10,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:web": "npm run build -- --base /",
     "preview": "vite preview",
     "prepare": "husky",
     "local backup": "node scripts/backup-321.mjs",
