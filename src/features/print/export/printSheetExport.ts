@@ -200,9 +200,10 @@ export async function exportPrintFullSetPdf(context: PrintExportContext) {
     orientation,
     compress: true,
   })
+  pdf.viewerPreferences({ Duplex: 'DuplexFlipLongEdge', PrintScaling: 'None' })
   pdf.setProperties({
     title: 'PipMint proxy sheets',
-    subject: 'US Letter at actual size. Print at 100% scale. Source is 600 DPI.',
+    subject: 'US Letter, two-sided, flip on the long edge. Print at 100% scale. Source is 600 DPI.',
   })
 
   let first = true
@@ -214,29 +215,20 @@ export async function exportPrintFullSetPdf(context: PrintExportContext) {
     pdf.addImage(canvas, 'PNG', 0, 0, wPt, hPt, undefined, 'SLOW')
   }
 
-  for (let index = 0; index < sheets.length; index += 1) {
-    const canvas = await renderSheetCanvas(
-      'front',
-      sheets[index],
-      frontImageMap,
-      backImageMap,
-      context.frontCards,
-      sheetFallbackBackId,
-      includeBleedInExport,
-    )
-    addCanvasPage(canvas)
-  }
-  for (let index = 0; index < sheets.length; index += 1) {
-    const canvas = await renderSheetCanvas(
-      'back',
-      sheets[index],
-      frontImageMap,
-      backImageMap,
-      context.frontCards,
-      sheetFallbackBackId,
-      includeBleedInExport,
-    )
-    addCanvasPage(canvas)
+  // Keep each front immediately before its matching back for automatic duplex.
+  for (const sheet of sheets) {
+    for (const side of ['front', 'back'] as const) {
+      const canvas = await renderSheetCanvas(
+        side,
+        sheet,
+        frontImageMap,
+        backImageMap,
+        context.frontCards,
+        sheetFallbackBackId,
+        includeBleedInExport,
+      )
+      addCanvasPage(canvas)
+    }
   }
 
   const pdfBlob = pdf.output('blob')

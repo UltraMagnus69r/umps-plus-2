@@ -409,7 +409,7 @@ export function ProxyPrinterWorkspace({
         <div className="previews-grid proxy-printer__previews">
           <PrintSheetPreview
             title="Fronts"
-            instruction="Print these pages first."
+            instruction="The first page of this sheet in the duplex PDF."
             side="front"
             placements={activeSheet?.frontPlacements ?? []}
             frontCards={frontCards}
@@ -418,7 +418,7 @@ export function ProxyPrinterWorkspace({
           />
           <PrintSheetPreview
             title="Backs"
-            instruction="Flip on the long edge, then print backs. Same slot order pairs with fronts."
+            instruction="The matching back follows immediately in the duplex PDF."
             side="back"
             placements={activeSheet?.backPlacements ?? []}
             frontCards={frontCards}
@@ -435,7 +435,7 @@ export function ProxyPrinterWorkspace({
           disabled={exporting || frontCards.length === 0}
           onClick={() => void runExport('pdf')}
         >
-          {exporting ? 'Exporting…' : 'Export PDF'}
+          {exporting ? 'Exporting…' : 'Save Duplex PDF'}
         </button>
         <button
           type="button"
@@ -443,9 +443,10 @@ export function ProxyPrinterWorkspace({
           disabled={exporting || frontCards.length === 0}
           onClick={() => void runExport('png')}
         >
-          Export PNG (600 DPI)
+          Save Separate PNGs (600 DPI)
         </button>
       </section>
+      <p className="proxy-printer__lede">Print the PDF two-sided at 100% scale and select flip on the long edge.</p>
     </div>
   )
 }

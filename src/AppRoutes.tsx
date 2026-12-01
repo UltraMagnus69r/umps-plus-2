@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react'
-import { Route, Routes } from 'react-router-dom'
+import { Route, Routes, useSearchParams } from 'react-router-dom'
 import App from './App'
+import PipMintHome from './components/home/PipMintHome'
 
 const PrintFeaturePage = lazy(() => import('./features/print/PrintFeaturePage'))
 
@@ -47,6 +48,14 @@ function PrintLoadingSkeleton() {
   )
 }
 
+function HomeEntry() {
+  const [params] = useSearchParams()
+  const mode = params.get('mode')
+  const studioLink = params.get('print') === '1' || params.get('save') === '1'
+    || params.get('sheet') === 'save' || params.get('sheet') === 'print'
+  return mode === 'creator' || mode === 'advanced' || studioLink ? <App /> : <PipMintHome />
+}
+
 export default function AppRoutes() {
   return (
     <Routes>
@@ -58,6 +67,7 @@ export default function AppRoutes() {
           </Suspense>
         }
       />
+      <Route path="/" element={<HomeEntry />} />
       <Route path="/*" element={<App />} />
     </Routes>
   )

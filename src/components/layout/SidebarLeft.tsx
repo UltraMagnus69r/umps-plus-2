@@ -243,9 +243,11 @@ type SidebarLeftProps = {
   /** Active step pill — scopes which menu rows appear (no overlapping editors). */
   flowStepId?: StudioFlowStepId | null
   creatorSections?: readonly string[]
+  creatorArtGroup?: 'upload' | 'position' | 'land-art'
+  creatorTextGroup?: 'rules' | 'flavor'
 }
 
-export default function SidebarLeft({ inspectorSegment, flowStepId = null, creatorSections }: SidebarLeftProps) {
+export default function SidebarLeft({ inspectorSegment, flowStepId = null, creatorSections, creatorArtGroup, creatorTextGroup }: SidebarLeftProps) {
   const embedded = inspectorSegment != null
   const [collapsed, setCollapsed] = useState(false)
   const [leftOpenStored, setLeftOpenStored] = usePersistedUiState<LeftOpenStored>(
@@ -1026,6 +1028,7 @@ export default function SidebarLeft({ inspectorSegment, flowStepId = null, creat
               stackOccupied={stackOccupied}
               inline={sectionInline('art')}
             >
+              {(!creatorArtGroup || creatorArtGroup === 'upload') && (
               <div className="space-y-1">
                 <label className={LABEL_CLASS}>Art Upload</label>
                 {!String(artImage ?? '').trim() && !String(clonedCardImage ?? '').trim() ? (
@@ -1054,7 +1057,8 @@ export default function SidebarLeft({ inspectorSegment, flowStepId = null, creat
                   <div className="text-xs text-red-600 dark:text-red-400">{asyncArtUpload.message}</div>
                 )}
               </div>
-
+              )}
+              {(!creatorArtGroup || creatorArtGroup === 'position') && <>
               <div className="space-y-1">
                 <label className={LABEL_CLASS}>Art Zoom</label>
                 <input
@@ -1083,8 +1087,8 @@ export default function SidebarLeft({ inspectorSegment, flowStepId = null, creat
                 Reset Art Position
               </SecondaryUtilityButton>
               {!artImage ? <ConstraintHint>{CONSTRAINT_COPY.sidebarResetArt}</ConstraintHint> : null}
-
-              {shouldShowLandPanelArtSelector(activeLayoutCapabilities) ? (
+              </>}
+              {(!creatorArtGroup || creatorArtGroup === 'land-art') && shouldShowLandPanelArtSelector(activeLayoutCapabilities) ? (
                 <FieldRow label="Land Selection" layout="stacked">
                   <div className="space-y-1">
                     <select
@@ -1121,6 +1125,7 @@ export default function SidebarLeft({ inspectorSegment, flowStepId = null, creat
               stackOccupied={stackOccupied}
               inline={sectionInline('text')}
             >
+              {creatorTextGroup !== 'flavor' && <>
               {creatorSections && powerToughnessControls}
 
               {shouldShowPlaneswalkerCoreInputs(pdInput) ? (
@@ -1263,7 +1268,8 @@ export default function SidebarLeft({ inspectorSegment, flowStepId = null, creat
                 </p>
               )}
 
-              {shouldShowFlavorTextField(pdInput) ? (
+              </>}
+              {creatorTextGroup !== 'rules' && (shouldShowFlavorTextField(pdInput) ? (
                 <FieldRow label="Flavor Text" layout="stacked">
                   <div className="space-y-2">
                     <textarea
@@ -1281,7 +1287,7 @@ export default function SidebarLeft({ inspectorSegment, flowStepId = null, creat
                 <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
                   Flavor text is not shown for this layout.
                 </p>
-              )}
+              ))}
             </CollapsibleSection>
             ) : null}
             </>

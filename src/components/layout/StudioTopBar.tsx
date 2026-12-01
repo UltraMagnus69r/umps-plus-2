@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { memo, useCallback, useMemo } from 'react'
 import { shallow } from 'zustand/shallow'
 import { Download, Printer, Redo2, Undo2 } from 'lucide-react'
@@ -74,7 +75,7 @@ function StudioTopBar({ segment, onSegmentChange, onOpenSave, onOpenPrint, onOpe
   return (
     <header className="studio-topbar" role="banner">
       <div className="studio-topbar__left">
-        <a className="studio-brand shrink-0" href="/" title="PipMint · Custom Card Creator" aria-label="PipMint">
+        <Link className="studio-brand shrink-0" to="/" title="PipMint · Custom Card Creator" aria-label="PipMint">
           <img
             className="studio-brand__logo"
             src="./pipmint-logo-horizontal.png"
@@ -83,7 +84,7 @@ function StudioTopBar({ segment, onSegmentChange, onOpenSave, onOpenPrint, onOpe
             height={36}
             decoding="async"
           />
-        </a>
+        </Link>
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
           <StatusTriIndicator
             status={readiness}

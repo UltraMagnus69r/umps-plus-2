@@ -173,9 +173,11 @@ type SidebarRightProps = {
   /** Active step pill — scopes which menu rows appear (no overlapping editors). */
   flowStepId?: StudioFlowStepId | null
   creatorSections?: readonly string[]
+  creatorPanelGroup?: 'fills' | 'watermark' | 'reference'
+  creatorIdentityGroup?: 'colors' | 'inner-border' | 'outer-border'
 }
 
-export default function SidebarRight({ inspectorSegment, flowStepId = null, creatorSections }: SidebarRightProps) {
+export default function SidebarRight({ inspectorSegment, flowStepId = null, creatorSections, creatorIdentityGroup, creatorPanelGroup }: SidebarRightProps) {
   const embedded = inspectorSegment != null
   const [collapsed, setCollapsed] = useState(false)
   const [rightOpenStored, setRightOpenStored] = usePersistedUiState<RightOpenStored>(
@@ -571,6 +573,7 @@ const activeLayoutCapabilities = useMemo(
     inline={sectionInline('identity')}
   >
     <div className="space-y-2">
+      {(!creatorIdentityGroup || creatorIdentityGroup === 'colors') && <>
       <SwitchRow
         label="Auto Color"
         checked={!!autoColorEnabled}
@@ -710,6 +713,8 @@ const activeLayoutCapabilities = useMemo(
             </div>
         </div>
       ) : null}
+      </>}
+      {(!creatorIdentityGroup || creatorIdentityGroup === 'inner-border') && (
       <CollapsibleSection
         title="Inner Border"
         open={innerBorderOpen}
@@ -718,6 +723,7 @@ const activeLayoutCapabilities = useMemo(
           if (!innerBorderOpen) setOuterBorderOpen(false)
         }}
         mode={sectionMode}
+        inline={!!creatorIdentityGroup}
         stackOccupied={drillMode && (innerBorderOpen || outerBorderOpen) && !innerBorderOpen}
       >
         <div className="space-y-2">
@@ -790,7 +796,9 @@ const activeLayoutCapabilities = useMemo(
           ) : null}
         </div>
       </CollapsibleSection>
+      )}
 
+      {(!creatorIdentityGroup || creatorIdentityGroup === 'outer-border') && (
       <CollapsibleSection
         title="Outer Border"
         open={outerBorderOpen}
@@ -799,6 +807,7 @@ const activeLayoutCapabilities = useMemo(
           if (!outerBorderOpen) setInnerBorderOpen(false)
         }}
         mode={sectionMode}
+        inline={!!creatorIdentityGroup}
         stackOccupied={drillMode && (innerBorderOpen || outerBorderOpen) && !outerBorderOpen}
       >
         <div className="space-y-2">
@@ -864,6 +873,7 @@ const activeLayoutCapabilities = useMemo(
           </div>
         </div>
       </CollapsibleSection>
+      )}
     </div>
   </CollapsibleSection>
   ) : null}
@@ -989,7 +999,7 @@ const activeLayoutCapabilities = useMemo(
   >
     {sectionInline('panels') || rightOpenSection === 'panels' ? (
       <Suspense fallback={<p className={`${UI_TEXT_HELP_COMPACT} leading-snug`}>Loading panels…</p>}>
-        <AdvancedPanelsSection />
+        <AdvancedPanelsSection creatorGroup={creatorPanelGroup} />
       </Suspense>
     ) : null}
   </CollapsibleSection>

@@ -13,10 +13,10 @@ export function PrintFeatureScreen() {
           type="button"
           className="print-studio-chrome__back"
           onClick={() => navigate('/')}
-          aria-label="Back to Studio"
+          aria-label="Back to PipMint home"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden />
-          <span>Studio</span>
+          <span>Home</span>
         </button>
         <div className="print-studio-chrome__title">
           <div className="print-studio-chrome__brand">PipMint</div>

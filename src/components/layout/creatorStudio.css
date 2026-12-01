@@ -44,6 +44,7 @@
 .creator-header button,
 .creator-steps button,
 .creator-actions > button,
+.creator-start-summary > button,
 .creator-footer button,
 .creator-finish-actions > button,
 .creator-start-choices > button {
@@ -250,4 +251,61 @@
 .creator-style-choices button[aria-pressed='true'] {
   background: var(--accent-soft);
   border-color: var(--accent-ink);
+}
+
+
+.creator-start-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  margin-bottom: .85rem;
+  padding: .5rem .65rem .5rem .85rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: .75rem;
+  background: var(--accent-soft);
+}
+
+.creator-start-summary > button {
+  flex: 0 0 auto;
+}
+
+.creator-style-workspace {
+  margin-top: 1rem;
+}
+
+.creator-style-workspace .sidebar-content {
+  padding: 0;
+  min-height: 0;
+  overflow: visible;
+}
+
+.creator-style-workspace .inspector-drill-inline {
+  padding: 0;
+}
+
+.creator-style-menu {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .5rem;
+}
+
+.creator-style-menu button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .35rem;
+  min-height: 2.75rem;
+  padding: .55rem .65rem;
+  border: 1px solid var(--border-strong);
+  border-radius: .65rem;
+  background: var(--surface-base);
+  text-align: left;
+  font-size: .875rem;
+  font-weight: 650;
+}
+
+.creator-style-menu button:hover {
+  border-color: var(--accent-ink);
+  background: var(--accent-soft);
 }

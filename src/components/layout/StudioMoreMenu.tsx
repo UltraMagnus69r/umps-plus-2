@@ -31,9 +31,10 @@ import {
 type Props = {
   onOpenSave: () => void
   onOpenPrint: () => void
+  inline?: boolean
 }
 
-export default function StudioMoreMenu({ onOpenSave, onOpenPrint }: Props) {
+export default function StudioMoreMenu({ onOpenSave, onOpenPrint, inline = false }: Props) {
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
   const [sending, setSending] = useState(false)
@@ -131,37 +132,42 @@ export default function StudioMoreMenu({ onOpenSave, onOpenPrint }: Props) {
 
   return (
     <div className="relative" ref={rootRef}>
-      <button
-        type="button"
-        className="ui-focus-ring flex h-9 w-9 items-center justify-center rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--surface-raised)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[color-mix(in_srgb,var(--accent)_35%,var(--border-subtle))]"
-        aria-label="More actions"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-controls={menuId}
-        title="More · ⌘Z undo"
-        onClick={() => setOpen((v) => !v)}
-      >
-        <MoreHorizontal className="h-4 w-4" />
-      </button>
-      {open ? (
+      {!inline && (
+        <button
+          type="button"
+          className="ui-focus-ring flex h-9 w-9 items-center justify-center rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--surface-raised)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[color-mix(in_srgb,var(--accent)_35%,var(--border-subtle))]"
+          aria-label="More actions"
+          aria-haspopup="menu"
+          aria-expanded={open}
+          aria-controls={menuId}
+          title="More · ⌘Z undo"
+          onClick={() => setOpen((v) => !v)}
+        >
+          <MoreHorizontal className="h-4 w-4" />
+        </button>
+      )}
+      {inline || open ? (
         <div
           id={menuId}
-          role="menu"
-          className="studio-popover-menu absolute right-0 top-[calc(100%+6px)] z-30 min-w-[14.5rem] rounded-[14px] p-1.5"
-          style={{ animation: 'studio-sheet-present var(--dur-med) var(--ease-out)' }}
+          role={inline ? 'group' : 'menu'}
+          aria-label={inline ? 'More card actions' : undefined}
+          className={inline
+            ? 'studio-popover-menu rounded-[14px] p-1.5'
+            : 'studio-popover-menu absolute right-0 top-[calc(100%+6px)] z-30 min-w-[14.5rem] rounded-[14px] p-1.5'}
+          style={inline ? undefined : { animation: 'studio-sheet-present var(--dur-med) var(--ease-out)' }}
         >
-          <button type="button" role="menuitem" className={itemClass} onClick={() => { openQuickView(); setOpen(false) }}>
+          <button type="button" role={inline ? undefined : 'menuitem'} className={itemClass} onClick={() => { openQuickView(); setOpen(false) }}>
             <Maximize2 className="h-3.5 w-3.5 text-[var(--text-tertiary)]" />
             Quick view
             <span className="ml-auto text-[0.65rem] text-[var(--text-tertiary)]">View</span>
           </button>
-          <button type="button" role="menuitem" className={itemClass} onClick={() => { onOpenSave(); setOpen(false) }}>
+          <button type="button" role={inline ? undefined : 'menuitem'} className={itemClass} onClick={() => { onOpenSave(); setOpen(false) }}>
             <Save className="h-3.5 w-3.5 text-[var(--text-tertiary)]" />
             Save sheet…
           </button>
           <button
             type="button"
-            role="menuitem"
+            role={inline ? undefined : 'menuitem'}
             className={itemClass}
             disabled={sending}
             onClick={() => void handleSendToPrinter()}
@@ -169,11 +175,11 @@ export default function StudioMoreMenu({ onOpenSave, onOpenPrint }: Props) {
             {sending ? <span className={UI_ASYNC_SPINNER_SM} /> : <Send className="h-3.5 w-3.5 text-[var(--text-tertiary)]" />}
             Send to Printer
           </button>
-          <button type="button" role="menuitem" className={itemClass} onClick={() => { onOpenPrint(); setOpen(false) }}>
+          <button type="button" role={inline ? undefined : 'menuitem'} className={itemClass} onClick={() => { onOpenPrint(); setOpen(false) }}>
             <Printer className="h-3.5 w-3.5 text-[var(--text-tertiary)]" />
             Print sheet…
           </button>
-          <button type="button" role="menuitem" className={itemClass} onClick={() => { navigate('/print'); setOpen(false) }}>
+          <button type="button" role={inline ? undefined : 'menuitem'} className={itemClass} onClick={() => { navigate('/print'); setOpen(false) }}>
             <Printer className="h-3.5 w-3.5 text-[var(--text-tertiary)]" />
             Proxy Printer page
             <span className="ml-auto text-[0.65rem] text-[var(--text-tertiary)]">/print</span>
@@ -181,7 +187,7 @@ export default function StudioMoreMenu({ onOpenSave, onOpenPrint }: Props) {
           <div className="my-1 h-px bg-[var(--separator)]" />
           <button
             type="button"
-            role="menuitem"
+            role={inline ? undefined : 'menuitem'}
             className={itemClass}
             onClick={() => {
               resetCard()
@@ -192,7 +198,7 @@ export default function StudioMoreMenu({ onOpenSave, onOpenPrint }: Props) {
             <Plus className="h-3.5 w-3.5 text-[var(--text-tertiary)]" />
             New card
           </button>
-          <button type="button" role="menuitem" className={itemClass} onClick={handleSave}>
+          <button type="button" role={inline ? undefined : 'menuitem'} className={itemClass} onClick={handleSave}>
             <FileJson2 className="h-3.5 w-3.5 text-[var(--text-tertiary)]" />
             Quick save JSON
           </button>
@@ -233,7 +239,7 @@ export default function StudioMoreMenu({ onOpenSave, onOpenPrint }: Props) {
           />
           <button
             type="button"
-            role="menuitem"
+            role={inline ? undefined : 'menuitem'}
             className={`${itemClass} ${asyncDesignLoad.status === 'success' ? UI_ACTION_SUCCESS_SURFACE : ''}`}
             disabled={asyncDesignLoad.status === 'loading'}
             onClick={() => loadRef.current?.click()}

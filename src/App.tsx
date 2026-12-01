@@ -83,6 +83,7 @@ export default function App() {
     if (openPrintParam) setPrintOpen(true)
     if (openSaveParam) setSaveOpen(true)
     const next = new URLSearchParams(searchParams)
+    if (next.get('mode') !== 'creator') next.set('mode', 'advanced')
     next.delete('print')
     next.delete('save')
     next.delete('sheet')
@@ -142,7 +143,7 @@ export default function App() {
   function setCreatorMode(enabled: boolean) {
     const params = new URLSearchParams(searchParams)
     if (enabled) params.set('mode', 'creator')
-    else params.delete('mode')
+    else params.set('mode', 'advanced')
     setAskForNewCard(false)
     setSearchParams(params)
   }

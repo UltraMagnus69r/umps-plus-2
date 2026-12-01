@@ -687,7 +687,7 @@ function TextIconsLayer() {
         return m.heightUsed <= innerH - slack
       }
       if (fits(startS)) return floorToHalfPx(startS)
-      let lo = minS
+      let lo = fits(minS) ? minS : Math.min(minS, 14)
       let hi = startS
       for (let i = 0; i < 14; i++) {
         const mid = (lo + hi) / 2
@@ -1146,7 +1146,7 @@ function TextIconsLayer() {
     : fullWidth
 
   const flavorRender = useMemo(() => {
-    if (supportsPlaneswalkerAbilities && !showFlavorTextOnCard) return []
+    if (landRulesAsSecondaryArt || (supportsPlaneswalkerAbilities && !showFlavorTextOnCard)) return []
     const raw = String(flavorText ?? '').trim()
     if (!raw) return []
     const leftX = effectiveRulesInnerX + RULES_PADDING
@@ -1173,24 +1173,20 @@ function TextIconsLayer() {
       }
       if (line) lines.push(line)
     }
-    if (showPowerToughnessEffective && narrowWidth < fullWidth && lines.length > 0) {
+    if (!spaceGothic && showPowerToughnessEffective && narrowWidth < fullWidth && lines.length > 0) {
       const lastLine = lines[lines.length - 1]
       const lastW = measureTextWidth(lastLine, flavorStack, effectiveFlavorFontStyle, effectiveFlavorFontSize)
       if (lastW > narrowWidth) {
         const words = lastLine.split(' ')
-        let fitsLine = ''
-        let splitIdx = 0
-        for (let i = 0; i < words.length; i++) {
-          const candidate = fitsLine ? fitsLine + ' ' + words[i] : words[i]
-          const w = measureTextWidth(candidate, flavorStack, effectiveFlavorFontStyle, effectiveFlavorFontSize)
-          if (w > narrowWidth) break
-          fitsLine = candidate
-          splitIdx = i + 1
+        // Wrap in reading order. The first part remains above the line beside P/T.
+        let splitIdx = 1
+        while (splitIdx < words.length) {
+          const prefix = words.slice(0, splitIdx + 1).join(' ')
+          if (measureTextWidth(prefix, flavorStack, effectiveFlavorFontStyle, effectiveFlavorFontSize) > narrowWidth) break
+          splitIdx += 1
         }
-        if (splitIdx > 0 && splitIdx < words.length) {
-          const overflowLine = words.slice(splitIdx).join(' ')
-          lines[lines.length - 1] = fitsLine
-          lines.splice(lines.length - 1, 0, overflowLine)
+        if (splitIdx < words.length) {
+          lines.splice(lines.length - 1, 1, words.slice(0, splitIdx).join(' '), words.slice(splitIdx).join(' '))
         }
       }
     }
@@ -1205,7 +1201,6 @@ function TextIconsLayer() {
         x: leftX,
         y: Math.min(naturalY, maxY),
         width: maxWidth,
-        align: undefined as 'center' | undefined,
       }
     })
   }, [
@@ -1220,7 +1215,7 @@ function TextIconsLayer() {
     measureTextWidth,
     showPowerToughnessEffective,
     pkmnCollectorLayout,
-    ptInnerX,
+    landRulesAsSecondaryArt,
     fullWidth,
     narrowWidth,
     flavorStack,
@@ -1230,94 +1225,74 @@ function TextIconsLayer() {
     showFlavorTextOnCard,
   ])
 
-  const gothicRulesHeight = spaceGothic && flavorRender.length > 0
-    ? flavorRender[0].y - effectiveRulesInnerY
-    : effectiveRulesInnerH
+  const flavorTop = flavorRender[0]?.y
+  const rulesFitBox = useMemo(() => {
+    const box = battleLayout
+      ? { ...getBattleRulesTextContentRect(), padX: 0, padTop: 0, padBottom: 0 }
+      : {
+          x: effectiveRulesInnerX,
+          y: effectiveRulesInnerY,
+          width: effectiveRulesInnerW,
+          height: effectiveRulesInnerH,
+          padX: rulesPadX,
+          padTop: rulesTextPadTop,
+          padBottom: rulesPadBottom,
+        }
+    if (flavorTop === undefined) return box
 
-  /**
-   * Battle MotM text content seat — authority insets (padding 0 to the scaler).
-   * Extra flavor reserve when flavor is shown.
-   */
-  const battleRulesFitBox = useMemo(() => {
-    if (!battleLayout) {
-      return {
-        x: effectiveRulesInnerX,
-        y: effectiveRulesInnerY,
-        width: effectiveRulesInnerW,
-        height: spaceGothic ? gothicRulesHeight : effectiveRulesInnerH,
-        padX: rulesPadX,
-        padTop: rulesTextPadTop,
-        padBottom: rulesPadBottom,
-      }
-    }
-    const content = getBattleRulesTextContentRect()
-    const hasFlavor = Boolean(String(flavorText ?? '').trim()) && showFlavorTextOnCard
-    const flavorPx = typographyPtToStagePx(flavorTypography.sizePt, TYPO_FLAVOR_PT_REF_PX)
-    const flavorCap = Math.max(RULES_MIN_FONT, effectiveRulesInnerH * 0.14)
-    const flavorSize = Math.min(flavorPx, flavorCap)
-    const flavorReserve = hasFlavor
-      ? Math.round(flavorSize * FLAVOR_LINE_HEIGHT_RATIO * 2.6 + FLAVOR_PT_GAP + RULES_PADDING)
-      : 0
     return {
-      x: content.x,
-      y: content.y,
-      width: content.width,
-      height: Math.max(90, content.height - flavorReserve),
-      padX: 0,
-      padTop: 0,
-      padBottom: 0,
+      ...box,
+      height: Math.max(0, Math.min(box.height, flavorTop - box.y)),
+      padBottom: Math.max(box.padBottom, FLAVOR_PT_GAP),
     }
   }, [
     battleLayout,
-    spaceGothic,
-    gothicRulesHeight,
     effectiveRulesInnerX,
     effectiveRulesInnerY,
     effectiveRulesInnerW,
     effectiveRulesInnerH,
-    flavorText,
-    showFlavorTextOnCard,
-    flavorTypography.sizePt,
+    flavorTop,
     rulesPadX,
     rulesTextPadTop,
     rulesPadBottom,
   ])
 
-  const rulesFontSize = useMemo(
+  const rulesFontScale = fullArtOnly ? 1.25 : 1
+  const rulesRenderFontStyle = standardFullArt ? 'bold' : effectiveRulesFontStyle
+  const rulesLineHeightRatio = battleLayout ? 1.15 : RULES_LINE_HEIGHT_RATIO
+  const effectiveRulesFontSize = useMemo(
     () =>
       getScaledRulesFontSize({
         chunks: rulesChunks,
-        startSize: rulesTargetStart,
-        minSize: rulesMinFont,
-        maxSize: rulesMaxFont,
-        boxWidth: battleRulesFitBox.width,
-        boxHeight: battleRulesFitBox.height,
-        paddingTop: battleRulesFitBox.padTop,
-        paddingBottom: battleRulesFitBox.padBottom,
-        paddingX: battleRulesFitBox.padX,
-        lineHeightRatio: battleLayout ? 1.15 : RULES_LINE_HEIGHT_RATIO,
+        startSize: rulesTargetStart * rulesFontScale,
+        minSize: rulesMinFont * rulesFontScale,
+        maxSize: rulesMaxFont * rulesFontScale,
+        boxWidth: rulesFitBox.width,
+        boxHeight: rulesFitBox.height,
+        paddingTop: rulesFitBox.padTop,
+        paddingBottom: rulesFitBox.padBottom,
+        paddingX: rulesFitBox.padX,
+        lineHeightRatio: rulesLineHeightRatio,
         fontFamily: rulesStack,
-        fontStyle: rulesFontStyleKonva,
+        fontStyle: rulesRenderFontStyle,
       }),
     [
       getScaledRulesFontSize,
       rulesChunks,
-      battleLayout,
-      battleRulesFitBox.width,
-      battleRulesFitBox.height,
-      battleRulesFitBox.padTop,
-      battleRulesFitBox.padBottom,
-      battleRulesFitBox.padX,
+      rulesLineHeightRatio,
+      rulesFontScale,
+      rulesFitBox.width,
+      rulesFitBox.height,
+      rulesFitBox.padTop,
+      rulesFitBox.padBottom,
+      rulesFitBox.padX,
       rulesStack,
-      rulesFontStyleKonva,
+      rulesRenderFontStyle,
       rulesTargetStart,
       rulesMinFont,
       rulesMaxFont,
     ]
   )
-  const effectiveRulesFontSize = fullArtOnly ? floorToHalfPx(rulesFontSize * 1.25) : rulesFontSize
-
-  const rulesLineHeightRatio = battleLayout ? 1.15 : RULES_LINE_HEIGHT_RATIO
   const rulesLineHeight = useMemo(
     () => floorToHalfPx(effectiveRulesFontSize * rulesLineHeightRatio),
     [effectiveRulesFontSize, rulesLineHeightRatio, floorToHalfPx]
@@ -1326,19 +1301,10 @@ function TextIconsLayer() {
 
   const rulesRender = useMemo((): RichItem[] => {
     const items: RichItem[] = []
-    /** Battle uses MotM content seat (insets already in battleRulesFitBox); others use full seat + pads. */
-    const originX = battleLayout ? battleRulesFitBox.x : effectiveRulesInnerX + rulesPadX
-    const originY = battleLayout ? battleRulesFitBox.y : effectiveRulesInnerY + rulesTextPadTop
-    const innerW = Math.max(
-      1,
-      battleLayout ? battleRulesFitBox.width : effectiveRulesInnerW - rulesPadX * 2,
-    )
-    const innerH = Math.max(
-      1,
-      battleLayout
-        ? battleRulesFitBox.height
-        : battleRulesFitBox.height - rulesTextPadTop - rulesPadBottom,
-    )
+    const originX = rulesFitBox.x + rulesFitBox.padX
+    const originY = rulesFitBox.y + rulesFitBox.padTop
+    const innerW = Math.max(1, rulesFitBox.width - rulesFitBox.padX * 2)
+    const innerH = Math.max(0, rulesFitBox.height - rulesFitBox.padTop - rulesFitBox.padBottom)
     const maxX = originX + innerW
     const maxY = originY + innerH
     let x = originX
@@ -1360,7 +1326,7 @@ function TextIconsLayer() {
             newLine()
             continue
           }
-          const wTok = measureTextWidth(t, rulesStack, effectiveRulesFontStyle, effectiveRulesFontSize)
+          const wTok = measureTextWidth(t, rulesStack, rulesRenderFontStyle, effectiveRulesFontSize)
           const isSpace = /^\s+$/.test(t)
           if (!isSpace && x + wTok > maxX) newLine()
           if (y + rulesLineHeight > maxY) break
@@ -1386,25 +1352,14 @@ function TextIconsLayer() {
     }
     return items
   }, [
-    battleLayout,
-    battleRulesFitBox.x,
-    battleRulesFitBox.y,
-    battleRulesFitBox.width,
-    battleRulesFitBox.height,
+    rulesFitBox,
     rulesChunks,
     effectiveRulesFontSize,
     rulesIconSize,
     rulesLineHeight,
-    effectiveRulesInnerX,
-    effectiveRulesInnerY,
-    effectiveRulesInnerW,
-    effectiveRulesInnerH,
-    rulesTextPadTop,
-    rulesPadBottom,
-    rulesPadX,
     measureTextWidth,
     rulesStack,
-    effectiveRulesFontStyle,
+    rulesRenderFontStyle,
   ])
 
   const [setIconImg, setSetIconImg] = useState<HTMLImageElement | null>(null)
@@ -1724,7 +1679,7 @@ function TextIconsLayer() {
               width={it.width}
               height={rulesLineHeight}
               fontFamily={rulesStack}
-              fontStyle={standardFullArt ? 'bold' : effectiveRulesFontStyle}
+              fontStyle={rulesRenderFontStyle}
               fontSize={effectiveRulesFontSize}
               fill={standardFullArt ? secondaryStyleFill : fullArtOnly ? fullArtTextFill : rulesInkOnPanel}
               stroke={standardFullArt ? secondaryStyleStroke : fullArtOnly ? fullArtTextStroke : gothicFloatingRules ? '#17130f' : undefined}
@@ -1745,7 +1700,8 @@ function TextIconsLayer() {
             x={line.x}
             y={line.y}
             width={line.width ?? flavorMaxWidth}
-            align={line.align}
+            height={flavorLineHeight}
+            wrap="none"
             fontFamily={flavorStack}
             fontStyle={effectiveFlavorFontStyle}
             fontSize={effectiveFlavorFontSize}

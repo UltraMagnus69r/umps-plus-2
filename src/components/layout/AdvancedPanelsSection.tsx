@@ -132,7 +132,7 @@ const BoxPanelGradientControls = memo(function BoxPanelGradientControls({
   )
 })
 
-export default function AdvancedPanelsSection() {
+export default function AdvancedPanelsSection({ creatorGroup }: { creatorGroup?: 'fills' | 'watermark' | 'reference' } = {}) {
   const setField = useCardStore((s) => s.setField)
   const commitState = useCardStore((s) => s.commitState)
   const currentLayout = useCardStore((s) => s.currentLayout)
@@ -200,6 +200,7 @@ export default function AdvancedPanelsSection() {
 
   return (
 <div className="space-y-3">
+      {(!creatorGroup || creatorGroup === 'fills') && <>
       <p className={`${UI_TEXT_HELP_COMPACT} leading-snug`}>
         Base colors and optional per-panel gradients for name, type, rules, and P/T (preview and export). Typography ink uses your font color when contrast allows.
       </p>
@@ -411,7 +412,9 @@ export default function AdvancedPanelsSection() {
         <ConstraintHint>{CONSTRAINT_COPY.gradientNoPt}</ConstraintHint>
       )}
 
+      </>}
       <div className="space-y-3 border-t border-neutral-200 pt-3 dark:border-[var(--sb-border)]">
+      {(!creatorGroup || creatorGroup === 'watermark') && (
       <div className="space-y-1.5">
         <div className={UI_TEXT_LABEL_SEMIBOLD}>Watermark</div>
 
@@ -490,7 +493,9 @@ export default function AdvancedPanelsSection() {
           />
         </FieldRow>
       </div>
+      )}
 
+      {(!creatorGroup || creatorGroup === 'reference') && (
       <div className="space-y-2 border-t border-neutral-200/60 pt-3 dark:border-neutral-800/60">
         <div className="space-y-1">
           <div className={`block ${UI_TEXT_LABEL_SEMIBOLD}`}>Fidelity reference</div>
@@ -545,6 +550,7 @@ export default function AdvancedPanelsSection() {
           />
         </FieldRow>
       </div>
+      )}
       </div>
     </div>
   )

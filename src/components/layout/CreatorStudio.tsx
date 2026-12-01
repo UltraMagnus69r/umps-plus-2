@@ -1,7 +1,15 @@
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Check, ChevronLeft, ChevronRight, CloudDownload, FileImage, ImagePlus, Plus } from 'lucide-react'
 import { normalizeRequestedLayoutSwitch } from '../../authority/layoutRegistry'
 import { isCardEffectivelyEmptyForGuidance } from '../../authority/guidanceAuthority'
+import {
+  shouldShowCrownArmorSelectors,
+  shouldShowPlateGeometry,
+  shouldShowPreModernTextBoxSelector,
+  shouldShowSpellTextBoxSelector,
+  shouldShowTypeLineSection,
+} from '../../authority/progressiveDisclosureAuthority'
 import { migrateDesignPayload, useCardStore } from '../../store/useCardStore'
 import LayoutThumbnailPicker from './LayoutThumbnailPicker'
 import SidebarLeft from './SidebarLeft'
@@ -29,6 +37,27 @@ const START_CHOICES = [
   { id: 'url', title: 'Use a full card from an image URL', detail: 'Use a linked image as the complete card face.', icon: ImagePlus },
 ] as const
 
+const STYLE_GROUPS = [
+  { id: 'frame', label: 'Frame' },
+  { id: 'colors', label: 'Colors' },
+  { id: 'inner-border', label: 'Inner Border' },
+  { id: 'outer-border', label: 'Outer Border' },
+  { id: 'frame-options', label: 'Frame Details' },
+  { id: 'panels', label: 'Panels' },
+  { id: 'watermark', label: 'Watermark' },
+] as const
+
+const STEP_GROUPS = [
+  [],
+  STYLE_GROUPS,
+  [{ id: 'core', label: 'Name & Mana' }, { id: 'type', label: 'Type & Set' }],
+  [{ id: 'rules', label: 'Rules & Stats' }, { id: 'flavor', label: 'Flavor Text' }, { id: 'collector', label: 'Collector Details' }],
+  [{ id: 'upload', label: 'Upload Artwork' }, { id: 'position', label: 'Position Artwork' }, { id: 'land-art', label: 'Land Panel Art' }],
+  [{ id: 'settings', label: 'Preview Guides' }, { id: 'reference', label: 'Reference Image' }, { id: 'more', label: 'More Actions' }],
+] as const
+
+type EditorGroup = (typeof STEP_GROUPS)[number][number]['id']
+
 type StartChoice = 'scratch' | CreatorImportMode | 'loaded' | 'resume'
 export type CreatorProgress = { step: number; reached: number; choice: StartChoice | null }
 export const INITIAL_CREATOR_PROGRESS: CreatorProgress = { step: 0, reached: 0, choice: null }
@@ -42,10 +71,6 @@ type Props = {
   onPrint: () => void
   askForNewCard: boolean
   onKeepWorking: () => void
-}
-
-function Options({ label, children }: { label: string; children: ReactNode }) {
-  return <details className="creator-options"><summary>{label}</summary>{children}</details>
 }
 
 function clearCreatorPreview() {
@@ -69,6 +94,10 @@ export default function CreatorStudio({
   const needsName = useCardStore((state) =>
     !state.getActiveLayoutCapabilities().suppressNameBarTextRendering && !state.cardData.name.trim(),
   )
+  const [editorGroup, setEditorGroup] = useState<EditorGroup | null>(null)
+  const returnEditorFocus = useRef<EditorGroup | null>(null)
+  const editorButtons = useRef<Partial<Record<EditorGroup, HTMLButtonElement>>>({})
+  const [showStartChoices, setShowStartChoices] = useState(false)
   const [imageUrl, setImageUrl] = useState('')
   const [startError, setStartError] = useState('')
   const [imageReady, setImageReady] = useState(false)
@@ -102,8 +131,26 @@ export default function CreatorStudio({
 
   useEffect(() => clearCreatorPreview, [])
 
+  useEffect(() => {
+    if (step === 0) return
+    content.current?.scrollTo(0, 0)
+    if (editorGroup) {
+      heading.current?.focus()
+    } else if (returnEditorFocus.current) {
+      editorButtons.current[returnEditorFocus.current]?.focus()
+      returnEditorFocus.current = null
+    }
+  }, [step, editorGroup])
+
+  function finishEditorGroup() {
+    clearCreatorPreview()
+    returnEditorFocus.current = editorGroup
+    setEditorGroup(null)
+  }
+
   function moveTo(next: number) {
     clearCreatorPreview()
+    if (next !== step) setEditorGroup(null)
     onProgress({ ...progress, step: next })
   }
 
@@ -114,6 +161,7 @@ export default function CreatorStudio({
     setStartError('')
     setImageUrl('')
     setConfirmedImport(false)
+    setShowStartChoices(false)
     onProgress({ ...INITIAL_CREATOR_PROGRESS, choice })
   }
 
@@ -125,6 +173,7 @@ export default function CreatorStudio({
       const snapshot = migrateDesignPayload(JSON.parse(await file.text()))
       if (!snapshot) throw new Error('Unsupported file')
       useCardStore.getState().hydrateFromDesign(snapshot)
+      setShowStartChoices(false)
       onProgress({ ...INITIAL_CREATOR_PROGRESS, choice: 'loaded' })
     } catch {
       setStartError('This file could not be opened. Choose a card saved from PipMint.')
@@ -133,6 +182,9 @@ export default function CreatorStudio({
     }
   }
 
+  const selectedStart = START_CHOICES.find((option) => option.id === choice)?.title
+    ?? (choice === 'loaded' ? 'Loaded card' : 'Current draft')
+  const startChoicesVisible = !choice || showStartChoices
   const importMode = choice === 'editable' || choice === 'proxy' || choice === 'url' ? choice : null
   const fullFace = hidden && Boolean(clone) && choice !== 'scratch'
   const activeSteps = fullFace ? [0, FINAL_STEP] : printOnly ? [0, 1, FINAL_STEP] : [0, 1, 2, 3, 4, FINAL_STEP]
@@ -166,10 +218,44 @@ export default function CreatorStudio({
     onProgress(INITIAL_CREATOR_PROGRESS)
   }
 
+  const styleUsesBorders = layout.family !== 'pkmn' && layout.family !== 'space-gothic'
+  const capabilities = useCardStore.getState().getActiveLayoutCapabilities()
+  const layoutInfo = { layout, layoutFamily: layout.family }
+  const availableGroups = STEP_GROUPS[step].filter(({ id }) => {
+    if (id === 'land-art') return capabilities.supportsLandSecondaryArtInRulesRegion
+    if (id === 'type') return shouldShowTypeLineSection(capabilities)
+    if (id === 'frame-options') {
+      return shouldShowPlateGeometry(capabilities) || shouldShowCrownArmorSelectors(layoutInfo)
+        || shouldShowPreModernTextBoxSelector(layoutInfo) || shouldShowSpellTextBoxSelector(layoutInfo)
+    }
+    return styleUsesBorders || (id !== 'colors' && id !== 'inner-border' && id !== 'outer-border')
+  })
+  const activeEditorLabel = availableGroups.find(({ id }) => id === editorGroup)?.label
+  const styleIdentityGroup = editorGroup === 'colors' || editorGroup === 'inner-border' || editorGroup === 'outer-border'
+    ? editorGroup
+    : undefined
+
+  const editorMenu = (
+    <div className="creator-style-menu" aria-label={step === FINAL_STEP ? 'Review options' : 'Editing options'}>
+      {availableGroups.map(({ id, label }) => (
+        <button key={id} type="button"
+          ref={(node) => {
+            if (node) editorButtons.current[id] = node
+            else delete editorButtons.current[id]
+          }}
+          onClick={() => setEditorGroup(id)}>
+          {label}<ChevronRight size={16} aria-hidden="true" />
+        </button>
+      ))}
+    </div>
+  )
+
   return (
     <div className="creator-studio">
       <header className="creator-header">
-        <img src="./pipmint-logo-horizontal.png" alt="PipMint" width={132} height={36} />
+        <Link to="/" aria-label="PipMint home">
+          <img src="./pipmint-logo-horizontal.png" alt="PipMint" width={132} height={36} />
+        </Link>
         <span>Creator Mode</span>
         <button type="button" onClick={() => { clearCreatorPreview(); onAdvanced() }}>Advanced Mode</button>
       </header>
@@ -186,25 +272,36 @@ export default function CreatorStudio({
           ))}
         </nav>
         <main className="creator-editor" ref={content}>
-          <h1 ref={heading} tabIndex={-1}>{STEPS[step].heading}</h1>
-          <p className="creator-hint">{STEPS[step].hint}</p>
+          <h1 ref={heading} tabIndex={-1}>{activeEditorLabel ?? STEPS[step].heading}</h1>
+          {!editorGroup && <p className="creator-hint">
+            {step === 0 && choice ? 'Set up your chosen starting point.' : step === 1 ? 'Choose what you want to customize.' : STEPS[step].hint}
+          </p>}
           {step === 0 && <>
-            <div className="creator-start-choices">
-              {START_CHOICES.map(({ id, title, detail, icon: Icon }) => (
-                <button key={id} type="button" aria-pressed={choice === id} disabled={loadingCard || importBusy} onClick={() => { if (choice !== id) begin(id) }}>
-                  <Icon size={21} aria-hidden="true" />
-                  <span><strong>{title}</strong><small>{detail}</small></span>
-                </button>
-              ))}
-            </div>
-            <div className="creator-actions">
-              <button type="button" disabled={loadingCard || importBusy} onClick={() => loadInput.current?.click()}>Load Card</button>
-              {hasDraft && !choice && <button type="button" onClick={() => begin('resume')}>Continue current draft</button>}
-              <input ref={loadInput} type="file" accept=".json,application/json" hidden onChange={(event) => {
-                const file = event.currentTarget.files?.[0]
-                event.currentTarget.value = ''
-                if (file) void loadCard(file)
-              }} />
+            {choice && <div className="creator-start-summary">
+              <strong>{selectedStart}</strong>
+              <button type="button" aria-expanded={startChoicesVisible} aria-controls="creator-start-options"
+                onClick={() => setShowStartChoices((visible) => !visible)}>
+                {startChoicesVisible ? 'Hide options' : 'Change'}
+              </button>
+            </div>}
+            <div id="creator-start-options" hidden={!startChoicesVisible}>
+              <div className="creator-start-choices">
+                {START_CHOICES.map(({ id, title, detail, icon: Icon }) => (
+                  <button key={id} type="button" aria-pressed={choice === id} disabled={loadingCard || importBusy} onClick={() => { if (choice === id) setShowStartChoices(false); else begin(id) }}>
+                    <Icon size={21} aria-hidden="true" />
+                    <span><strong>{title}</strong><small>{detail}</small></span>
+                  </button>
+                ))}
+              </div>
+              <div className="creator-actions">
+                <button type="button" disabled={loadingCard || importBusy} onClick={() => loadInput.current?.click()}>Load Card</button>
+                {hasDraft && !choice && <button type="button" onClick={() => begin('resume')}>Continue current draft</button>}
+                <input ref={loadInput} type="file" accept=".json,application/json" hidden onChange={(event) => {
+                  const file = event.currentTarget.files?.[0]
+                  event.currentTarget.value = ''
+                  if (file) void loadCard(file)
+                }} />
+              </div>
             </div>
             {importMode && <div className="creator-import">
               <Suspense fallback={<p role="status">Loading import options…</p>}>
@@ -216,30 +313,37 @@ export default function CreatorStudio({
               <p role="status">{choice === 'scratch' ? 'Blank card selected.' : 'Your draft is ready.'}</p>}
             {startError && <p role="alert">{startError}</p>}
           </>}
-          {step === 1 && <>
-            <LayoutThumbnailPicker layout={layout}
-              onSelectFamily={(family) => chooseLayout({ ...layout, family })}
-              onSelectVariant={(variant) => chooseLayout({ ...layout, variant })}
-              onPreview={(next) => useCardStore.setState({
-                creatorLayoutPreview: next ? normalizeRequestedLayoutSwitch(layout, next) : null,
-              })} />
-            <SidebarRight inspectorSegment="look" creatorSections={['identity']} />
-            <Options label="Customize borders, frame pieces, and panels">
-              <SidebarRight inspectorSegment="look" creatorSections={['frame-options', 'panels']} />
-            </Options>
-          </>}
-          {step === 2 && <>
-            <SidebarLeft inspectorSegment="content" creatorSections={['core', 'type']} />
-            {needsName && <p className="creator-hint">Enter a card name to continue. Leave mana cost blank if the card has none.</p>}
-          </>}
-          {step === 3 && <>
-            <SidebarLeft inspectorSegment="content" creatorSections={['text']} />
-            <Options label="Edit collector information">
-              <SidebarLeft inspectorSegment="details" creatorSections={['collector']} />
-            </Options>
-          </>}
-          {step === 4 && <SidebarLeft inspectorSegment="content" creatorSections={['art']} />}
-          {step === FINAL_STEP && <>
+          {step > 0 && (step !== FINAL_STEP || editorGroup) && (
+            <div className="creator-style-workspace">
+              {!editorGroup && editorMenu}
+              {editorGroup === 'frame' && <>
+                <p className="creator-hint">Hover or focus to preview. Select to apply.</p>
+                <LayoutThumbnailPicker layout={layout}
+                  onSelectFamily={(family) => chooseLayout({ ...layout, family })}
+                  onSelectVariant={(variant) => chooseLayout({ ...layout, variant })}
+                  onPreview={(next) => useCardStore.setState({
+                    creatorLayoutPreview: next ? normalizeRequestedLayoutSwitch(layout, next) : null,
+                  })} />
+              </>}
+              {styleIdentityGroup && <SidebarRight key={editorGroup} inspectorSegment="look"
+                creatorSections={['identity']} creatorIdentityGroup={styleIdentityGroup} />}
+              {editorGroup === 'frame-options' && <SidebarRight inspectorSegment="look" creatorSections={['frame-options']} />}
+              {(editorGroup === 'panels' || editorGroup === 'watermark' || editorGroup === 'reference') &&
+                <SidebarRight key={editorGroup} inspectorSegment="look" creatorSections={['panels']}
+                  creatorPanelGroup={editorGroup === 'panels' ? 'fills' : editorGroup} />}
+              {(editorGroup === 'core' || editorGroup === 'type') &&
+                <SidebarLeft key={editorGroup} inspectorSegment="content" creatorSections={[editorGroup]} />}
+              {(editorGroup === 'rules' || editorGroup === 'flavor') &&
+                <SidebarLeft key={editorGroup} inspectorSegment="content" creatorSections={['text']} creatorTextGroup={editorGroup} />}
+              {editorGroup === 'collector' && <SidebarLeft inspectorSegment="details" creatorSections={['collector']} />}
+              {(editorGroup === 'upload' || editorGroup === 'position' || editorGroup === 'land-art') &&
+                <SidebarLeft key={editorGroup} inspectorSegment="content" creatorSections={['art']} creatorArtGroup={editorGroup} />}
+              {editorGroup === 'settings' && <SidebarRight inspectorSegment="details" creatorSections={['settings']} />}
+              {editorGroup === 'more' && <StudioMoreMenu inline onOpenSave={onSave} onOpenPrint={onPrint} />}
+              {step === 2 && needsName && !editorGroup && <p className="creator-hint">Enter a card name to continue.</p>}
+            </div>
+          )}
+          {step === FINAL_STEP && !editorGroup && <>
             <div className="creator-finish-actions">
               <button type="button" className="creator-primary" onClick={onSave}>Save Card</button>
               <small>Keep an editable PipMint card file.</small>
@@ -250,20 +354,21 @@ export default function CreatorStudio({
               <button type="button" onClick={onAdvanced}>Open in Advanced Mode</button>
               <small>Continue editing in the full Studio.</small>
             </div>
-            <Options label="Preview guides and more actions">
-              <SidebarRight inspectorSegment="details" creatorSections={['settings']} />
-              <StudioMoreMenu onOpenSave={onSave} onOpenPrint={onPrint} />
-            </Options>
+            <div className="creator-style-workspace">{editorMenu}</div>
           </>}
         </main>
         <div className="creator-preview" aria-label="Live card preview">
           <StudioCanvas creatorPreview onRequestSegment={() => {}} onRequestImport={() => {}} />
         </div>
         <footer className="creator-footer">
-          {stepIndex > 0 && <button type="button" onClick={() => moveTo(activeSteps[stepIndex - 1])}><ChevronLeft size={17} />Back</button>}
-          {step < FINAL_STEP && <button type="button" className="creator-primary" onClick={advance} disabled={!canContinue}>
-            {step === 4 ? 'Review card' : 'Continue'}<ChevronRight size={17} />
-          </button>}
+          {editorGroup ? (
+            <button type="button" className="creator-primary" onClick={finishEditorGroup}>Done</button>
+          ) : <>
+            {stepIndex > 0 && <button type="button" onClick={() => moveTo(activeSteps[stepIndex - 1])}><ChevronLeft size={17} />Back</button>}
+            {step < FINAL_STEP && <button type="button" className="creator-primary" onClick={advance} disabled={!canContinue}>
+              {step === 4 ? 'Review card' : 'Continue'}<ChevronRight size={17} />
+            </button>}
+          </>}
         </footer>
       </div>
       {askForNewCard && <>
