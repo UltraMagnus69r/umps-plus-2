@@ -303,6 +303,7 @@ export default function SidebarLeft({ inspectorSegment, flowStepId = null, creat
   const showSecondaryName = useCardStore((s) => s.cardData.showSecondaryName)
   const secondaryNameFontSize = useCardStore((s) => s.cardData.secondaryNameFontSize)
   const secondaryNameAlign = useCardStore((s) => s.cardData.secondaryNameAlign)
+  const secondaryNamePlate = useCardStore((s) => s.cardData.secondaryNamePlate)
   const secondaryNameLightText = useCardStore((s) => s.cardData.secondaryNameLightText)
   const typeLine = useCardStore((s) => s.cardData.typeLine)
   const manaCost = useCardStore((s) => s.cardData.manaCost)
@@ -885,26 +886,38 @@ export default function SidebarLeft({ inspectorSegment, flowStepId = null, creat
                       />
                     </div>
 
-                    <FieldRow label="Secondary Name Align" layout="stacked">
-                      <select
-                        value={normalizeSecondaryNameAlign(secondaryNameAlign)}
-                        onChange={(e) => {
-                          setField(
-                            'secondaryNameAlign',
-                            normalizeSecondaryNameAlign(e.target.value as SecondaryNameAlign),
-                          )
-                          commitState()
-                        }}
-                        className={INPUT_CLASS}
-                        aria-label="Secondary name alignment"
-                      >
-                        {SECONDARY_NAME_ALIGNS.map((a) => (
-                          <option key={a} value={a}>
-                            {a === 'left' ? 'Left' : a === 'center' ? 'Center' : 'Right'}
-                          </option>
-                        ))}
-                      </select>
-                    </FieldRow>
+                    <SwitchRow
+                      label="Outline secondary name"
+                      checked={secondaryNamePlate}
+                      onToggle={() => {
+                        setField('secondaryNamePlate', !secondaryNamePlate)
+                        commitState()
+                      }}
+                      ariaLabel="Outline secondary name"
+                    />
+
+                    {!secondaryNamePlate && (
+                      <FieldRow label="Secondary Name Align" layout="stacked">
+                        <select
+                          value={normalizeSecondaryNameAlign(secondaryNameAlign)}
+                          onChange={(e) => {
+                            setField(
+                              'secondaryNameAlign',
+                              normalizeSecondaryNameAlign(e.target.value as SecondaryNameAlign),
+                            )
+                            commitState()
+                          }}
+                          className={INPUT_CLASS}
+                          aria-label="Secondary name alignment"
+                        >
+                          {SECONDARY_NAME_ALIGNS.map((a) => (
+                            <option key={a} value={a}>
+                              {a === 'left' ? 'Left' : a === 'center' ? 'Center' : 'Right'}
+                            </option>
+                          ))}
+                        </select>
+                      </FieldRow>
+                    )}
 
                     <div className="space-y-1">
                       <SwitchRow
@@ -1129,6 +1142,7 @@ export default function SidebarLeft({ inspectorSegment, flowStepId = null, creat
               {creatorSections && powerToughnessControls}
 
               {shouldShowPlaneswalkerCoreInputs(pdInput) ? (
+                <>
                 <PlaneswalkerCoreInputs
                   startingLoyalty={startingLoyalty}
                   planeswalkerStaticText={planeswalkerStaticText}
@@ -1139,6 +1153,10 @@ export default function SidebarLeft({ inspectorSegment, flowStepId = null, creat
                   setField={setField}
                   commitState={commitState}
                 />
+                <Suspense fallback={null}>
+                  <FontMenu typographyKey="rulesTypography" legend="Rules text typography" compact />
+                </Suspense>
+                </>
               ) : null}
 
               {shouldShowSagaClassCoreInputs(pdInput) ? (
@@ -1259,6 +1277,7 @@ export default function SidebarLeft({ inspectorSegment, flowStepId = null, creat
                     />
                     <Suspense fallback={null}>
                       <FontMenu typographyKey="rulesTypography" legend="Rules text typography" compact />
+                      <p className={UI_GUIDANCE_INLINE}>Rules text can shrink below this size to fit above flavor text.</p>
                     </Suspense>
                   </div>
                 </div>

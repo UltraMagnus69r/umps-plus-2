@@ -1,5 +1,5 @@
 import { memo } from 'react'
-import { Group, Layer, Text } from 'react-konva'
+import { Group, Layer, Rect, Text } from 'react-konva'
 import { shallow } from 'zustand/shallow'
 import {
   getActiveLayoutArtRectFromState,
@@ -32,6 +32,7 @@ function SecondaryNameLayer() {
     secondaryNameFontSize,
     secondaryNameAlign,
     secondaryNameLightText,
+    secondaryNamePlate,
   } = useCardStore(
     (s) => ({
       currentLayout: s.currentLayout,
@@ -41,6 +42,7 @@ function SecondaryNameLayer() {
       secondaryNameFontSize: s.cardData.secondaryNameFontSize,
       secondaryNameAlign: s.cardData.secondaryNameAlign,
       secondaryNameLightText: s.cardData.secondaryNameLightText,
+      secondaryNamePlate: s.cardData.secondaryNamePlate,
     }),
     shallow,
   )
@@ -69,6 +71,11 @@ function SecondaryNameLayer() {
   const fontSize = normalizeSecondaryNameFontSize(secondaryNameFontSize)
   const align = normalizeSecondaryNameAlign(secondaryNameAlign)
   const seat = getSecondaryNameSeatRect(artR, nameBarRect, fontSize)
+  const textInk = secondaryNameLightText ? '#fff' : '#111'
+  const plateFill = secondaryNameLightText ? '#171b1a' : '#faf6e9'
+  const plateWidth = seat.width * 0.62
+  const plateX = seat.x + (seat.width - plateWidth) / 2
+  const platePadding = Math.min(18, plateWidth * 0.12)
 
   return (
     <Layer listening={false}>
@@ -79,24 +86,39 @@ function SecondaryNameLayer() {
         clipWidth={artR.width}
         clipHeight={artR.height}
       >
+        {secondaryNamePlate && (
+          <Rect
+            x={plateX}
+            y={seat.y}
+            width={plateWidth}
+            height={seat.height}
+            cornerRadius={8}
+            fill={plateFill}
+            stroke={textInk}
+            strokeWidth={3}
+          />
+        )}
         <Text
           text={secondaryName}
-          x={seat.x}
+          x={secondaryNamePlate ? plateX + platePadding : seat.x}
           y={seat.y}
-          width={seat.width}
+          width={secondaryNamePlate ? plateWidth - platePadding * 2 : seat.width}
           height={seat.height}
           fontFamily={getFontStack('NAME')}
           fontStyle="bold"
           fontSize={fontSize}
-          align={align}
-          fill={secondaryNameLightText ? '#fff' : '#111'}
+          align={secondaryNamePlate ? 'center' : align}
+          wrap={secondaryNamePlate ? 'none' : 'word'}
+          ellipsis={secondaryNamePlate}
+          fill={textInk}
           stroke={secondaryNameLightText ? '#111' : '#fff'}
-          strokeWidth={2}
+          strokeWidth={secondaryNamePlate ? 0 : 2}
           shadowColor={secondaryNameLightText ? '#000' : '#fff'}
+          shadowEnabled={!secondaryNamePlate}
           shadowBlur={4}
           shadowOffset={TEXT_SHADOW_OFFSET}
           listening={false}
-          verticalAlign="top"
+          verticalAlign={secondaryNamePlate ? 'middle' : 'top'}
         />
       </Group>
     </Layer>

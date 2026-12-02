@@ -389,7 +389,7 @@ function TextIconsLayer() {
   const battleCollectorStrip = battleLayout ? metadataRect : null
 
   const preModernFaceText = supportsPreModernFooterLayout
-  /** Standard/Land: honor Content font/weight controls. Spell keeps locked pre-modern face fonts. */
+  /** Keep the existing Pre-Modern type-line treatment outside Standard and Land. */
   const honorCreativeFaceTypography =
     activeLayout.family === 'standard' || activeLayout.family === 'land'
 
@@ -659,7 +659,7 @@ function TextIconsLayer() {
     }) => {
       const minS = Math.max(1, opts.minSize)
       const maxS = Math.max(minS, opts.maxSize)
-      const startS = Math.min(maxS, Math.max(minS, opts.startSize))
+      const startS = Math.min(maxS, Math.max(1, opts.startSize))
       const padX = opts.paddingX ?? opts.padding ?? RULES_PADDING
       const padTop = opts.paddingTop ?? opts.padding ?? RULES_PADDING
       const padBottom = opts.paddingBottom ?? opts.padding ?? RULES_PADDING
@@ -687,7 +687,8 @@ function TextIconsLayer() {
         return m.heightUsed <= innerH - slack
       }
       if (fits(startS)) return floorToHalfPx(startS)
-      let lo = fits(minS) ? minS : Math.min(minS, 14)
+      const preferredFloor = Math.min(minS, startS)
+      let lo = fits(preferredFloor) ? preferredFloor : Math.min(preferredFloor, 14)
       let hi = startS
       for (let i = 0; i < 14; i++) {
         const mid = (lo + hi) / 2
@@ -715,11 +716,8 @@ function TextIconsLayer() {
   const effectivePtFontKey = useEffectiveTypographyFontKey('ptTypography', ptTypography.fontKey)
 
   const nameFace = useMemo(
-    () =>
-      preModernFaceText && !honorCreativeFaceTypography
-        ? { fontStack: getPreModernFaceFontStack(), fontStyle: PRE_MODERN_FACE_FONT_STYLE }
-        : resolveTypographyFontFace(effectiveNameFontKey, nameTypography.weight),
-    [preModernFaceText, honorCreativeFaceTypography, effectiveNameFontKey, nameTypography.weight],
+    () => resolveTypographyFontFace(effectiveNameFontKey, nameTypography.weight),
+    [effectiveNameFontKey, nameTypography.weight],
   )
   const nameStack = nameFace.fontStack
   const nameFontStyle = nameFace.fontStyle
@@ -1118,12 +1116,7 @@ function TextIconsLayer() {
       : RULES_MIN_FONT
   const rulesSizeReferencePx = recipeRulesSizePx ?? TYPO_RULES_PT_REF_PX
 
-  const rulesTargetStart = useMemo(() => {
-    const fromTypo = typographyPtToStagePx(rulesTypography.sizePt, rulesSizeReferencePx)
-    /** Prefer MotM-like scale; autofit shrinks when the Siege block needs it. */
-    const preferred = battleLayout ? Math.max(fromTypo, 40) : fromTypo
-    return Math.max(rulesMinFont, Math.min(rulesMaxFont, preferred))
-  }, [battleLayout, rulesTypography.sizePt, rulesMinFont, rulesMaxFont, rulesSizeReferencePx])
+  const rulesTargetStart = typographyPtToStagePx(rulesTypography.sizePt, rulesSizeReferencePx)
 
   const flavorFontSize = useMemo(() => {
     const raw = typographyPtToStagePx(flavorTypography.sizePt, TYPO_FLAVOR_PT_REF_PX)
@@ -1602,10 +1595,10 @@ function TextIconsLayer() {
         wrap="none"
         lineHeight={1}
         fontFamily={typeStack}
-        fontStyle={standardFullArt ? 'bold' : typeFontStyle}
+        fontStyle={typeFontStyle}
         fontSize={typeFontSize}
-        fill={standardFullArt ? secondaryStyleFill : typeInkOnPanel}
-        stroke={standardFullArt ? secondaryStyleStroke : gothicFloatingType ? '#17130f' : modernPlateTextStroke}
+        fill={standardFullArt && !typeTypography.colorManual ? secondaryStyleFill : typeInkOnPanel}
+        stroke={standardFullArt ? (typeTypography.colorManual ? resolveReadableInkOnPanel(typeInkOnPanel) : secondaryStyleStroke) : gothicFloatingType ? '#17130f' : modernPlateTextStroke}
         strokeWidth={standardFullArt ? SECONDARY_STYLE_STROKE_WIDTH : gothicFloatingType ? 4 : modernPlateTextStrokeWidth}
         fillAfterStrokeEnabled={gothicFloatingType}
         shadowColor={standardFullArt ? secondaryStyleShadow : undefined}
@@ -1640,7 +1633,7 @@ function TextIconsLayer() {
                 fontFamily={rulesStack}
                 fontStyle={effectiveRulesFontStyle}
                 fontSize={effectiveRulesFontSize}
-                fill={standardFullArt ? secondaryStyleFill : fullArtOnly ? fullArtTextFill : rulesFallbackInkOnPanel}
+                fill={rulesTypography.colorManual ? rulesFallbackInkOnPanel : standardFullArt ? secondaryStyleFill : fullArtOnly ? fullArtTextFill : rulesFallbackInkOnPanel}
                 stroke={standardFullArt ? secondaryStyleStroke : fullArtOnly ? fullArtTextStroke : gothicFloatingRules ? '#17130f' : undefined}
                 strokeWidth={standardFullArt ? SECONDARY_STYLE_STROKE_WIDTH : fullArtOnly ? getFullArtStrokeWidth(effectiveRulesFontSize) : gothicFloatingRules ? 3 : 0}
                 fillAfterStrokeEnabled={gothicFloatingRules}
@@ -1681,7 +1674,7 @@ function TextIconsLayer() {
               fontFamily={rulesStack}
               fontStyle={rulesRenderFontStyle}
               fontSize={effectiveRulesFontSize}
-              fill={standardFullArt ? secondaryStyleFill : fullArtOnly ? fullArtTextFill : rulesInkOnPanel}
+              fill={rulesTypography.colorManual ? rulesInkOnPanel : standardFullArt ? secondaryStyleFill : fullArtOnly ? fullArtTextFill : rulesInkOnPanel}
               stroke={standardFullArt ? secondaryStyleStroke : fullArtOnly ? fullArtTextStroke : gothicFloatingRules ? '#17130f' : undefined}
               strokeWidth={standardFullArt ? SECONDARY_STYLE_STROKE_WIDTH : fullArtOnly ? getFullArtStrokeWidth(effectiveRulesFontSize) : gothicFloatingRules ? 3 : 0}
               fillAfterStrokeEnabled={gothicFloatingRules}

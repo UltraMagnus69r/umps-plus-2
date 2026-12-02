@@ -129,6 +129,7 @@ function PlaneswalkerAbilitiesLayer() {
   const rulesFontStyle = rulesFace.fontStyle
   const rulesInk = useMemo(
     () => {
+      if (rulesTypography.colorManual) return rulesTypography.color
       if (floatingTextTreatment) {
         return secondaryNameLightText ? SECONDARY_STYLE_TEXT_FILL_LIGHT : SECONDARY_STYLE_TEXT_FILL_DARK
       }
