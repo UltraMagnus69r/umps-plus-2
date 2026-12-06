@@ -50,15 +50,7 @@ import {
 } from '../../authority/progressiveDisclosureAuthority'
 import { SPELL_PANEL_OPTIONS } from '../../data/spellPanelOptions'
 import { PRE_MODERN_RULES_TEXT_BOX_OPTIONS } from '../../data/preModernRulesTextBoxOptions'
-import {
-  CROWN_OPTIONS,
-  CROWN_TINT_PRESETS,
-  getCrownTintPreset,
-  normalizeCrownTintPreset,
-  rgbToHex,
-  type CrownTintPresetId,
-} from '../../data/crownOptions'
-import ColorSwatchPopover from '../ui/ColorSwatchPopover'
+import { CROWN_OPTIONS } from '../../data/crownOptions'
 import { CONSTRAINT_COPY } from '../../authority/constraintFeedbackAuthority'
 import CollapsibleSection from './CollapsibleSection'
 import SwitchRow from '../ui/SwitchRow'
@@ -274,11 +266,6 @@ const activeLayoutCapabilities = useMemo(
   const preModernRulesTextBoxId = useCardStore((s) => s.cardData.preModernRulesTextBoxId)
   const crownProfile = useCardStore((s) => s.cardData.crownProfile)
   const crownAssetId = useCardStore((s) => s.cardData.crownAssetId)
-  const crownTintPreset = useCardStore((s) => s.cardData.crownTintPreset)
-  const crownColor = useCardStore((s) => s.cardData.crownColor)
-  const crownShadowEnabled = useCardStore((s) => s.cardData.crownShadowEnabled)
-  const crownShadowColor = useCardStore((s) => s.cardData.crownShadowColor)
-  const crownShadowColorManual = useCardStore((s) => s.cardData.crownShadowColorManual)
   const pdColorInput = useMemo(
     () => ({ autoColorEnabled: !!autoColorEnabled }),
     [autoColorEnabled],
@@ -458,23 +445,6 @@ const activeLayoutCapabilities = useMemo(
       window.removeEventListener('umps-flow-step', onFlowStep)
     }
   }, [setRightOpenStored])
-
-  function getCrownPreview(id: string): CreatorStylePreview {
-    const preset = getCrownTintPreset(normalizeCrownTintPreset(id))
-    return {
-      crownColor: rgbToHex(...preset.crownRgb),
-      ...(crownShadowEnabled && !crownShadowColorManual ? { crownShadowColor: rgbToHex(...preset.shadowRgb) } : {}),
-    }
-  }
-
-  function applyCrownPreset(id: string) {
-    const presetId = normalizeCrownTintPreset(id) as CrownTintPresetId
-    const { crownColor, crownShadowColor } = getCrownPreview(id)
-    setField('crownTintPreset', presetId)
-    if (crownColor) setField('crownColor', crownColor)
-    if (crownShadowColor) setField('crownShadowColor', crownShadowColor)
-    commitState()
-  }
 
   const shellClass = embedded
     ? inspectorSegment === 'details'
@@ -1059,68 +1029,24 @@ const activeLayoutCapabilities = useMemo(
           </FieldRow>
           {crownAssetId ? (
             <>
-                          <LazyOuterBorderPicker field="crownBackground" buttonLabel="Crown Background"
-              sectionIds={['classic']} identityOption={{ value: '', label: 'Use crown color' }} />
-            <FieldRow label="Crown shape" layout="stacked">
-              <StyleOptionPicker creator={!!creatorSections} name="Crown shape"
-                value={crownProfile}
-                options={[
-                  { id: 'crest', label: 'Low crest' },
-                  { id: 'arch', label: 'Shallow arch' },
-                  { id: 'scalloped', label: 'Scalloped crown' },
-                ]}
-                preview={(id) => ({ crownProfile: id === 'arch' || id === 'scalloped' ? id : 'crest' })}
-                onSelect={(id) => {
-                  setField('crownProfile', id === 'arch' || id === 'scalloped' ? id : 'crest')
-                  commitState()
-                }}
-              />
-            </FieldRow>
-            <CrownTextureInput />
-              <FieldRow label="Crown tint" layout="stacked">
-                <StyleOptionPicker creator={!!creatorSections} name="Crown tint preset"
-                  value={crownTintPreset} options={CROWN_TINT_PRESETS} preview={getCrownPreview}
-                  onSelect={applyCrownPreset}
-                />
-              </FieldRow>
-              <FieldRow label="Crown color" layout="stacked">
-                <ColorSwatchPopover
-                  value={crownColor}
-                  ariaLabel="Crown fill color"
-                  onChange={(hex) => {
-                    setField('crownColor', hex)
-                    setField('crownTintPreset', 'custom')
+              <LazyOuterBorderPicker field="crownBackground" buttonLabel="Crown Background"
+                sectionIds={['classic']} identityOption={{ value: '', label: 'Default background' }} />
+              <FieldRow label="Crown shape" layout="stacked">
+                <StyleOptionPicker creator={!!creatorSections} name="Crown shape"
+                  value={crownProfile}
+                  options={[
+                    { id: 'crest', label: 'Low crest' },
+                    { id: 'arch', label: 'Shallow arch' },
+                    { id: 'scalloped', label: 'Scalloped crown' },
+                  ]}
+                  preview={(id) => ({ crownProfile: id === 'arch' || id === 'scalloped' ? id : 'crest' })}
+                  onSelect={(id) => {
+                    setField('crownProfile', id === 'arch' || id === 'scalloped' ? id : 'crest')
                     commitState()
                   }}
                 />
               </FieldRow>
-              <SwitchRow
-                label="Crown shadow"
-                checked={!!crownShadowEnabled}
-                onToggle={() => {
-                  const next = !crownShadowEnabled
-                  setField('crownShadowEnabled', next)
-                  if (next && !crownShadowColorManual) {
-                    const preset = getCrownTintPreset(crownTintPreset)
-                    setField('crownShadowColor', rgbToHex(...preset.shadowRgb))
-                  }
-                  commitState()
-                }}
-                ariaLabel="Crown shadow"
-              />
-              {crownShadowEnabled ? (
-                <FieldRow label="Shadow color" layout="stacked">
-                  <ColorSwatchPopover
-                    value={crownShadowColor}
-                    ariaLabel="Crown shadow color"
-                    onChange={(hex) => {
-                      setField('crownShadowColor', hex)
-                      setField('crownShadowColorManual', true)
-                      commitState()
-                    }}
-                  />
-                </FieldRow>
-              ) : null}
+              <CrownTextureInput />
             </>
           ) : null}
         </>
