@@ -1228,6 +1228,7 @@ export default function SidebarLeft({ inspectorSegment, flowStepId = null, creat
 
               {shouldShowPreparedCoreInputs(pdInput) ? (
                 <PreparedCoreInputs
+                  adventure={activeLayout.variant === 'adventure'}
                   preparedSpellName={preparedSpellName}
                   preparedSpellManaCost={preparedSpellManaCost}
                   preparedSpellType={preparedSpellType}

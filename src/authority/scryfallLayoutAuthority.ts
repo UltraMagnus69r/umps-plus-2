@@ -129,6 +129,7 @@ export function inferScryfallLayoutId(hints: ScryfallLayoutHints): LayoutId {
   const typeLine = hints.type_line
   const scryLayout = hints.layout
   const treatment = inferScryfallPrintTreatmentVariant(hints)
+  if (scryLayout === 'adventure') return { family: 'prepared', variant: 'adventure' }
 
   // Battle (Siege) — layout `battle`, or DFC (`transform` / modal) with Battle on a face.
   // Front-face names like "Invasion of Ikoria" resolve via type_line "Battle — Siege // …".

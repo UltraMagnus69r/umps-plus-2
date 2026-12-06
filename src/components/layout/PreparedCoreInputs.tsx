@@ -9,6 +9,7 @@ const TEXTAREA_CLASS =
 const LABEL_CLASS = 'ui-text-label-compact text-neutral-700 dark:text-neutral-200'
 
 type Props = {
+  adventure: boolean
   preparedSpellName: string
   preparedSpellManaCost: string
   preparedSpellType: string
@@ -18,6 +19,7 @@ type Props = {
 }
 
 function PreparedCoreInputs({
+  adventure,
   preparedSpellName,
   preparedSpellManaCost,
   preparedSpellType,
@@ -28,7 +30,7 @@ function PreparedCoreInputs({
   return (
     <div className="space-y-3 py-1">
       <div className="text-[11px] font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
-        Spell ability
+        {adventure ? 'Adventure spell' : 'Spell ability'}
       </div>
       <FieldRow label="Spell name" layout="stacked">
         <input
@@ -37,7 +39,7 @@ function PreparedCoreInputs({
           onBlur={commitState}
           className={INPUT_CLASS}
           placeholder="e.g., Have a Bite"
-          aria-label="Prepared spell name"
+          aria-label={adventure ? 'Adventure spell name' : 'Prepared spell name'}
         />
       </FieldRow>
       <div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-2">
@@ -48,7 +50,7 @@ function PreparedCoreInputs({
             onBlur={commitState}
             className={INPUT_CLASS}
             placeholder="e.g., {B}"
-            aria-label="Prepared spell mana cost"
+            aria-label={adventure ? 'Adventure spell mana cost' : 'Prepared spell mana cost'}
           />
         </FieldRow>
         <FieldRow label="Spell type" layout="stacked">
@@ -58,7 +60,7 @@ function PreparedCoreInputs({
             onBlur={commitState}
             className={INPUT_CLASS}
             placeholder="e.g., Sorcery"
-            aria-label="Prepared spell type"
+            aria-label={adventure ? 'Adventure spell type' : 'Prepared spell type'}
           />
         </FieldRow>
       </div>
@@ -70,7 +72,7 @@ function PreparedCoreInputs({
           onBlur={commitState}
           className={TEXTAREA_CLASS}
           placeholder="Spell effect text…"
-          aria-label="Prepared spell text"
+          aria-label={adventure ? 'Adventure spell text' : 'Prepared spell text'}
         />
       </div>
     </div>

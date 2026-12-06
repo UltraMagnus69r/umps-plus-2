@@ -19,6 +19,7 @@ export type LayoutFamily =
 export type LayoutVariant =
   | 'modern'
   | 'modern-v2'
+  | 'adventure'
   | 'pre-modern'
   | 'borderless'
   | 'full-art'
@@ -62,7 +63,7 @@ export const layoutCompatibility: Record<LayoutFamily, readonly LayoutVariant[]>
   land: ['modern', 'station-land', 'pre-modern', 'borderless', 'full-art'],
   spell: ['modern', 'pre-modern', 'saga', 'class'],
   battle: ['modern'],
-  prepared: ['modern'],
+  prepared: ['modern', 'adventure'],
   planeswalker: ['modern', 'modern-v2', 'pre-modern', 'borderless', 'full-art'],
   /** PKMN: color or basic-land static pre-made frame variant (no Colors recolor). */
   pkmn: [
@@ -97,6 +98,7 @@ export const LAYOUT_FAMILY_LABELS: Record<LayoutFamily, string> = {
 export const LAYOUT_VARIANT_LABELS: Record<LayoutVariant, string> = {
   modern: 'Modern',
   'modern-v2': 'Modern V2',
+  adventure: 'Adventure',
   'pre-modern': 'Pre-Modern',
   borderless: 'Borderless',
   'full-art': 'Full Art',
@@ -168,6 +170,7 @@ function normalizeVariant(value: unknown): LayoutVariant {
   if (
     value === 'modern' ||
     value === 'modern-v2' ||
+    value === 'adventure' ||
     value === 'pre-modern' ||
     value === 'borderless' ||
     value === 'full-art' ||
@@ -345,6 +348,7 @@ export function isModernDummyLayout(layout: Partial<LayoutId> | null | undefined
       normalized.family === 'prepared' ||
       normalized.family === 'planeswalker') &&
     (normalized.variant === 'modern' ||
+      normalized.variant === 'adventure' ||
       normalized.variant === 'modern-v2' ||
       normalized.variant === 'borderless' ||
       normalized.variant === 'station-artifact' ||

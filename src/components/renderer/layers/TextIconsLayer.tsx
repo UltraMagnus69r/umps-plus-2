@@ -186,6 +186,9 @@ function TextIconsLayer() {
     ptTypography,
     currentLayout,
     activeLayout,
+    modernPrintText,
+    classicPrintCredit,
+    hideExpansionSymbol,
     classicBasicLand,
     landFullArtManaCircleKey,
     rulesTextBoxColor,
@@ -245,6 +248,9 @@ function TextIconsLayer() {
       ptTypography: s.cardData.ptTypography,
       currentLayout: s.currentLayout,
       activeLayout: (s.creatorLayoutPreview ?? s.cardData.layout) as LayoutId,
+      classicPrintCredit: s.cardData.classicPrintCredit,
+      hideExpansionSymbol: s.cardData.hideExpansionSymbol,
+      modernPrintText: s.cardData.modernPrintText,
       classicBasicLand: s.cardData.classicBasicLand,
       landFullArtManaCircleKey: s.cardData.landFullArtManaCircleKey,
       rulesTextBoxColor: s.cardData.rulesTextBoxColor,
@@ -295,7 +301,11 @@ function TextIconsLayer() {
   const suppressTypeLineTextRendering = activeCapabilities.suppressTypeLineTextRendering
   const suppressRulesTextRendering = activeCapabilities.suppressRulesTextRendering
   const supportsPlaneswalkerAbilities = activeCapabilities.supportsPlaneswalkerAbilities
-  const supportsHologramSeal = activeCapabilities.supportsHologramSeal
+  const useModernPrintText = modernPrintText && activeLayout.variant === 'modern' &&
+    (activeLayout.family === 'standard' || activeLayout.family === 'spell')
+  const printedRarity = normalizeRarity(rarity)
+  const supportsHologramSeal = activeCapabilities.supportsHologramSeal &&
+    (!useModernPrintText || printedRarity === 'rare' || printedRarity === 'mythic')
   const supportsPreModernFooterLayout = activeCapabilities.supportsPreModernFooterLayout
   const supportsNamePlateBox = activeCapabilities.supportsNamePlateBox
   const supportsTypeLineBox = activeCapabilities.supportsTypeLineBox
@@ -1391,6 +1401,13 @@ function TextIconsLayer() {
     rulesRenderFontStyle,
   ])
 
+  const printedFlavorOffset = useModernPrintText && !flavorOverArt && flavorRender.length
+    ? Math.min(0, rulesRender.reduce(
+        (bottom, item) => Math.max(bottom, item.y + (item.kind === 'icon' ? item.size : effectiveRulesFontSize)),
+        rulesFitBox.y + rulesFitBox.padTop,
+      ) + FLAVOR_PT_GAP - flavorRender[0].y)
+    : 0
+
   const [setIconImg, setSetIconImg] = useState<HTMLImageElement | null>(null)
   useEffect(() => {
     if (!setIconImage) {
@@ -1729,7 +1746,7 @@ function TextIconsLayer() {
             key={`flavor-${idx}`}
             text={line.text}
             x={line.x}
-            y={line.y}
+            y={line.y + printedFlavorOffset}
             width={line.width ?? flavorMaxWidth}
             height={flavorLineHeight}
             wrap="none"
@@ -1805,7 +1822,7 @@ function TextIconsLayer() {
           })()
         : null}
 
-      {!suppressTypeLineTextRendering && setIconImg && (
+      {!(activeLayout.variant === 'pre-modern' && hideExpansionSymbol) && !suppressTypeLineTextRendering && setIconImg && (
         <Group
           key={`custom-set-icon-${iconBoxS}`}
           x={(preModernFaceText ? artRect.x + artRect.width : typeX + typeW) - iconBoxS - setIconPad}
@@ -2028,7 +2045,19 @@ function TextIconsLayer() {
             </Group>
           )
         })()}
-      {supportsPreModernFooterLayout && preModernFooter ? (
+      {activeLayout.variant === 'pre-modern' && classicPrintCredit ? (
+        <Text
+          text={artist?.trim() ? `Illus. ${artist.trim()}` : ''}
+          x={rulesRect.x}
+          y={rulesRect.y + rulesRect.height + metadataFontSize * 0.25}
+          width={rulesRect.width}
+          fontFamily={flavorStack}
+          fontStyle="italic"
+          fontSize={metadataFontSize * 1.2}
+          fill={metadataFill}
+          listening={false}
+        />
+      ) : supportsPreModernFooterLayout && preModernFooter ? (
         <>
           {preModernFooter.hasCollector && preModernFooter.collectorY != null ? (
             <>
@@ -2160,8 +2189,7 @@ function TextIconsLayer() {
       {/* Module 3.7 – Authenticity & Security Mark */}
       {showHologram && supportsHologramSeal && !classicLandPanel &&
         (() => {
-          const canonical = normalizeRarity(rarity)
-          const baseColor = RARITY_COLORS[canonical] ?? '#FFFFFF'
+          const baseColor = useModernPrintText ? '#c9c7bf' : RARITY_COLORS[printedRarity] ?? '#FFFFFF'
           const battleHolo = battleLayout ? getBattleHologramRect() : null
           const centerX = battleHolo
             ? battleHolo.x + battleHolo.width / 2

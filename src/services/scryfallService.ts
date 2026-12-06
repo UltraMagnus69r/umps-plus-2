@@ -214,6 +214,7 @@ export type ScryfallCardFields = {
   full_art: boolean
   border_color: string | null
   frame_effects: readonly string[]
+  adventure_spell?: { name: string; manaCost: string; typeLine: string; rules: string }
   inferred_layout: LayoutId
 }
 
@@ -260,7 +261,8 @@ function mapRawCardToFields(card: ScryfallRawCard): ScryfallCardFields {
   const setNormalized = setRaw != null ? setRaw.trim().toLowerCase() : null
   const layoutHints = readScryfallLayoutHints(card)
   const inferredLayout = inferScryfallLayoutId(layoutHints)
-  const face = pickImportFace(card, inferredLayout)
+  const adventure = card.layout === 'adventure' ? card.card_faces?.[1] : undefined
+  const face = adventure ? card.card_faces?.[0] ?? null : pickImportFace(card, inferredLayout)
   const faceName = face?.name != null ? toStr(face.name) : null
   const typeLine =
     (face?.type_line != null ? toStr(face.type_line) : null) ??
@@ -322,6 +324,12 @@ function mapRawCardToFields(card: ScryfallRawCard): ScryfallCardFields {
     full_art: faceHints.full_art,
     border_color: faceHints.border_color,
     frame_effects: faceHints.frame_effects,
+    adventure_spell: adventure ? {
+      name: adventure.name ?? '',
+      manaCost: adventure.mana_cost ?? '',
+      typeLine: adventure.type_line ?? '',
+      rules: adventure.oracle_text ?? '',
+    } : undefined,
     inferred_layout: faceInferred,
   }
 }

@@ -228,6 +228,9 @@ export interface CardData {
   /** Land / Standard + Borderless: stable id for bundled panel in `public/land-panels` (not a filesystem path). */
   landSecondaryPanelId: string
   classicBasicLand: boolean
+  modernPrintText: boolean
+  classicPrintCredit: boolean
+  hideExpansionSymbol: boolean
   /** Spell / Pre-Modern: bundled parchment panel id in `public/spell-panels`. */
   spellTextBoxId: string
   /** Standard / Land Pre-Modern: bundled rules text box background in `public/premodern-rules-textbox`. */
@@ -1160,6 +1163,9 @@ export const defaultCardData: CardData = {
   artImage: '',
   landSecondaryPanelId: '',
   classicBasicLand: false,
+  modernPrintText: false,
+  classicPrintCredit: false,
+  hideExpansionSymbol: false,
   spellTextBoxId: 'white',
   preModernRulesTextBoxId: 'white',
   crownAssetId: '',
@@ -1418,6 +1424,9 @@ function normalizeSnapshot(s: Snapshot): Snapshot {
     colorIdentity,
     layout,
     classicBasicLand: anyS?.classicBasicLand === true,
+    modernPrintText: anyS?.modernPrintText === true,
+    classicPrintCredit: anyS?.classicPrintCredit === true,
+    hideExpansionSymbol: anyS?.hideExpansionSymbol === true,
     landFullArtManaCircleKey: normalizeLandFullArtManaCircleKey(anyS?.landFullArtManaCircleKey),
     spellTextBoxId: normalizeSpellTextBoxId(anyS?.spellTextBoxId),
     preModernRulesTextBoxId: normalizePreModernRulesTextBoxId(anyS?.preModernRulesTextBoxId),
@@ -2096,6 +2105,16 @@ colorBlendDirection: 'vertical',
                   : null),
             }
 
+            if (data.adventure_spell) {
+              const spell = data.adventure_spell
+              cardData = {
+                ...cardData,
+                preparedSpellName: spell.name,
+                preparedSpellManaCost: normalizeStoreManaCost(spell.manaCost),
+                preparedSpellType: spell.typeLine,
+                preparedSpellText: normalizeStoreRulesText(spell.rules),
+              }
+            }
             const systemResult = applySystemUpdateToCardData(cardData, dirty, mapped)
             cardData = { ...systemResult.cardData, clonedCardImage: '' }
             shouldRefitArt = systemResult.shouldRefitArt

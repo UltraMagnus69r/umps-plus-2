@@ -96,6 +96,7 @@ async function withScryfallSetSymbolOutline(img: HTMLImageElement, fillHex: stri
  * Skipped when the user has uploaded a custom set icon (`setIconImage`).
  */
 function SetSymbolLayer() {
+  const hideExpansionSymbol = useCardStore((s) => s.cardData.hideExpansionSymbol)
   const { setCode, rarity, setIconImage, iconScale, currentLayout, activeLayout } = useCardStore(
     (s) => ({
       setCode: s.cardData.set,
@@ -204,7 +205,7 @@ function SetSymbolLayer() {
     }
   }, [setCode, setIconImage, fill])
 
-  if (!symImg) return null
+  if (!symImg || (activeLayout.variant === 'pre-modern' && hideExpansionSymbol)) return null
 
   const nw = symImg.naturalWidth || 1
   const nh = symImg.naturalHeight || 1

@@ -979,7 +979,7 @@ function buildSagaCreatureContract(): LayoutContract {
 }
 
 /** Prepared Creatures — Standard Modern top + split rules / mini-spell chrome. */
-function buildPreparedModernContract(): LayoutContract {
+function buildPreparedModernContract(variant: 'modern' | 'adventure' = 'modern'): LayoutContract {
   const modern = buildStandardModernContract()
   const preparedRules = getPreparedRulesRect()
   const pt = modern.regions.lowerRight
@@ -992,7 +992,7 @@ function buildPreparedModernContract(): LayoutContract {
     : undefined
   return normalizeLayoutContract({
     ...modern,
-    id: { family: 'prepared', variant: 'modern' },
+    id: { family: 'prepared', variant },
     regions: {
       ...modern.regions,
       rulesText: pxRectToNormalizedRect(preparedRules),
@@ -1194,6 +1194,7 @@ const rawContracts: readonly LayoutContract[] = [
   buildSagaCreatureContract(),
   buildBattleModernContract(),
   buildPreparedModernContract(),
+  buildPreparedModernContract('adventure'),
   ...PKMN_FRAME_OPTIONS.map((o) => buildPkmnContract(o.id)),
   ...SPACE_GOTHIC_FRAME_OPTIONS.map((o) => buildSpaceGothicContract(o.id)),
 ]

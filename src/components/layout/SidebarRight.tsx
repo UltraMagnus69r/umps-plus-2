@@ -23,6 +23,7 @@ import {
 import { shouldDefaultWhiteInnerBorder as computeShouldDefaultWhiteInnerBorder } from '../../authority/textBackgroundContrastAuthority'
 import type { ColorBlendDirection } from '../../store/useCardStore'
 import {
+  averageHexColors,
   COLOR_IDENTITY_PIP_CHIP,
   mergeAutoColorIdentityPips,
 } from '../../authority/colorAuthority'
@@ -293,6 +294,9 @@ const activeLayoutCapabilities = useMemo(
   const cardTypeLine = useCardStore((s) => s.cardData.typeLine)
   const cardName = useCardStore((s) => s.cardData.name)
   const manaCost = useCardStore((s) => s.cardData.manaCost)
+  const classicPrintCredit = useCardStore((s) => s.cardData.classicPrintCredit)
+  const hideExpansionSymbol = useCardStore((s) => s.cardData.hideExpansionSymbol)
+  const modernPrintText = useCardStore((s) => s.cardData.modernPrintText)
   const classicBasicLand = useCardStore((s) => s.cardData.classicBasicLand)
   const landFullArtManaCircleKey = useCardStore((s) => s.cardData.landFullArtManaCircleKey)
 
@@ -558,6 +562,87 @@ const activeLayoutCapabilities = useMemo(
           commitState()
         }}
       />
+      {activeLayout.variant === 'modern' &&
+        (activeLayout.family === 'standard' || activeLayout.family === 'spell') && (
+          <div className="space-y-2">
+            <button
+              type="button"
+              className="ui-focus-ring rounded-lg border px-3 py-2 text-sm"
+              onClick={() => {
+                setField('nameBarShape', 'rounded')
+                setField('typeBarShape', 'rounded')
+                setField('ptBarShape', 'rounded')
+                const palette = {
+                  W: ['#e8dfc3', '#f4ebd6'],
+                  U: ['#acbfd1', '#dbe6ed'],
+                  B: ['#b4aab5', '#e1dbe2'],
+                  R: ['#d2a39c', '#eed8ce'],
+                  G: ['#a7c0ae', '#dae8d9'],
+                }
+                const colors = mergedColorIdentityPips.map((pip) => palette[pip])
+                const plate = colors.length ? averageHexColors(colors.map(([ink]) => ink)) : '#bfc2c3'
+                const rules = colors.length ? averageHexColors(colors.map(([, paper]) => paper)) : '#e2e1db'
+                setField('nameBoxColor', plate)
+                setField('typeLineBoxColor', plate)
+                setField('ptBoxColor', plate)
+                setField('rulesTextBoxColor', rules)
+                setField('nameBoxGradientEnabled', false)
+                setField('typeLineBoxGradientEnabled', false)
+                setField('rulesTextBoxGradientEnabled', false)
+                setField('ptBoxGradientEnabled', false)
+                setField('modernPrintText', true)
+                commitState()
+              }}
+            >
+              Apply modern print style
+            </button>
+            <SwitchRow
+              label="Print-style text and seal"
+              ariaLabel="Print-style text and seal"
+              checked={modernPrintText}
+              onToggle={() => {
+                setField('modernPrintText', !modernPrintText)
+                commitState()
+              }}
+            />
+          </div>
+        )}
+      {activeLayout.variant === 'pre-modern' && (
+        <div className="space-y-2">
+          <button
+            type="button"
+            className="ui-focus-ring rounded-lg border px-3 py-2 text-sm"
+            onClick={() => {
+              setField('classicPrintCredit', true)
+              setField('hideExpansionSymbol', true)
+              setField('outerBorderColor', 'white')
+              setField('rulesTextBoxGradientEnabled', true)
+              setField('rulesTextBoxGradientSaturation', 55)
+              commitState()
+            }}
+          >
+            Apply classic white-border print style
+          </button>
+          <SwitchRow
+            label="Classic artist credit"
+            ariaLabel="Classic artist credit"
+            checked={classicPrintCredit}
+            onToggle={() => {
+              setField('classicPrintCredit', !classicPrintCredit)
+              commitState()
+            }}
+          />
+          <SwitchRow
+            label="Hide expansion symbol"
+            ariaLabel="Hide expansion symbol"
+            checked={hideExpansionSymbol}
+            onToggle={() => {
+              setField('hideExpansionSymbol', !hideExpansionSymbol)
+              commitState()
+            }}
+          />
+        </div>
+      )}
       {supportsClassicBasicLand(activeLayout) && (
         <SwitchRow
           label="Classic basic land symbol"
