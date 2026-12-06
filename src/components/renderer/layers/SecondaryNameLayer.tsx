@@ -1,5 +1,6 @@
+import Konva from 'konva'
 import { memo } from 'react'
-import { Group, Layer, Rect, Text } from 'react-konva'
+import { Group, Layer, Line, Rect, Text } from 'react-konva'
 import { shallow } from 'zustand/shallow'
 import {
   getActiveLayoutArtRectFromState,
@@ -37,6 +38,7 @@ function SecondaryNameLayer() {
     secondaryNameAlign,
     secondaryNameLightText,
     secondaryNamePlate,
+    secondaryNameAttachedPlate,
   } = useCardStore(
     (s) => ({
       currentLayout: s.currentLayout,
@@ -47,6 +49,7 @@ function SecondaryNameLayer() {
       secondaryNameTypography: s.cardData.secondaryNameTypography,
       secondaryNameAlign: s.cardData.secondaryNameAlign,
       secondaryNameLightText: s.cardData.secondaryNameLightText,
+      secondaryNameAttachedPlate: s.cardData.secondaryNameAttachedPlate,
       secondaryNamePlate: s.cardData.secondaryNamePlate,
     }),
     shallow,
@@ -89,12 +92,34 @@ function SecondaryNameLayer() {
   const textInk = resolveTypographyInkColor(secondaryNameTypography, secondaryNameLightText ? '#fff' : '#111')
   const contrast = resolveReadableInkOnPanel(textInk)
   const plateFill = secondaryNameTypography.colorManual ? contrast : secondaryNameLightText ? '#171b1a' : '#faf6e9'
-  const plateWidth = seat.width * 0.62
+  const hasPlate = secondaryNamePlate || secondaryNameAttachedPlate
+  const measuredWidth = secondaryNameAttachedPlate
+    ? new Konva.Text({ text: secondaryName, fontFamily: fontStack, fontStyle, fontSize }).getTextWidth()
+    : 0
+  const plateWidth = secondaryNameAttachedPlate
+    ? Math.min(seat.width * 0.83, Math.max(seat.width * 0.25, measuredWidth + fontSize * 1.6))
+    : seat.width * 0.62
+  if (secondaryNameAttachedPlate && activeLayout.family !== 'space-gothic') {
+    seat.y -= Math.min(8, seat.y - artR.y)
+  }
   const plateX = seat.x + (seat.width - plateWidth) / 2
   const platePadding = Math.min(18, plateWidth * 0.12)
+  const neckWidth = Math.min(plateWidth * 0.66, seat.width * 0.35)
+  const neckX = plateX + (plateWidth - neckWidth) / 2
+  const neckY = nameBarRect.y + nameBarRect.height
+  const plateStroke = activeLayout.family === 'space-gothic' ? '#b3975c' : textInk
 
   return (
     <Layer listening={false}>
+      {secondaryNameAttachedPlate && seat.y > neckY && (
+        <Line
+          points={[neckX, neckY, neckX, seat.y, neckX + neckWidth, seat.y, neckX + neckWidth, neckY]}
+          fill={plateFill}
+          stroke={plateStroke}
+          strokeWidth={3}
+          closed
+        />
+      )}
       <Group
         listening={false}
         clipX={artR.x}
@@ -102,7 +127,17 @@ function SecondaryNameLayer() {
         clipWidth={artR.width}
         clipHeight={artR.height}
       >
-        {secondaryNamePlate && (
+        {secondaryNameAttachedPlate ? (
+          <Line
+            x={plateX}
+            y={seat.y}
+            points={[0, 0, plateWidth, 0, plateWidth - 20, seat.height, 20, seat.height]}
+            closed
+            fill={plateFill}
+            stroke={plateStroke}
+            strokeWidth={3}
+          />
+        ) : secondaryNamePlate && (
           <Rect
             x={plateX}
             y={seat.y}
@@ -116,25 +151,25 @@ function SecondaryNameLayer() {
         )}
         <Text
           text={secondaryName}
-          x={secondaryNamePlate ? plateX + platePadding : seat.x}
+          x={hasPlate ? plateX + platePadding : seat.x}
           y={seat.y}
-          width={secondaryNamePlate ? plateWidth - platePadding * 2 : seat.width}
+          width={hasPlate ? plateWidth - platePadding * 2 : seat.width}
           height={seat.height}
           fontFamily={fontStack}
           fontStyle={fontStyle}
           fontSize={fontSize}
-          align={secondaryNamePlate ? 'center' : align}
-          wrap={secondaryNamePlate ? 'none' : 'word'}
-          ellipsis={secondaryNamePlate}
+          align={hasPlate ? 'center' : align}
+          wrap={hasPlate ? 'none' : 'word'}
+          ellipsis={hasPlate}
           fill={textInk}
           stroke={contrast}
-          strokeWidth={secondaryNamePlate ? 0 : 2}
+          strokeWidth={hasPlate ? 0 : 2}
           shadowColor={contrast}
-          shadowEnabled={!secondaryNamePlate}
+          shadowEnabled={!hasPlate}
           shadowBlur={4}
           shadowOffset={TEXT_SHADOW_OFFSET}
           listening={false}
-          verticalAlign={secondaryNamePlate ? 'middle' : 'top'}
+          verticalAlign={hasPlate ? 'middle' : 'top'}
         />
       </Group>
     </Layer>

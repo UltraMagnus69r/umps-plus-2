@@ -16,7 +16,9 @@ export type CrownOption = {
 export const DEFAULT_CROWN_ID = ''
 
 export const CROWN_OPTIONS: readonly CrownOption[] = [
-  { id: '', label: 'None', file: '' },
+  { id: '', label: 'Off', file: '' },
+  { id: 'auto-legendary', label: 'Auto Legendary', file: '' },
+  { id: 'integrated', label: 'Integrated flourish', file: '' },
   {
     id: 'white',
     label: 'White',

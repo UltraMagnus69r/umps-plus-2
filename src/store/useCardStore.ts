@@ -201,6 +201,7 @@ export interface CardData {
   /** When false: black text, white stroke, white shadow. When true: white text, black stroke, black shadow. */
   secondaryNameLightText: boolean
   secondaryNamePlate: boolean
+  secondaryNameAttachedPlate: boolean
   manaCost: string
   /** Mana picker insert mode only — does not change how existing tokens render. */
   manaSymbolSet: 'classic' | 'legacy' | 'alternate' | 'custom'
@@ -1138,6 +1139,7 @@ export const defaultCardData: CardData = {
   secondaryNameAlign: 'left',
   secondaryNameLightText: true,
   secondaryNamePlate: false,
+  secondaryNameAttachedPlate: false,
   manaCost: '',
   manaSymbolSet: 'classic',
   typeLine: '',
@@ -1443,6 +1445,7 @@ function normalizeSnapshot(s: Snapshot): Snapshot {
     secondaryNameFontSize: normalizeSecondaryNameFontSize(anyS?.secondaryNameFontSize),
     secondaryNameAlign: normalizeSecondaryNameAlign(anyS?.secondaryNameAlign),
     secondaryNamePlate: anyS?.secondaryNamePlate === true,
+    secondaryNameAttachedPlate: anyS?.secondaryNameAttachedPlate === true,
     theme: 'googled',
     startingLoyalty: normalizeStartingLoyalty(anyS?.startingLoyalty),
     planeswalkerStaticText: String(anyS?.planeswalkerStaticText ?? defaultCardData.planeswalkerStaticText),

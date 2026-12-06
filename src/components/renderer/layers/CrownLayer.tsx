@@ -1,5 +1,5 @@
 import { memo, useEffect, useMemo, useState } from 'react'
-import { Image, Layer } from 'react-konva'
+import { Image, Layer, Path } from 'react-konva'
 import { shallow } from 'zustand/shallow'
 import {
   resolveCrownDrawRect,
@@ -122,6 +122,7 @@ function loadImage(url: string): Promise<HTMLImageElement> {
  */
 function CrownLayer() {
   const {
+    typeLine,
     crownAssetId,
     crownColor,
     crownShadowEnabled,
@@ -132,6 +133,7 @@ function CrownLayer() {
     nameBarShape,
   } = useCardStore(
     (s) => ({
+      typeLine: s.cardData.typeLine,
       crownAssetId: (s.creatorStylePreview.crownAssetId ?? s.cardData.crownAssetId),
       crownColor: (s.creatorStylePreview.crownColor ?? s.cardData.crownColor),
       crownShadowEnabled: s.cardData.crownShadowEnabled,
@@ -227,6 +229,26 @@ function CrownLayer() {
     if (!plate || !fillSrc) return null
     return resolveCrownDrawRect(plate, fillSrc.naturalWidth || 1, fillSrc.naturalHeight || 1)
   }, [plate, fillSrc])
+
+  if (plate && (crownAssetId === 'integrated' ||
+      (crownAssetId === 'auto-legendary' && /^legendary\b/i.test(typeLine.trim())))) {
+    const height = plate.h * 0.46
+    return (
+      <Layer listening={false}>
+        <Path
+          x={plate.x + plate.w * 0.08}
+          y={plate.y - height * 0.8}
+          scaleX={plate.w * 0.84 / 100}
+          scaleY={height / 20}
+          data="M 0 19 C 12 17 14 11 25 13 C 35 15 42 10 50 1 C 58 10 65 15 75 13 C 86 11 88 17 100 19 L 100 24 H 0 Z"
+          fill={tintHex}
+          stroke={shadowHex}
+          strokeWidth={3}
+          strokeScaleEnabled={false}
+        />
+      </Layer>
+    )
+  }
 
   if (!assetUrl || !tintedFill || !draw) return null
 
