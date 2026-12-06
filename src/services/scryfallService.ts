@@ -279,7 +279,15 @@ function mapRawCardToFields(card: ScryfallRawCard): ScryfallCardFields {
     type_line: typeLine,
     layout: card.layout,
   })
-  const faceInferred = inferScryfallLayoutId(faceHints)
+  const oracle = String(face?.oracle_text ?? card.oracle_text ?? '').trim()
+  const playAid = /^(Helper Card|Substitute Card|Double-Faced Substitute Card)/i.test(faceName ?? card.name ?? '')
+    ? 'helper-card'
+    : /\bEmblem\b/i.test(typeLine ?? '') || card.layout === 'emblem'
+      ? 'emblem'
+      : /\bToken\b/i.test(typeLine ?? '') || card.layout === 'token'
+        ? !oracle ? 'token-textless' : oracle.length <= 50 ? 'token-short' : 'token'
+        : null
+  const faceInferred: LayoutId = playAid ? { family: 'standard', variant: playAid } : inferScryfallLayoutId(faceHints)
   const imageUris = readPrimaryImageUris(card, face)
   const facePower =
     (face?.power != null ? toStr(face.power) : null) ??

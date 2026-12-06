@@ -518,6 +518,43 @@ function buildLandModernContract(): LayoutContract {
 }
 
 /** Land / Station Land — copy of Land / Modern seating + capabilities. */
+function buildPlayAidContract(
+  variant: 'token' | 'token-short' | 'token-textless' | 'emblem' | 'helper-card',
+): LayoutContract {
+  const base = buildStandardModernContract()
+  const type = layoutRegionToStageRect(base.regions.typeLine)
+  const art = layoutRegionToStageRect(base.regions.art)
+  const rules = layoutRegionToStageRect(base.regions.rulesText)
+  const fullArt = variant === 'token-textless'
+  const short = variant === 'token-short'
+  const helper = variant === 'helper-card'
+  const addedArtHeight = fullArt ? rules.height - 115 : short ? Math.round(rules.height * 0.48) : 0
+  return normalizeLayoutContract({
+    ...base,
+    id: { family: 'standard', variant },
+    regions: {
+      ...base.regions,
+      art: pxRectToNormalizedRect({ ...art, height: helper ? 1 : art.height + addedArtHeight }),
+      typeLine: pxRectToNormalizedRect({ ...type, y: type.y + addedArtHeight }),
+      rulesText: helper
+        ? pxRectToNormalizedRect({ ...rules, y: art.y + 28, height: rules.y + rules.height - art.y - 28 })
+        : pxRectToNormalizedRect({ ...rules, y: rules.y + addedArtHeight, height: rules.height - addedArtHeight }),
+    },
+    capabilities: {
+      ...base.capabilities,
+      supportsPowerToughnessBox: variant === 'token' || fullArt || short,
+      supportsHologramSeal: false,
+      supportsFlavorText: !fullArt && !helper,
+      supportsTypeLineBox: !helper,
+      supportsPreModernTextBoxFrame: false,
+      supportsRulesTextBoxTexture: !fullArt,
+      suppressNameBarManaCostRendering: true,
+      suppressTypeLineTextRendering: helper,
+      suppressRulesTextRendering: fullArt,
+    },
+  })
+}
+
 function buildExtendedArtContract(base: LayoutContract): LayoutContract {
   const art = layoutRegionToStageRect(base.regions.art)
   const margin = BLEED_PX + 20
@@ -1219,6 +1256,11 @@ const rawContracts: readonly LayoutContract[] = [
   buildExtendedArtContract(buildLandModernContract()),
   buildExtendedArtContract(buildSpellStandardContract()),
   buildFramedBasicLandContract(),
+  buildPlayAidContract('token'),
+  buildPlayAidContract('token-short'),
+  buildPlayAidContract('token-textless'),
+  buildPlayAidContract('emblem'),
+  buildPlayAidContract('helper-card'),
   normalizeLayoutContract({ ...buildStandardModernContract(), id: { family: 'standard', variant: 'prototype' } }),
   buildStandardBorderlessContract(),
   buildStandardPreModernContract(),

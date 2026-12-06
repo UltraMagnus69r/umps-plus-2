@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Layer, Rect, Stage } from 'react-konva'
+import { Layer, Line, Rect, Stage } from 'react-konva'
 import type Konva from 'konva'
 import {
   BLEED_PX,
@@ -128,6 +128,9 @@ function KonvaStage({
         currentLayout,
         cardData: { layout: activeLayout },
       }).rulesText)
+    : null
+  const helperRules = activeLayout.variant === 'helper-card'
+    ? layoutRegionToStageRect(getActiveLayoutRegionsFromState({ currentLayout, cardData: { layout: activeLayout } }).rulesText)
     : null
   const showRulesTexture =
     layoutCaps.supportsPlaneswalkerModernV2Layout ||
@@ -353,6 +356,14 @@ function KonvaStage({
                       strokeWidth={4}
                       cornerRadius={8}
                     />
+                  </Layer>
+                )}
+                {helperRules && (
+                  <Layer listening={false}>
+                    {[0.2, 0.36, 0.52, 0.68, 0.84].map((fraction) => {
+                      const y = helperRules.y + helperRules.height * fraction
+                      return <Line key={fraction} points={[helperRules.x + 36, y, helperRules.x + helperRules.width - 36, y]} stroke="#948c80" strokeWidth={2} opacity={0.68} />
+                    })}
                   </Layer>
                 )}
                 {/* Battle: type plate above rules parchment for clean MotM transition. */}

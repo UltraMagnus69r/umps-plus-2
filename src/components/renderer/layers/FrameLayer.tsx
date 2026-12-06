@@ -493,7 +493,7 @@ function FrameLayer() {
           fill="#bfbfbf"
         />
       )}
-      {!borderlessLike && !staticPngFrame && !battleInnerBorderArt && (
+      {!borderlessLike && !staticPngFrame && !battleInnerBorderArt && activeLayout.variant !== 'helper-card' && (
         <Shape
           x={artFrameX}
           y={artFrameY}
