@@ -1,7 +1,6 @@
 import { Link } from 'react-router-dom'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Check, ChevronLeft, ChevronRight, CloudDownload, FileImage, ImagePlus, Plus } from 'lucide-react'
-import { normalizeRequestedLayoutSwitch } from '../../authority/layoutRegistry'
 import { isCardEffectivelyEmptyForGuidance } from '../../authority/guidanceAuthority'
 import {
   shouldShowCrownArmorSelectors,
@@ -11,7 +10,6 @@ import {
   shouldShowTypeLineSection,
 } from '../../authority/progressiveDisclosureAuthority'
 import { migrateDesignPayload, useCardStore } from '../../store/useCardStore'
-import LayoutThumbnailPicker from './LayoutThumbnailPicker'
 import SidebarLeft from './SidebarLeft'
 import SidebarRight from './SidebarRight'
 import StudioCanvas from './StudioCanvas'
@@ -202,15 +200,7 @@ export default function CreatorStudio({
     onProgress({ ...progress, step: next, reached: Math.max(reached, next) })
   }
 
-  function chooseLayout(next: typeof layout) {
-    const state = useCardStore.getState()
-    const normalized = normalizeRequestedLayoutSwitch(state.cardData.layout, next)
-    clearCreatorPreview()
-    if (state.cardData.layout.family === normalized.family && state.cardData.layout.variant === normalized.variant) return
-    state.setLayout(normalized)
-    state.commitState()
-    onProgress({ ...progress, reached: Math.min(reached, 1) })
-  }
+
 
   function newCard() {
     useCardStore.getState().resetCard()
@@ -244,7 +234,7 @@ export default function CreatorStudio({
             else delete editorButtons.current[id]
           }}
           onClick={() => setEditorGroup(id)}>
-          {label}<ChevronRight size={16} aria-hidden="true" />
+          {id === 'rules' && (layout.variant === 'station-artifact' || layout.variant === 'station-land') ? 'Station Ability & Rules' : label}<ChevronRight size={16} aria-hidden="true" />
         </button>
       ))}
     </div>
@@ -316,15 +306,8 @@ export default function CreatorStudio({
           {step > 0 && (step !== FINAL_STEP || editorGroup) && (
             <div className="creator-style-workspace">
               {!editorGroup && editorMenu}
-              {editorGroup === 'frame' && <>
-                <p className="creator-hint">Hover or focus to preview. Select to apply.</p>
-                <LayoutThumbnailPicker layout={layout}
-                  onSelectFamily={(family) => chooseLayout({ ...layout, family })}
-                  onSelectVariant={(variant) => chooseLayout({ ...layout, variant })}
-                  onPreview={(next) => useCardStore.setState({
-                    creatorLayoutPreview: next ? normalizeRequestedLayoutSwitch(layout, next) : null,
-                  })} />
-              </>}
+              {editorGroup === 'frame' &&
+                <SidebarRight inspectorSegment="look" creatorSections={['layout']} onCreatorLayoutChanged={() => onProgress({ ...progress, reached: Math.min(reached, 1) })} />}
               {styleIdentityGroup && <SidebarRight key={editorGroup} inspectorSegment="look"
                 creatorSections={['identity']} creatorIdentityGroup={styleIdentityGroup} />}
               {editorGroup === 'frame-options' && <SidebarRight inspectorSegment="look" creatorSections={['frame-options']} />}

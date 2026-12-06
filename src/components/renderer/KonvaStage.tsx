@@ -105,6 +105,7 @@ function KonvaStage({
   const currentLayout = useCardStore((s) => s.currentLayout)
   const clonedCardImage = useCardStore((s) => s.cardData.clonedCardImage)
   const activeLayout = useCardStore((s) => (s.creatorLayoutPreview ?? s.cardData.layout) as LayoutId)
+  const modernPrintText = useCardStore((s) => s.cardData.modernPrintText)
   const borderlessRulesBacking = useCardStore((s) => s.cardData.borderlessRulesBacking)
   const borderlessRulesOpacity = useCardStore((s) => s.cardData.borderlessRulesOpacity)
   const crownAssetId = useCardStore((s) => (s.creatorStylePreview.crownAssetId ?? s.cardData.crownAssetId))
@@ -134,7 +135,10 @@ function KonvaStage({
     : null
   const helperFrontName = useCardStore((s) => activeLayout.variant === 'helper-card' ? s.cardData.name : '')
   const helperReverseName = useCardStore((s) => activeLayout.variant === 'helper-card' ? s.cardData.secondaryName : '')
-  const showRulesTexture =
+  const usePrintRulesPanel = modernPrintText && activeLayout.variant === 'modern' &&
+    (activeLayout.family === 'standard' || activeLayout.family === 'spell') &&
+    layoutCaps.supportsRulesTextBoxTexture
+  const showRulesTexture = usePrintRulesPanel ||
     layoutCaps.supportsPlaneswalkerModernV2Layout ||
     (layoutCaps.supportsRulesTextBoxTexture && !layoutCaps.supportsPreModernTextBoxFrame)
   const showBundledRulesPanel =
@@ -347,7 +351,7 @@ function KonvaStage({
                 {layoutCaps.supportsNamePlateBox ? <NamePlateLayer /> : null}
                 {showRulesTexture && !translucentRules ? <RulesTextBoxTextureLayer /> : null}
                 {layoutCaps.supportsSpellTextBoxPanel ? <SpellTextBoxLayer /> : null}
-                {showBundledRulesPanel && !translucentRules ? <PreModernRulesTextBoxLayer /> : null}
+                {showBundledRulesPanel && !translucentRules && !usePrintRulesPanel ? <PreModernRulesTextBoxLayer /> : null}
                 {translucentRulesRect && (
                   <Layer listening={false}>
                     <Rect

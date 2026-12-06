@@ -61,6 +61,7 @@ import {
   DEFAULT_PANEL_FROST_OPACITY,
   normalizePanelFrostEnabled,
   normalizePanelFrostOpacity,
+  sanitizeCrownBackground,
   sanitizePanelBackground,
   type PanelBackgroundPreview,
 } from '../authority/panelBackgroundAuthority'
@@ -249,6 +250,7 @@ export interface CardData {
   preModernRulesTextBoxId: string
   /** Modern / Borderless: Crown asset id from `public/assets/crowns` (Showcase nameplate flourish). */
   crownAssetId: string
+  crownBackground: string
   /** Land-tint preset for crown fill / default shadow (`custom` = free pickers). */
   crownTintPreset: CrownTintPresetId
   /** Crown fill multiply tint (#RRGGBB). */
@@ -1102,7 +1104,7 @@ setManualUseTwoColors: (enabled: boolean) => void
   markDesignSaved: () => void
   /** Module 5.3 — full default card, preview-first layout, field dirty cleared; bumps UI epoch. */
   resetCard: () => void
-  setPairedFaceKind: (kind: PairedCardKind) => void
+  setPairedFaceKind: (kind: PairedCardKind | null) => void
   editOtherFace: () => void
   /** @deprecated Prefer `resetCard`; identical behavior. */
   resetCardData: () => void
@@ -1198,6 +1200,7 @@ export const defaultCardData: CardData = {
   spellTextBoxId: 'white',
   preModernRulesTextBoxId: 'white',
   crownAssetId: '',
+  crownBackground: '',
   crownTintPreset: DEFAULT_CROWN_TINT_PRESET,
   crownColor: DEFAULT_CROWN_COLOR,
   crownShadowEnabled: true,
@@ -1386,6 +1389,7 @@ function normalizeSnapshot(s: Snapshot, allowPair = true): Snapshot {
         ? anyS.rulesTextBoxTextureOpacity
         : defaultCardData.rulesTextBoxTextureOpacity,
     rulesTextBoxColor: sanitizePanelBackground(anyS?.rulesTextBoxColor, defaultCardData.rulesTextBoxColor),
+    crownBackground: sanitizeCrownBackground(anyS?.crownBackground),
     nameBoxColor: sanitizePanelBackground(anyS?.nameBoxColor, defaultCardData.nameBoxColor),
     typeLineBoxColor: sanitizePanelBackground(anyS?.typeLineBoxColor, defaultCardData.typeLineBoxColor),
     nameBarShape: normalizeNameplateBoxShape(anyS?.nameBarShape),
@@ -1918,6 +1922,7 @@ colorBlendDirection: 'vertical',
               next[key] = /^#[0-9a-f]*$/i.test(v) && v.length >= 1 ? v : prevSnap[key]
             }
           }
+          if (key === 'crownBackground') next.crownBackground = sanitizeCrownBackground(value)
           if (key === 'customWatermarkDataUrl') {
             next.customWatermarkDataUrl = String(value ?? '')
           }
@@ -3108,6 +3113,12 @@ setManualUseTwoColors: (enabled) =>
 
       setPairedFaceKind: (kind) => {
         const { cardData } = get()
+        if (!kind) {
+          if (!cardData.pairedFace) return
+          set({ cardData: { ...cardData, pairedFace: undefined } })
+          get().commitState()
+          return
+        }
         const pairedFace = cardData.pairedFace ?? {
           kind,
           side: 'front' as const,

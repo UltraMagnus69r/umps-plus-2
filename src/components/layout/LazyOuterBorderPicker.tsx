@@ -3,12 +3,13 @@
  * until a Style section that needs the picker is opened.
  */
 import { lazy, Suspense } from 'react'
+import type { PanelBackgroundField } from '../../authority/panelBackgroundAuthority'
 import { UI_TEXT_HELP_COMPACT } from '../../authority/typographyAuthority'
 
 const OuterBorderPicker = lazy(() => import('./OuterBorderPicker'))
 
 type LazyOuterBorderPickerProps = {
-  field?: 'outerBorderColor' | 'innerBorderBackground' | 'nameBoxColor' | 'typeLineBoxColor' | 'rulesTextBoxColor' | 'ptBoxColor'
+  field?: 'outerBorderColor' | 'innerBorderBackground' | PanelBackgroundField
   identityOption?: { value: string; label: string }
   buttonLabel?: string
   sectionIds?: readonly string[]

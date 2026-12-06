@@ -1,8 +1,9 @@
 import { memo, useEffect, useMemo, useState } from 'react'
-import { Image, Layer, Path } from 'react-konva'
+import { Image, Layer, Shape } from 'react-konva'
 import { shallow } from 'zustand/shallow'
 import {
-  resolveCrownDrawRect,
+  CROWN_ASSET_OPAQUE,
+  CROWN_ASSET_SLOT,
   resolveCrownNamePlateOuter,
   shouldRenderNameplateCrown,
 } from '../../../authority/crownLayoutAuthority'
@@ -13,7 +14,10 @@ import {
   resolveCrownPublicUrl,
   resolveCrownShadowPublicUrl,
 } from '../../../data/crownOptions'
-import { useCardStore } from '../../../store/useCardStore'
+import { createBoxPanelInnerFillStyle } from '../../../authority/boxPanelFillAuthority'
+import { createPanelTexturePattern, effectivePanelBackground, isUploadedCrownTexture } from '../../../authority/panelBackgroundAuthority'
+import { usePanelBackgroundImage } from '../../../hooks/usePanelBackgroundImage'
+import { resolveProceduralIdentity, useCardStore } from '../../../store/useCardStore'
 
 function parseHexRgb(hex: string): { r: number; g: number; b: number } | null {
   const m = /^#([0-9a-f]{6})$/i.exec(hex.trim())
@@ -123,6 +127,7 @@ function loadImage(url: string): Promise<HTMLImageElement> {
 function CrownLayer() {
   const {
     typeLine,
+    manaCost,
     crownAssetId,
     crownColor,
     crownShadowEnabled,
@@ -131,9 +136,14 @@ function CrownLayer() {
     activeLayout,
     bezierPlateEnabled,
     nameBarShape,
+    background,
+    frostEnabled,
+    frostOpacity,
+    strokeColor,
   } = useCardStore(
     (s) => ({
       typeLine: s.cardData.typeLine,
+      manaCost: s.cardData.manaCost,
       crownAssetId: (s.creatorStylePreview.crownAssetId ?? s.cardData.crownAssetId),
       crownColor: (s.creatorStylePreview.crownColor ?? s.cardData.crownColor),
       crownShadowEnabled: s.cardData.crownShadowEnabled,
@@ -142,6 +152,14 @@ function CrownLayer() {
       activeLayout: (s.creatorLayoutPreview ?? s.cardData.layout) as LayoutId,
       bezierPlateEnabled: s.cardData.bezierPlateEnabled,
       nameBarShape: s.cardData.nameBarShape as NameplateBoxShape,
+      background: effectivePanelBackground('crownBackground', s.cardData.crownBackground, s.panelBackgroundPreview),
+      frostEnabled: s.cardData.panelFrostEnabled,
+      frostOpacity: s.cardData.panelFrostOpacity,
+      strokeColor: resolveProceduralIdentity(
+        s.cardData.typeLine, s.cardData.colorIdentity, s.cardData.name,
+        s.cardData.manaCost, s.autoColorEnabled, s.manualColorKey, s.manualColorHex1,
+        s.manualColorHex2, s.manualColorHex3, s.manualColorHex4, s.manualColorHex5, s.manualColorCount,
+      ).stroke,
     }),
     shallow,
   )
@@ -225,32 +243,38 @@ function CrownLayer() {
     [enabled, activeLayout, currentLayout, bezierPlateEnabled, nameBarShape],
   )
 
-  const draw = useMemo(() => {
-    if (!plate || !fillSrc) return null
-    return resolveCrownDrawRect(plate, fillSrc.naturalWidth || 1, fillSrc.naturalHeight || 1)
-  }, [plate, fillSrc])
+  const texture = usePanelBackgroundImage(background)
+  if (!plate || (crownAssetId === 'auto-legendary' && !/^legendary\b/i.test(typeLine.trim()))) return null
 
-  if (plate && (crownAssetId === 'integrated' ||
-      (crownAssetId === 'auto-legendary' && /^legendary\b/i.test(typeLine.trim())))) {
-    const height = plate.h * 0.46
-    return (
-      <Layer listening={false}>
-        <Path
-          x={plate.x + plate.w * 0.08}
-          y={plate.y - height * 0.8}
-          scaleX={plate.w * 0.84 / 100}
-          scaleY={height / 20}
-          data="M 0 19 C 12 17 14 11 25 13 C 35 15 42 10 50 1 C 58 10 65 15 75 13 C 86 11 88 17 100 19 L 100 24 H 0 Z"
-          fill={tintHex}
-          stroke={shadowHex}
-          strokeWidth={3}
-          strokeScaleEnabled={false}
-        />
-      </Layer>
-    )
+  const inkByMana: Record<string, string> = { W: '#b8ab8a', U: '#54718a', B: '#746c77', R: '#9d594f', G: '#637b5d' }
+  const pip = /\{([WUBRG])\}/i.exec(manaCost)?.[1]?.toUpperCase() ?? ''
+  const fill = crownAssetId === 'auto-legendary' && tintHex === '#efc263'
+    ? inkByMana[pip] ?? '#777079' : tintHex
+  const strokeRgb = parseHexRgb(strokeColor)
+  const line = strokeRgb
+    ? `rgb(${Math.round(strokeRgb.r * 0.60)},${Math.round(strokeRgb.g * 0.60)},${Math.round(strokeRgb.b * 0.60)})`
+    : strokeColor
+  const overhang = plate.w * 0.027
+  const rise = plate.h * 0.54
+  const outer = {
+    x: plate.x - overhang,
+    y: plate.y - rise,
+    w: plate.w + overhang * 2,
+    h: plate.h + rise + plate.h * 0.10,
   }
-
-  if (!assetUrl || !tintedFill || !draw) return null
+  const showAsset = Boolean(tintedFill && !background)
+  const crop = {
+    x: CROWN_ASSET_OPAQUE.x,
+    y: CROWN_ASSET_OPAQUE.y,
+    width: CROWN_ASSET_OPAQUE.w,
+    height: CROWN_ASSET_SLOT.y - CROWN_ASSET_OPAQUE.y + 13,
+  }
+  const draw = {
+    x: plate.x + plate.w * 0.018,
+    y: plate.y - plate.h * 0.43,
+    w: plate.w * 0.964,
+    h: plate.h * 0.45,
+  }
 
   // Soft drop offset in stage px — keeps shadow readable under/around the fill.
   const dropY = crownShadowEnabled ? Math.max(3, Math.round(draw.h * 0.014)) : 0
@@ -258,10 +282,36 @@ function CrownLayer() {
 
   return (
     <Layer listening={false}>
-      {tintedShadowDrop ? (
+      <Shape x={outer.x} y={outer.y} listening={false}
+        sceneFunc={(ctx) => {
+          const c = ctx as unknown as CanvasRenderingContext2D
+          const design = new Path2D('M 1 20 L 3 10 L 5 14 Q 12 17 16 5 Q 22 13 29 11 L 42 8 L 41 5 L 45 6 Q 50 -2 58 6 Q 72 16 84 5 L 87 13 Q 92 17 96 10 L 99 20 L 98 37 L 100 53 L 98 65 L 98 91 L 95 99 H 5 L 2 91 L 2 65 L 0 53 L 2 37 Z')
+          const outline = new Path2D()
+          outline.addPath(design, new DOMMatrix().scale(outer.w / 100, outer.h / 100))
+          c.fillStyle = texture && isUploadedCrownTexture(background)
+            ? createPanelTexturePattern(c, outer.w, outer.h, texture, frostEnabled ? frostOpacity : 0)
+            : createBoxPanelInnerFillStyle(c, outer.w, outer.h, background || fill,
+                false, 'vertical', 100, false, texture, Boolean(background && frostEnabled), frostOpacity)
+          c.fill(outline)
+          c.strokeStyle = line
+          c.lineWidth = 6
+          c.lineJoin = 'round'
+          c.stroke(outline)
+          if (crownShadowEnabled && !showAsset) {
+            c.save()
+            c.globalAlpha = 0.24
+            c.strokeStyle = shadowHex
+            c.lineWidth = 10
+            c.stroke(outline)
+            c.restore()
+          }
+        }}
+      />
+      {showAsset && tintedShadowDrop ? (
         <Image
           key={`crown-drop-${crownAssetId}-${shadowHex}`}
           image={tintedShadowDrop}
+          crop={crop}
           x={draw.x + dropX}
           y={draw.y + dropY}
           width={draw.w}
@@ -271,20 +321,23 @@ function CrownLayer() {
           opacity={0.95}
         />
       ) : null}
-      <Image
+      {showAsset && tintedFill && <Image
         key={`crown-fill-${crownAssetId}-${tintHex}`}
         image={tintedFill}
+        crop={crop}
         x={draw.x}
         y={draw.y}
         width={draw.w}
         height={draw.h}
         listening={false}
         imageSmoothingEnabled={true}
-      />
-      {tintedShadowStroke ? (
+        opacity={0.42}
+      />}
+      {showAsset && tintedShadowStroke ? (
         <Image
           key={`crown-stroke-${crownAssetId}-${shadowHex}`}
           image={tintedShadowStroke}
+          crop={crop}
           x={draw.x}
           y={draw.y}
           width={draw.w}

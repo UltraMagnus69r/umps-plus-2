@@ -74,7 +74,6 @@ function StudioCanvas({ onRequestSegment, onRequestImport, creatorPreview = fals
   const editOtherLabel = pairedFace?.side === 'front'
     ? editsSpellHalves ? 'Edit second half' : 'Edit reverse'
     : editsSpellHalves ? 'Edit first half' : 'Edit front'
-  const setPairedFaceKind = useCardStore((s) => s.setPairedFaceKind)
   const editOtherFace = useCardStore((s) => s.editOtherFace)
   const printBackImage = useCardStore((s) => s.cardData.printBackImage)
   const battleBack = useCardStore((s) => isBattleLayout(s.cardData.layout))
@@ -516,24 +515,6 @@ function StudioCanvas({ onRequestSegment, onRequestImport, creatorPreview = fals
                 <RotateCcw className="h-4 w-4" />
                 {pairedFace ? editOtherLabel : flipped ? 'Show front' : 'Flip card'}
               </button>
-              <select
-                aria-label="Card face format"
-                className="studio-empty-cta"
-                value={pairedFace?.kind ?? ''}
-                onChange={(event) => {
-                  const kind = event.target.value
-                  if (kind === 'transform' || kind === 'modal' || kind === 'split' || kind === 'aftermath') {
-                    setFlipped(false)
-                    setPairedFaceKind(kind)
-                  }
-                }}
-              >
-                <option value="" disabled={!!pairedFace}>Add reverse face</option>
-                <option value="transform">Transform</option>
-                <option value="modal">Modal double-faced</option>
-                <option value="split">Split spell</option>
-                <option value="aftermath">Aftermath spell</option>
-              </select>
               {(pairedFace?.kind === 'split' || pairedFace?.kind === 'aftermath') && (
                 <button type="button" className="studio-empty-cta" onClick={() => void openCombinedPreview()}>
                   Preview both halves

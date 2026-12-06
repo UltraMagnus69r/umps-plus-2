@@ -23,7 +23,7 @@ import {
   getActiveLayoutRegionsFromState,
   layoutRegionToStageRect,
 } from './layoutRegistry'
-import type { LayoutId } from './layoutTaxonomy'
+import { isBattleLayout, type LayoutId } from './layoutTaxonomy'
 import { buildModernDummyStageRects } from './modernDummyLayoutAuthority'
 import {
   type NameplateBoxShape,
@@ -114,7 +114,7 @@ export function resolveCrownNamePlateOuter(input: {
   }
 
   // Land full-art mana circle keeps contract outer (no art-column end caps).
-  if (caps.useLandFullArtManaCircle) return base
+  if (caps.useLandFullArtManaCircle || isBattleLayout(input.layout)) return base
 
   let artAperture: { x: number; width: number } | null = null
   if (caps.supportsPlaneswalkerModernV2Layout) {

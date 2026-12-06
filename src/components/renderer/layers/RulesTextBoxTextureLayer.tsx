@@ -27,6 +27,7 @@ const RULES_TEXTURE_NOISE_AMOUNT = 0.08
  * Modern V2: bowed clip matches the rules panel silhouette; FrameLayer owns the base color.
  */
 function RulesTextBoxTextureLayer() {
+  const modernPrintText = useCardStore((s) => s.cardData.modernPrintText)
   const {
     currentLayout,
     activeLayout,
@@ -68,8 +69,10 @@ function RulesTextBoxTextureLayer() {
     cardData: { layout: activeLayout },
   })
   const modernV2Layout = caps.supportsPlaneswalkerModernV2Layout
+  const usePrintRulesPanel = modernPrintText && activeLayout.variant === 'modern' &&
+    (activeLayout.family === 'standard' || activeLayout.family === 'spell')
   const surfaceAllowed =
-    modernV2Layout || (caps.supportsRulesTextBoxTexture && !caps.supportsPreModernTextBoxFrame)
+    modernV2Layout || (caps.supportsRulesTextBoxTexture && (!caps.supportsPreModernTextBoxFrame || usePrintRulesPanel))
   const file = typeof rulesTextBoxTexture === 'string' ? rulesTextBoxTexture.trim() : ''
   const shouldLoadTexture = surfaceAllowed && file.length > 0
 

@@ -1149,7 +1149,7 @@ export default function SidebarLeft({ inspectorSegment, flowStepId = null, creat
 
             {showSection('text') ? (
             <CollapsibleSection
-              title="Rules & Flavor"
+              title={activeLayout.variant === 'station-artifact' || activeLayout.variant === 'station-land' ? 'Station Ability & Rules' : 'Rules & Flavor'}
               icon={<FileText size={16} className="text-neutral-500 dark:text-neutral-400" />}
               open={leftOpenSection === 'text'}
               onToggle={() => toggleLeftSection('text')}
@@ -1261,7 +1261,8 @@ export default function SidebarLeft({ inspectorSegment, flowStepId = null, creat
                 </div>
               )}
               {(activeLayout.variant === 'station-artifact' || activeLayout.variant === 'station-land') && (
-                <div className="space-y-2">
+                <fieldset className="space-y-2 rounded-xl border border-[var(--border-subtle)] p-3">
+                  <legend className="px-1 text-sm font-semibold">Station ability</legend>
                   <FieldRow label="Station charge threshold" layout="stacked">
                     <input
                       aria-label="Station charge threshold"
@@ -1282,8 +1283,8 @@ export default function SidebarLeft({ inspectorSegment, flowStepId = null, creat
                       onChange={(event) => setField('stationConditionText', event.target.value)}
                       onBlur={commitState}
                     />
-                  </FieldRow>
-                </div>
+                </FieldRow>
+              </fieldset>
               )}
               {shouldShowRulesTextEditor(pdInput) ? (
                 <div className="space-y-2 py-1">

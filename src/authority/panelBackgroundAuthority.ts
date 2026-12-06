@@ -10,6 +10,7 @@ export function isPanelTextureBackground(value: string): boolean {
 
 export const PANEL_BACKGROUND_FIELDS = [
   'nameBoxColor',
+  'crownBackground',
   'typeLineBoxColor',
   'rulesTextBoxColor',
   'ptBoxColor',
@@ -38,6 +39,14 @@ export function isPanelBackgroundKey(value: string): boolean {
   if (/^#[0-9a-f]{6}$/i.test(v)) return true
   if (v.startsWith(M15_TEXTURE_VALUE_PREFIX) || v.startsWith(M15_SOLID_VALUE_PREFIX)) return true
   return false
+}
+
+export function isUploadedCrownTexture(raw: unknown): raw is string {
+  return typeof raw === 'string' && /^data:image\/(?:png|jpeg|webp);base64,[a-z0-9+/]+=*$/i.test(raw)
+}
+
+export function sanitizeCrownBackground(raw: unknown): string {
+  return isUploadedCrownTexture(raw) ? raw : sanitizePanelBackground(raw, '')
 }
 
 export function sanitizePanelBackground(raw: unknown, fallback: string): string {

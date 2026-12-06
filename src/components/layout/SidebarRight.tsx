@@ -20,6 +20,7 @@ import { landFullArtManaCircleKeyToBracketToken } from '../../authority/landFull
 import {
   getActiveLayoutCapabilitiesFromState,
   serializeLayoutId,
+  normalizeRequestedLayoutSwitch,
 } from '../../authority/layoutRegistry'
 import { shouldDefaultWhiteInnerBorder as computeShouldDefaultWhiteInnerBorder } from '../../authority/textBackgroundContrastAuthority'
 import type { ColorBlendDirection } from '../../store/useCardStore'
@@ -65,6 +66,8 @@ import SwitchRow from '../ui/SwitchRow'
 import AppearanceThemeControl from '../ui/AppearanceThemeControl'
 import FieldRow from '../ui/FieldRow'
 import ConstraintHint from '../ui/ConstraintHint'
+import CardFaceControls from './CardFaceControls'
+import CrownTextureInput from './CrownTextureInput'
 import LayoutThumbnailPicker from './LayoutThumbnailPicker'
 import { usePersistedUiState } from '../../hooks/usePersistedUiState'
 import { useScrollFieldIntoView } from '../../hooks/useScrollFieldIntoView'
@@ -176,11 +179,12 @@ type SidebarRightProps = {
   /** Active step pill — scopes which menu rows appear (no overlapping editors). */
   flowStepId?: StudioFlowStepId | null
   creatorSections?: readonly string[]
+  onCreatorLayoutChanged?: () => void
   creatorPanelGroup?: 'fills' | 'watermark' | 'reference'
   creatorIdentityGroup?: 'colors' | 'inner-border' | 'outer-border'
 }
 
-export default function SidebarRight({ inspectorSegment, flowStepId = null, creatorSections, creatorIdentityGroup, creatorPanelGroup }: SidebarRightProps) {
+export default function SidebarRight({ inspectorSegment, flowStepId = null, creatorSections, creatorIdentityGroup, creatorPanelGroup, onCreatorLayoutChanged }: SidebarRightProps) {
   const embedded = inspectorSegment != null
   const [collapsed, setCollapsed] = useState(false)
   const [rightOpenStored, setRightOpenStored] = usePersistedUiState<RightOpenStored>(
@@ -555,17 +559,51 @@ const activeLayoutCapabilities = useMemo(
     inline={sectionInline('layout')}
   >
     <div className="space-y-2" onFocusCapture={scrollFieldIntoView}>
+      <CardFaceControls />
       <LayoutThumbnailPicker
         layout={activeLayout}
+        onPreview={creatorSections ? (next) => useCardStore.setState({ creatorLayoutPreview: next ? normalizeRequestedLayoutSwitch(activeLayout, next) : null }) : undefined}
         onSelectFamily={(family) => {
-          setLayout({ family, variant: activeLayout.variant })
+          const next = normalizeRequestedLayoutSwitch(activeLayout, { family, variant: activeLayout.variant })
+          useCardStore.setState({ creatorLayoutPreview: null })
+          if (activeLayout.family === next.family && activeLayout.variant === next.variant) return
+          setLayout(next)
           commitState()
+          onCreatorLayoutChanged?.()
         }}
         onSelectVariant={(variant) => {
+          useCardStore.setState({ creatorLayoutPreview: null })
+          if (activeLayout.variant === variant) return
           setLayout({ family: activeLayout.family, variant })
           commitState()
+          onCreatorLayoutChanged?.()
         }}
       />
+      {shouldShowCrownArmorSelectors({ layout: activeLayout }) && activeLayoutCapabilities.supportsNamePlateBox && (
+        <>
+        <FieldRow label="Nameplate crown" layout="stacked">
+          <StyleOptionPicker creator={!!creatorSections} name="Nameplate crown"
+            value={crownAssetId} options={CROWN_OPTIONS} preview={(id) => ({ crownAssetId: id })}
+            onSelect={(id) => {
+              setField('crownAssetId', id)
+              commitState()
+            }}
+          />
+        </FieldRow>
+        {crownAssetId && (
+          <div className="space-y-2">
+            <LazyOuterBorderPicker field="crownBackground" buttonLabel="Crown Background"
+              sectionIds={['classic']} identityOption={{ value: '', label: 'Use crown color' }} />
+            <CrownTextureInput />
+          </div>
+        )}
+        </>
+      )}
+      {(activeLayout.variant === 'station-artifact' || activeLayout.variant === 'station-land') && (
+        <p className="text-xs text-[var(--text-secondary)]">
+          {creatorSections ? 'Enter the charge threshold and ability under Rules & Stats.' : 'Enter the charge threshold and ability under Content → Rules & Flavor.'}
+        </p>
+      )}
       {activeLayout.family === 'space-gothic' && (
         <FieldRow label="Showcase treatment" layout="stacked">
           <StyleOptionPicker
@@ -609,6 +647,7 @@ const activeLayoutCapabilities = useMemo(
                 setField('typeLineBoxGradientEnabled', false)
                 setField('rulesTextBoxGradientEnabled', false)
                 setField('ptBoxGradientEnabled', false)
+                setField('iconScale', 99)
                 setField('modernPrintText', true)
                 commitState()
               }}
