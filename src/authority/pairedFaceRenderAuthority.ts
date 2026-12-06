@@ -13,3 +13,15 @@ export function isPairedCardKind(value: unknown): value is PairedCardKind {
 export function isCombinedSpell(kind: PairedCardKind | undefined): kind is 'split' | 'aftermath' {
   return kind === 'split' || kind === 'aftermath'
 }
+
+export const TRANSFORM_STYLES = [
+  { id: 'day-night', label: 'Day/Night Transform' },
+  { id: 'standard', label: 'Standard Transform' },
+  { id: 'mtg', label: 'MTG Transform' },
+] as const
+
+export type TransformStyle = (typeof TRANSFORM_STYLES)[number]['id']
+
+export function normalizeTransformStyle(value: unknown): TransformStyle {
+  return TRANSFORM_STYLES.find((style) => style.id === value)?.id ?? 'standard'
+}

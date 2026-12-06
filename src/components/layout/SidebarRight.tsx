@@ -273,6 +273,7 @@ const activeLayoutCapabilities = useMemo(
   const bezierPlateEnabled = useCardStore((s) => s.cardData.bezierPlateEnabled)
   const spellTextBoxId = useCardStore((s) => s.cardData.spellTextBoxId)
   const preModernRulesTextBoxId = useCardStore((s) => s.cardData.preModernRulesTextBoxId)
+  const crownProfile = useCardStore((s) => s.cardData.crownProfile)
   const crownAssetId = useCardStore((s) => s.cardData.crownAssetId)
   const crownTintPreset = useCardStore((s) => s.cardData.crownTintPreset)
   const crownColor = useCardStore((s) => s.cardData.crownColor)
@@ -594,6 +595,21 @@ const activeLayoutCapabilities = useMemo(
           <div className="space-y-2">
             <LazyOuterBorderPicker field="crownBackground" buttonLabel="Crown Background"
               sectionIds={['classic']} identityOption={{ value: '', label: 'Use crown color' }} />
+            <FieldRow label="Crown shape" layout="stacked">
+              <StyleOptionPicker creator={!!creatorSections} name="Crown shape"
+                value={crownProfile}
+                options={[
+                  { id: 'crest', label: 'Low crest' },
+                  { id: 'arch', label: 'Shallow arch' },
+                  { id: 'scalloped', label: 'Scalloped crown' },
+                ]}
+                preview={(id) => ({ crownProfile: id === 'arch' || id === 'scalloped' ? id : 'crest' })}
+                onSelect={(id) => {
+                  setField('crownProfile', id === 'arch' || id === 'scalloped' ? id : 'crest')
+                  commitState()
+                }}
+              />
+            </FieldRow>
             <CrownTextureInput />
           </div>
         )}

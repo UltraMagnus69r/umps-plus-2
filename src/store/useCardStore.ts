@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
 import { normalizeSpaceGothicTreatment, type SpaceGothicTreatment } from '../authority/spaceGothicTreatments'
-import { isCombinedSpell, isPairedCardKind, isPairedFaceRenderFrame, type PairedCardKind } from '../authority/pairedFaceRenderAuthority'
+import { isCombinedSpell, isPairedCardKind, isPairedFaceRenderFrame, normalizeTransformStyle, type PairedCardKind, type TransformStyle } from '../authority/pairedFaceRenderAuthority'
 import type { ScryfallCardFields, ScryfallPrintCandidate } from '../services/scryfallService'
 import {
   mapScryfallWatermarkToPath,
@@ -251,6 +251,7 @@ export interface CardData {
   /** Modern / Borderless: Crown asset id from `public/assets/crowns` (Showcase nameplate flourish). */
   crownAssetId: string
   crownBackground: string
+  crownProfile: 'crest' | 'arch' | 'scalloped'
   /** Land-tint preset for crown fill / default shadow (`custom` = free pickers). */
   crownTintPreset: CrownTintPresetId
   /** Crown fill multiply tint (#RRGGBB). */
@@ -388,6 +389,7 @@ export interface CardData {
    * Flip preview still shows the default illustration back unless this is set later.
    */
   printBackImage?: string
+  transformStyle: TransformStyle
   pairedFace?: {
     kind: PairedCardKind
     side: 'front' | 'reverse'
@@ -1081,7 +1083,7 @@ setManualUseTwoColors: (enabled: boolean) => void
   /** Transient Creator choices used only by the live renderer. */
   creatorLayoutPreview: LayoutId | null
   creatorStylePreview: Partial<Pick<CardData,
-    'spaceGothicTreatment' | 'spellTextBoxId' | 'preModernRulesTextBoxId' | 'crownAssetId' | 'crownColor' | 'crownShadowColor'
+    'spaceGothicTreatment' | 'crownProfile' | 'spellTextBoxId' | 'preModernRulesTextBoxId' | 'crownAssetId' | 'crownColor' | 'crownShadowColor'
   >> & { colorBlendDirection?: ColorBlendDirection }
   /** Transient hover-preview for Inner Border background selection (not persisted, not in undo). null = use committed value. */
   innerBorderBackgroundPreview: string | null
@@ -1201,6 +1203,7 @@ export const defaultCardData: CardData = {
   preModernRulesTextBoxId: 'white',
   crownAssetId: '',
   crownBackground: '',
+  crownProfile: 'crest',
   crownTintPreset: DEFAULT_CROWN_TINT_PRESET,
   crownColor: DEFAULT_CROWN_COLOR,
   crownShadowEnabled: true,
@@ -1273,6 +1276,7 @@ export const defaultCardData: CardData = {
   referenceOffsetY: 0,
   clonedCardImage: '',
   printBackImage: undefined,
+  transformStyle: 'standard',
   secondaryNameTypography: defaultNameTypography(),
   nameTypography: defaultNameTypography(),
   typeTypography: defaultTypeTypography(),
@@ -1370,6 +1374,7 @@ function normalizeSnapshot(s: Snapshot, allowPair = true): Snapshot {
       selection: selectedTexture,
       opacity: textureOpacity,
     },
+    transformStyle: normalizeTransformStyle(anyS?.transformStyle),
     pairedFace: allowPair && isPairedCardKind(anyS?.pairedFace?.kind)
       && anyS.pairedFace.other && typeof anyS.pairedFace.other === 'object'
       ? {
@@ -1390,6 +1395,7 @@ function normalizeSnapshot(s: Snapshot, allowPair = true): Snapshot {
         : defaultCardData.rulesTextBoxTextureOpacity,
     rulesTextBoxColor: sanitizePanelBackground(anyS?.rulesTextBoxColor, defaultCardData.rulesTextBoxColor),
     crownBackground: sanitizeCrownBackground(anyS?.crownBackground),
+    crownProfile: anyS?.crownProfile === 'arch' || anyS?.crownProfile === 'scalloped' ? anyS.crownProfile : 'crest',
     nameBoxColor: sanitizePanelBackground(anyS?.nameBoxColor, defaultCardData.nameBoxColor),
     typeLineBoxColor: sanitizePanelBackground(anyS?.typeLineBoxColor, defaultCardData.typeLineBoxColor),
     nameBarShape: normalizeNameplateBoxShape(anyS?.nameBarShape),
@@ -1794,15 +1800,17 @@ colorBlendDirection: 'vertical',
         if (!s.stageExporter) return
         s.setAsyncStatus('export', 'loading', null)
         try {
-          const pair = isCombinedSpell(s.cardData.pairedFace?.kind)
+          const kind = s.cardData.pairedFace?.kind
+          const pair = (kind === 'transform' || isCombinedSpell(kind))
             ? await (await import('../services/pairedFaceExportService')).exportPairedFaces(s)
             : null
           const blob = pair?.front ?? await generateHighResExport(s.stageExporter, {
             includeBleed: s.exportPngIncludeBleed,
           })
+          const front = pair && s.cardData.pairedFace?.side === 'reverse' ? s.cardData.pairedFace.other : s.cardData
           const baseName = resolvePngFilename(
-            s.cardData.filename,
-            s.cardData.filenameSlug,
+            front.filename,
+            front.filenameSlug,
             s.isFieldDirty.filename,
             'card',
           )
@@ -1810,7 +1818,13 @@ colorBlendDirection: 'vertical',
           if (!s.exportPngIncludeBleed) {
             outName = applyTrimCropToPngFilename(outName)
           }
-          await downloadBlob(blob, outName)
+          if (pair?.reverse && s.cardData.pairedFace?.kind === 'transform') {
+            const stem = outName.replace(/\.png$/i, '')
+            await downloadBlob(blob, `${stem}-front.png`)
+            await downloadBlob(pair.reverse, `${stem}-back.png`)
+          } else {
+            await downloadBlob(blob, outName)
+          }
           s.setAsyncStatus('export', 'success', null)
         } catch {
           s.setAsyncStatus('export', 'error', 'Export failed')
@@ -3142,6 +3156,7 @@ setManualUseTwoColors: (enabled) =>
         beginScryfallContentAction()
         const next = normalizeSnapshot({
           ...pairedFace.other,
+          transformStyle: cardData.transformStyle,
           pairedFace: {
             kind: pairedFace.kind,
             side: pairedFace.side === 'front' ? 'reverse' : 'front',

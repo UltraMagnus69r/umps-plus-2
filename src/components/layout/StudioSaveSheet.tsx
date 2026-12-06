@@ -32,6 +32,7 @@ const INPUT_CLASS =
   'border border-[var(--border-subtle)] bg-[var(--surface-inset)] text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)]'
 
 export default function StudioSaveSheet({ open, onClose, onCardSaved, pngOnly = false }: Props) {
+  const exportBothFaces = useCardStore((s) => s.cardData.pairedFace?.kind === 'transform')
   const [saveError, setSaveError] = useState('')
   const creatorSave = Boolean(onCardSaved) && !pngOnly
   const bleedId = useId()
@@ -218,7 +219,7 @@ export default function StudioSaveSheet({ open, onClose, onCardSaved, pngOnly = 
           ) : (
             <ImageIcon className="h-4 w-4" aria-hidden />
           )}
-          <span>Download PNG</span>
+          <span>{exportBothFaces ? 'Download Front & Back PNGs' : 'Download PNG'}</span>
           <Download className="h-3.5 w-3.5 opacity-70" aria-hidden />
         </PrimaryActionButton>
         </>}

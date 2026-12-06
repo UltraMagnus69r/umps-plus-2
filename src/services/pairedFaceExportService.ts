@@ -65,11 +65,11 @@ export async function exportPairedFaces(state: CardStoreState): Promise<{ front:
       }
       const frontBlob = await renderFace({
         ...input,
-        design: { ...snapshot, cardData: { ...front, pairedFace: { kind: pairedFace.kind, side: 'front', other: reverse } } },
+        design: { ...snapshot, cardData: { ...front, transformStyle: current.transformStyle, pairedFace: { kind: pairedFace.kind, side: 'front', other: reverse } } },
       })
       const reverseBlob = await renderFace({
         ...input,
-        design: { ...snapshot, cardData: { ...reverse, pairedFace: { kind: pairedFace.kind, side: 'reverse', other: front } } },
+        design: { ...snapshot, cardData: { ...reverse, transformStyle: current.transformStyle, pairedFace: { kind: pairedFace.kind, side: 'reverse', other: front } } },
       })
       return { front: frontBlob, reverse: reverseBlob }
     }

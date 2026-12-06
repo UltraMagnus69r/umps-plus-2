@@ -189,6 +189,8 @@ function PowerToughnessOverlayLayer() {
     : (manaCost ?? '')
   const identityPips = useLandFullArtManaCircle ? [] : colorIdentity
   const identityAutoColorEnabled = useLandFullArtManaCircle ? true : autoColorEnabled
+  const stationThreshold = useCardStore((s) => s.cardData.stationThreshold)
+  const stationArtifact = activeLayout.variant === 'station-artifact' && Boolean(stationThreshold)
   const battleLayout = isBattleLayout(activeLayout)
   /**
    * Battle defense star is not the P/T box toggle — Content → Defense always drives the star.
@@ -196,7 +198,7 @@ function PowerToughnessOverlayLayer() {
    */
   const showBattleDefenseStar = battleLayout && supportsPowerToughnessBox
   const showPowerToughnessEffective =
-    (showPowerToughness && supportsPowerToughnessBox) || showBattleDefenseStar
+    (showPowerToughness && supportsPowerToughnessBox && !stationArtifact) || showBattleDefenseStar
   const pkmnPtSplit = isPkmnLayout(activeLayout)
   /** Space Gothic P/T pocket is cream chrome already — ink only (slash-centered), no raised plate. */
   const spaceGothicPtInk = isSpaceGothicLayout(activeLayout)

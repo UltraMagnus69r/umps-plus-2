@@ -125,6 +125,7 @@ function loadImage(url: string): Promise<HTMLImageElement> {
  * Modern layout variant only (gated with crownAssetId).
  */
 function CrownLayer() {
+  const crownProfile = useCardStore((s) => s.creatorStylePreview.crownProfile ?? s.cardData.crownProfile)
   const {
     typeLine,
     manaCost,
@@ -255,7 +256,7 @@ function CrownLayer() {
     ? `rgb(${Math.round(strokeRgb.r * 0.60)},${Math.round(strokeRgb.g * 0.60)},${Math.round(strokeRgb.b * 0.60)})`
     : strokeColor
   const overhang = plate.w * 0.027
-  const rise = plate.h * 0.54
+  const rise = plate.h * (crownProfile === 'arch' ? 0.29 : 0.36)
   const outer = {
     x: plate.x - overhang,
     y: plate.y - rise,
@@ -271,9 +272,9 @@ function CrownLayer() {
   }
   const draw = {
     x: plate.x + plate.w * 0.018,
-    y: plate.y - plate.h * 0.43,
+    y: plate.y - rise * 0.88,
     w: plate.w * 0.964,
-    h: plate.h * 0.45,
+    h: rise * 0.94,
   }
 
   // Soft drop offset in stage px — keeps shadow readable under/around the fill.
@@ -285,7 +286,12 @@ function CrownLayer() {
       <Shape x={outer.x} y={outer.y} listening={false}
         sceneFunc={(ctx) => {
           const c = ctx as unknown as CanvasRenderingContext2D
-          const design = new Path2D('M 1 20 L 3 10 L 5 14 Q 12 17 16 5 Q 22 13 29 11 L 42 8 L 41 5 L 45 6 Q 50 -2 58 6 Q 72 16 84 5 L 87 13 Q 92 17 96 10 L 99 20 L 98 37 L 100 53 L 98 65 L 98 91 L 95 99 H 5 L 2 91 L 2 65 L 0 53 L 2 37 Z')
+          const top = crownProfile === 'arch'
+            ? 'M 1 22 Q 7 8 18 12 Q 50 -3 82 12 Q 93 8 99 22'
+            : crownProfile === 'scalloped'
+              ? 'M 1 22 Q 5 4 11 13 Q 17 20 25 7 Q 35 17 43 9 Q 50 -4 57 9 Q 65 17 75 7 Q 83 20 89 13 Q 95 4 99 22'
+              : 'M 1 22 L 4 10 Q 12 17 17 8 Q 24 15 42 9 Q 50 -2 58 9 Q 76 15 83 8 Q 88 17 96 10 L 99 22'
+          const design = new Path2D(top + ' L 98 39 L 100 53 L 98 65 L 98 91 L 95 99 H 5 L 2 91 L 2 65 L 0 53 L 2 39 Z')
           const outline = new Path2D()
           outline.addPath(design, new DOMMatrix().scale(outer.w / 100, outer.h / 100))
           c.fillStyle = texture && isUploadedCrownTexture(background)

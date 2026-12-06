@@ -45,6 +45,7 @@ import SecondaryNameLayer from './layers/SecondaryNameLayer'
 import DebugOverlayLayer from './layers/DebugOverlayLayer'
 import ReferenceLayer from './layers/ReferenceLayer'
 import ClonedCardLayer from './layers/ClonedCardLayer'
+import TransformBadge from './layers/TransformBadge'
 
 export type KonvaStageProps = {
   /**
@@ -145,6 +146,10 @@ function KonvaStage({
     layoutCaps.supportsPreModernTextBoxFrame || layoutCaps.supportsPlaneswalkerModernV2Layout
   const hiddenCloneChrome =
     currentLayout === 'Hidden' && String(clonedCardImage ?? '').trim().length > 0
+  const staticTransformSide = useCardStore((s) => s.cardData.pairedFace?.kind === 'transform' ? s.cardData.pairedFace.side : null)
+  const staticTransformStyle = useCardStore((s) => s.cardData.transformStyle)
+  const staticTransform = staticTransformSide && (hiddenCloneChrome || layoutCaps.printOnlyStaticFrame)
+  const staticBadgeSize = 82
   const stageRef = useRef<Konva.Stage | null>(null)
 
   const { ref: containerRef, size } = useContainerSize<HTMLDivElement>()
@@ -401,6 +406,18 @@ function KonvaStage({
           </>
         )}
         <ClonedCardLayer />
+        {staticTransform && (
+          <Layer listening={false}>
+            <TransformBadge
+              x={staticTransformStyle === 'standard' && staticTransformSide === 'reverse'
+                ? w - BLEED_PX - staticBadgeSize - 55 : BLEED_PX + 55}
+              y={BLEED_PX + 54}
+              size={staticBadgeSize}
+              style={staticTransformStyle}
+              reverse={staticTransformSide === 'reverse'}
+            />
+          </Layer>
+        )}
         <DebugOverlayLayer />
         <ReferenceLayer />
     </Stage>

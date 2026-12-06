@@ -1,3 +1,4 @@
+import TransformBadge from './TransformBadge'
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Group, Image, Layer, Text, Ellipse, Rect, Shape } from 'react-konva'
 import Konva from 'konva'
@@ -50,6 +51,7 @@ import { resolveProceduralIdentity, useCardStore } from '../../../store/useCardS
 import { normalizeRarity, RARITY_COLORS } from '../../../../rarityAuthority'
 import {
   resolveChunks,
+  fitRichTextItemsInBand,
   splitPreserveWhitespaceAndNewlines,
   measureTextWidth as measureTextWidthFn,
   MANA_COST_ICON_SIZE,
@@ -142,6 +144,7 @@ function darkenHex(hex: string, amount: number): string {
  * Card name, mana cost, type line, rules text, flavor, P/T, set icon.
  */
 function TextIconsLayer() {
+  const transformStyle = useCardStore((s) => s.cardData.transformStyle)
   const pairedFace = useCardStore((s) => s.cardData.pairedFace)
   const prototypeCost = useCardStore((s) => s.cardData.prototypeCost)
   const prototypeStats = useCardStore((s) => s.cardData.prototypeStats)
@@ -937,9 +940,8 @@ function TextIconsLayer() {
     nameManaIconGap,
   ])
 
-  const hasFaceMarker = pairedFace && (pairedFace.kind === 'transform' || pairedFace.kind === 'modal') && !pkmnCollectorLayout && !suppressNameBarTextRendering &&
-    !suppressNameBarManaCostRendering
-  const markerOnRight = hasFaceMarker && pairedFace.kind === 'transform' && pairedFace.side === 'reverse'
+  const hasFaceMarker = pairedFace?.kind === 'transform'
+  const markerOnRight = hasFaceMarker && transformStyle === 'standard' && pairedFace.side === 'reverse'
   const markerSize = Math.min(54, nameInnerH * 0.78)
   const markerInset = hasFaceMarker ? markerSize + 8 : 0
   const nameLeftInset = (pkmnCollectorLayout ? PKMN_NAME_TEXT_LEFT_INSET : 10)
@@ -1333,14 +1335,37 @@ function TextIconsLayer() {
     [prototypeEnabled, prototypeCopy, manaImageTick])
   const prototypeCostChunks = useMemo(() => prototypeEnabled ? resolveChunks(prototypeCost) : [],
     [prototypeEnabled, prototypeCost, manaImageTick])
-  const stationDividerY = fullRulesFitBox.y + Math.floor(fullRulesFitBox.height * 0.60)
-  const stationBadgeSize = 66
+  const stationBadgeSize = 132
+  const stationHasStats = stationEnabled && activeLayout.variant === 'station-artifact' &&
+    showPowerToughnessEffective && Boolean(String(power ?? '').trim() && String(toughness ?? '').trim())
+  const stationStatsWidth = 212
+  const stationTextInset = stationBadgeSize / 2 + 24
+  const stationTextWidth = Math.max(1, fullRulesFitBox.width - stationTextInset -
+    (stationHasStats ? stationStatsWidth + 20 : 0))
+  const stationFont = Math.max(rulesMinFont, Math.min(rulesMaxFont, rulesTargetStart))
+  const stationTextHeight = stationEnabled && stationChunks.length
+    ? fitRichTextItemsInBand({
+        chunks: stationChunks, originX: 0, originY: 0,
+        maxWidth: Math.max(1, stationTextWidth - rulesPadX * 2),
+        maxHeight: Math.max(stationBadgeSize, fullRulesFitBox.height * 0.62),
+        maxFontSize: stationFont, minFontSize: stationFont,
+        fontFamily: rulesStack, fontStyle: effectiveRulesFontStyle, measure: measureTextWidth,
+      })
+    : null
+  const stationRowHeight = Math.min(fullRulesFitBox.height * 0.62, Math.max(stationBadgeSize + 16,
+    (stationTextHeight?.items.reduce((bottom, item) =>
+      Math.max(bottom, item.y + (item.kind === 'icon' ? item.size : stationFont)), 0) ?? 0) + 64))
+  const stationDividerY = fullRulesFitBox.y + fullRulesFitBox.height - stationRowHeight
+  const stationBadgeY = stationDividerY + 8
+  const stationStatsX = fullRulesFitBox.x + fullRulesFitBox.width - stationStatsWidth
+  const stationOutline = darkenHex(identityStroke, 0.4)
   const stationFitBox = stationEnabled ? {
     ...fullRulesFitBox,
     y: stationDividerY,
-    height: fullRulesFitBox.y + fullRulesFitBox.height - stationDividerY,
-    x: fullRulesFitBox.x + stationBadgeSize + 10,
-    width: Math.max(1, fullRulesFitBox.width - stationBadgeSize - 10),
+    height: stationRowHeight,
+    padTop: Math.max(14, (stationBadgeSize - stationFont) / 2),
+    x: fullRulesFitBox.x + stationTextInset,
+    width: stationTextWidth,
   } : null
   const rulesFitBox = useMemo(() => stationEnabled
     ? { ...fullRulesFitBox, height: stationDividerY - fullRulesFitBox.y }
@@ -1517,6 +1542,16 @@ function TextIconsLayer() {
     cardTypeLine,
     normalizedRulesText,
     flavorText,
+    stationThreshold,
+    stationConditionText,
+    prototypeCost,
+    prototypeReminder,
+    prototypeStats,
+    power,
+    toughness,
+    pairedFace?.kind,
+    pairedFace?.side,
+    transformStyle,
   ])
 
   // Style / layout / asset changes: rebuild blur cache promptly for correct ink-spread look.
@@ -1579,30 +1614,20 @@ function TextIconsLayer() {
         listening={false}
       >
       {hasFaceMarker && (
-        <Group
+        <TransformBadge
           x={markerOnRight
             ? (preModernFaceText ? artRect.x + artRect.width : nameInnerX + nameInnerW) - markerSize - 10
             : preModernFaceText ? artRect.x : nameInnerX + 10}
           y={(supportsPreModernFaceLayout ? preModernNameRowY : nameInnerY) + (nameInnerH - markerSize) / 2}
-          listening={false}
-        >
-          <Ellipse x={markerSize / 2} y={markerSize / 2} radiusX={markerSize / 2} radiusY={markerSize / 2} fill="#26232a" stroke="#d2c8bd" strokeWidth={3} />
-          <Text
-            text={pairedFace.kind === 'modal' ? pairedFace.side === 'front' ? '▲' : '▼' : pairedFace.side === 'front' ? '△' : '▽'}
-            width={markerSize}
-            height={markerSize}
-            fontSize={markerSize * 0.63}
-            fontFamily="Arial, sans-serif"
-            fill="#fbf6e9"
-            align="center"
-            verticalAlign="middle"
-          />
-        </Group>
+          size={markerSize}
+          style={transformStyle}
+          reverse={pairedFace.side === 'reverse'}
+        />
       )}
       {!suppressNameBarTextRendering && (
       <Text
         text={cardName}
-        x={suppressNameBarManaCostRendering ? nameInnerX : preModernFaceText ? artRect.x + (markerOnRight ? 0 : markerInset) : nameInnerX + nameLeftInset}
+        x={suppressNameBarManaCostRendering ? nameInnerX + (markerOnRight ? 0 : markerInset) : preModernFaceText ? artRect.x + (markerOnRight ? 0 : markerInset) : nameInnerX + nameLeftInset}
         y={
           supportsPreModernFaceLayout
             ? preModernNameRowY
@@ -1610,7 +1635,7 @@ function TextIconsLayer() {
               ? nameInnerY
               : nameInnerY + 2
         }
-        width={suppressNameBarManaCostRendering ? nameInnerW : nameTextMaxW}
+        width={suppressNameBarManaCostRendering ? Math.max(1, nameInnerW - markerInset) : nameTextMaxW}
         align={suppressNameBarManaCostRendering ? 'center' : 'left'}
         height={
           supportsPreModernFaceLayout
@@ -1774,9 +1799,17 @@ function TextIconsLayer() {
         {stationFitBox && (
           <Group listening={false}>
             <Rect x={fullRulesFitBox.x} y={stationDividerY} width={fullRulesFitBox.width} height={stationFitBox.height} fill="#302c3c" opacity={0.12} />
-            <Rect x={fullRulesFitBox.x} y={stationDividerY} width={fullRulesFitBox.width} height={4} fill="#645b70" />
-            <Rect x={fullRulesFitBox.x + 5} y={stationDividerY + 9} width={stationBadgeSize} height={stationBadgeSize} cornerRadius={stationBadgeSize / 2} fill="#43394f" stroke="#9e91aa" strokeWidth={3} />
-            <Text text={`${stationThreshold}+`} x={fullRulesFitBox.x + 5} y={stationDividerY + 9} width={stationBadgeSize} height={stationBadgeSize} align="center" verticalAlign="middle" fontFamily={rulesStack} fontStyle="bold" fontSize={31} fill="#fff7e8" />
+            <Rect x={fullRulesFitBox.x} y={stationDividerY} width={fullRulesFitBox.width} height={4} fill={stationOutline} />
+            {stationHasStats && (
+              <>
+                <Rect x={stationStatsX} y={stationBadgeY + 12} width={stationStatsWidth} height={stationBadgeSize - 24}
+                  cornerRadius={22} fill="#262424" stroke={identityStroke} strokeWidth={8} />
+                <Text text={`${power}/${toughness}`} x={stationStatsX} y={stationBadgeY + 12}
+                  width={stationStatsWidth} height={stationBadgeSize - 24} align="center" verticalAlign="middle"
+                  fontFamily={ptStack} fontStyle={ptFontStyle}
+                  fontSize={Math.min(82, typographyPtToStagePx(ptTypography.sizePt, 64))} fill={resolveTypographyInkColor(ptTypography, '#faf7ef')} />
+              </>
+            )}
           </Group>
         )}
         {!landRulesAsSecondaryArt &&
@@ -1851,6 +1884,16 @@ function TextIconsLayer() {
         )}
       </Group>
 
+      {stationFitBox && (
+        <Group listening={false}>
+          <Ellipse x={fullRulesFitBox.x} y={stationBadgeY + stationBadgeSize / 2}
+            radiusX={stationBadgeSize / 2} radiusY={stationBadgeSize / 2}
+            fill="#262424" stroke={identityStroke} strokeWidth={10} />
+          <Text text={`${stationThreshold}+`} x={fullRulesFitBox.x - stationBadgeSize / 2} y={stationBadgeY}
+            width={stationBadgeSize} height={stationBadgeSize} align="center" verticalAlign="middle"
+            fontFamily={rulesStack} fontStyle="bold" fontSize={52} fill="#faf7ef" />
+        </Group>
+      )}
       <Group clipX={flavorSeatX} clipY={flavorSeatY} clipWidth={flavorSeatWidth} clipHeight={flavorSeatHeight}>
         {flavorRender.map((line, idx) => (
           <Text
