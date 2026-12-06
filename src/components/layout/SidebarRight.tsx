@@ -25,7 +25,6 @@ import {
 import { shouldDefaultWhiteInnerBorder as computeShouldDefaultWhiteInnerBorder } from '../../authority/textBackgroundContrastAuthority'
 import type { ColorBlendDirection } from '../../store/useCardStore'
 import {
-  averageHexColors,
   COLOR_IDENTITY_PIP_CHIP,
   mergeAutoColorIdentityPips,
 } from '../../authority/colorAuthority'
@@ -305,7 +304,6 @@ const activeLayoutCapabilities = useMemo(
   const hideExpansionSymbol = useCardStore((s) => s.cardData.hideExpansionSymbol)
   const borderlessRulesBacking = useCardStore((s) => s.cardData.borderlessRulesBacking)
   const borderlessRulesOpacity = useCardStore((s) => s.cardData.borderlessRulesOpacity)
-  const modernPrintText = useCardStore((s) => s.cardData.modernPrintText)
   const classicBasicLand = useCardStore((s) => s.cardData.classicBasicLand)
   const landFullArtManaCircleKey = useCardStore((s) => s.cardData.landFullArtManaCircleKey)
 
@@ -580,41 +578,6 @@ const activeLayoutCapabilities = useMemo(
           onCreatorLayoutChanged?.()
         }}
       />
-      {shouldShowCrownArmorSelectors({ layout: activeLayout }) && activeLayoutCapabilities.supportsNamePlateBox && (
-        <>
-        <FieldRow label="Nameplate crown" layout="stacked">
-          <StyleOptionPicker creator={!!creatorSections} name="Nameplate crown"
-            value={crownAssetId} options={CROWN_OPTIONS} preview={(id) => ({ crownAssetId: id })}
-            onSelect={(id) => {
-              setField('crownAssetId', id)
-              commitState()
-            }}
-          />
-        </FieldRow>
-        {crownAssetId && (
-          <div className="space-y-2">
-            <LazyOuterBorderPicker field="crownBackground" buttonLabel="Crown Background"
-              sectionIds={['classic']} identityOption={{ value: '', label: 'Use crown color' }} />
-            <FieldRow label="Crown shape" layout="stacked">
-              <StyleOptionPicker creator={!!creatorSections} name="Crown shape"
-                value={crownProfile}
-                options={[
-                  { id: 'crest', label: 'Low crest' },
-                  { id: 'arch', label: 'Shallow arch' },
-                  { id: 'scalloped', label: 'Scalloped crown' },
-                ]}
-                preview={(id) => ({ crownProfile: id === 'arch' || id === 'scalloped' ? id : 'crest' })}
-                onSelect={(id) => {
-                  setField('crownProfile', id === 'arch' || id === 'scalloped' ? id : 'crest')
-                  commitState()
-                }}
-              />
-            </FieldRow>
-            <CrownTextureInput />
-          </div>
-        )}
-        </>
-      )}
       {(activeLayout.variant === 'station-artifact' || activeLayout.variant === 'station-land') && (
         <p className="text-xs text-[var(--text-secondary)]">
           {creatorSections ? 'Enter the charge threshold and ability under Rules & Stats.' : 'Enter the charge threshold and ability under Content → Rules & Flavor.'}
@@ -635,52 +598,6 @@ const activeLayoutCapabilities = useMemo(
           />
         </FieldRow>
       )}
-      {activeLayout.variant === 'modern' &&
-        (activeLayout.family === 'standard' || activeLayout.family === 'spell') && (
-          <div className="space-y-2">
-            <button
-              type="button"
-              className="ui-focus-ring rounded-lg border px-3 py-2 text-sm"
-              onClick={() => {
-                setField('nameBarShape', 'rounded')
-                setField('typeBarShape', 'rounded')
-                setField('ptBarShape', 'rounded')
-                const palette = {
-                  W: ['#e8dfc3', '#f4ebd6'],
-                  U: ['#acbfd1', '#dbe6ed'],
-                  B: ['#b4aab5', '#e1dbe2'],
-                  R: ['#d2a39c', '#eed8ce'],
-                  G: ['#a7c0ae', '#dae8d9'],
-                }
-                const colors = mergedColorIdentityPips.map((pip) => palette[pip])
-                const plate = colors.length ? averageHexColors(colors.map(([ink]) => ink)) : '#bfc2c3'
-                const rules = colors.length ? averageHexColors(colors.map(([, paper]) => paper)) : '#e2e1db'
-                setField('nameBoxColor', plate)
-                setField('typeLineBoxColor', plate)
-                setField('ptBoxColor', plate)
-                setField('rulesTextBoxColor', rules)
-                setField('nameBoxGradientEnabled', false)
-                setField('typeLineBoxGradientEnabled', false)
-                setField('rulesTextBoxGradientEnabled', false)
-                setField('ptBoxGradientEnabled', false)
-                setField('iconScale', 99)
-                setField('modernPrintText', true)
-                commitState()
-              }}
-            >
-              Apply modern print style
-            </button>
-            <SwitchRow
-              label="Print-style text and seal"
-              ariaLabel="Print-style text and seal"
-              checked={modernPrintText}
-              onToggle={() => {
-                setField('modernPrintText', !modernPrintText)
-                commitState()
-              }}
-            />
-          </div>
-        )}
       {activeLayout.variant === 'borderless' && activeLayoutCapabilities.supportsRulesTextBoxTexture && (
         <div className="space-y-2">
           <FieldRow label="Rules panel backing" layout="stacked">
@@ -1087,7 +1004,7 @@ const activeLayoutCapabilities = useMemo(
 
   {showFrameExtras && showSection('frame-options') ? (
   <CollapsibleSection
-    title="Frame options"
+    title="Frame Details"
     icon={<LayoutTemplate className="h-4 w-4" />}
     open={rightOpenSection === 'frame-options'}
     onToggle={() => toggleRightSection('frame-options')}
@@ -1142,6 +1059,24 @@ const activeLayoutCapabilities = useMemo(
           </FieldRow>
           {crownAssetId ? (
             <>
+                          <LazyOuterBorderPicker field="crownBackground" buttonLabel="Crown Background"
+              sectionIds={['classic']} identityOption={{ value: '', label: 'Use crown color' }} />
+            <FieldRow label="Crown shape" layout="stacked">
+              <StyleOptionPicker creator={!!creatorSections} name="Crown shape"
+                value={crownProfile}
+                options={[
+                  { id: 'crest', label: 'Low crest' },
+                  { id: 'arch', label: 'Shallow arch' },
+                  { id: 'scalloped', label: 'Scalloped crown' },
+                ]}
+                preview={(id) => ({ crownProfile: id === 'arch' || id === 'scalloped' ? id : 'crest' })}
+                onSelect={(id) => {
+                  setField('crownProfile', id === 'arch' || id === 'scalloped' ? id : 'crest')
+                  commitState()
+                }}
+              />
+            </FieldRow>
+            <CrownTextureInput />
               <FieldRow label="Crown tint" layout="stacked">
                 <StyleOptionPicker creator={!!creatorSections} name="Crown tint preset"
                   value={crownTintPreset} options={CROWN_TINT_PRESETS} preview={getCrownPreview}

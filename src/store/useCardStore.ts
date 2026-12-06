@@ -136,6 +136,7 @@ import {
   defaultFlavorTypography,
   defaultMetadataTypography,
   defaultNameTypography,
+  defaultSecondaryNameTypography,
   defaultPtTypography,
   defaultRulesTypography,
   defaultSagaChapterTypography,
@@ -205,6 +206,9 @@ export interface CardData {
   secondaryNameLightText: boolean
   secondaryNamePlate: boolean
   secondaryNameAttachedPlate: boolean
+  secondaryNamePlateShape: 'classic' | 'ribbon' | 'shield' | 'scalloped'
+  secondaryNameBackground: string
+  secondaryNameItalic: boolean
   manaCost: string
   /** Mana picker insert mode only — does not change how existing tokens render. */
   manaSymbolSet: 'classic' | 'legacy' | 'alternate' | 'custom'
@@ -1167,6 +1171,9 @@ export const defaultCardData: CardData = {
   secondaryNameLightText: true,
   secondaryNamePlate: false,
   secondaryNameAttachedPlate: false,
+  secondaryNamePlateShape: 'classic',
+  secondaryNameBackground: '',
+  secondaryNameItalic: false,
   manaCost: '',
   manaSymbolSet: 'classic',
   typeLine: '',
@@ -1277,7 +1284,7 @@ export const defaultCardData: CardData = {
   clonedCardImage: '',
   printBackImage: undefined,
   transformStyle: 'standard',
-  secondaryNameTypography: defaultNameTypography(),
+  secondaryNameTypography: defaultSecondaryNameTypography(),
   nameTypography: defaultNameTypography(),
   typeTypography: defaultTypeTypography(),
   rulesTypography: defaultRulesTypography(),
@@ -1501,7 +1508,9 @@ function normalizeSnapshot(s: Snapshot, allowPair = true): Snapshot {
     artIntrinsicWidth,
     artIntrinsicHeight,
     iconScale: resolveSetSymbolBoxPx(anyS?.iconScale ?? defaultCardData.iconScale),
-    secondaryNameTypography: migrateTypographyColorManual(anyS?.secondaryNameTypography, defaultNameTypography()),
+    secondaryNameTypography: anyS?.secondaryNameTypography
+      ? migrateTypographyColorManual(anyS.secondaryNameTypography, defaultNameTypography())
+      : defaultSecondaryNameTypography(),
     nameTypography: migrateTypographyColorManual(anyS?.nameTypography, defaultNameTypography()),
     typeTypography: migrateTypographyColorManual(anyS?.typeTypography, defaultTypeTypography()),
     rulesTypography: migrateTypographyColorManual(anyS?.rulesTypography, defaultRulesTypography()),
@@ -1518,6 +1527,10 @@ function normalizeSnapshot(s: Snapshot, allowPair = true): Snapshot {
     secondaryNameAlign: normalizeSecondaryNameAlign(anyS?.secondaryNameAlign),
     secondaryNamePlate: anyS?.secondaryNamePlate === true,
     secondaryNameAttachedPlate: anyS?.secondaryNameAttachedPlate === true,
+    secondaryNamePlateShape: anyS?.secondaryNamePlateShape === 'ribbon' || anyS?.secondaryNamePlateShape === 'shield' ||
+      anyS?.secondaryNamePlateShape === 'scalloped' ? anyS.secondaryNamePlateShape : 'classic',
+    secondaryNameBackground: sanitizeCrownBackground(anyS?.secondaryNameBackground),
+    secondaryNameItalic: anyS?.secondaryNameItalic === true,
     theme: 'googled',
     startingLoyalty: normalizeStartingLoyalty(anyS?.startingLoyalty),
     planeswalkerStaticText: String(anyS?.planeswalkerStaticText ?? defaultCardData.planeswalkerStaticText),
@@ -1937,6 +1950,7 @@ colorBlendDirection: 'vertical',
             }
           }
           if (key === 'crownBackground') next.crownBackground = sanitizeCrownBackground(value)
+          if (key === 'secondaryNameBackground') next.secondaryNameBackground = sanitizeCrownBackground(value)
           if (key === 'customWatermarkDataUrl') {
             next.customWatermarkDataUrl = String(value ?? '')
           }
@@ -2086,8 +2100,8 @@ colorBlendDirection: 'vertical',
       updateCardTypography: (key, patch) => {
         set((state) => {
           const fallback =
-            key === 'nameTypography' || key === 'secondaryNameTypography'
-              ? defaultNameTypography()
+            key === 'secondaryNameTypography' ? defaultSecondaryNameTypography()
+              : key === 'nameTypography' ? defaultNameTypography()
               : key === 'typeTypography'
                 ? defaultTypeTypography()
                 : key === 'rulesTypography'

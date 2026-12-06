@@ -37,6 +37,7 @@ export type FontWeightGroupId =
 export type CreativeFontWeight = 'normal' | 'semibold' | 'bold' | 'italic'
 
 export const FONT_CATALOG = [
+  { key: "timesNewRoman", label: "Times New Roman", family: "Times New Roman" },
   { key: "acmeRegular", label: "Acme-Regular", family: "Acme-Regular" },
   { key: "amandaStdRegular", label: "Amanda Std Regular", family: "Amanda Std Regular" },
   { key: "arialBlack", label: "Arial Black", family: "arial_black" },

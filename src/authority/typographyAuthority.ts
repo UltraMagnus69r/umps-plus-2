@@ -164,6 +164,10 @@ export function migrateTypographyColorManual(
   return { ...t, colorManual: fallback.colorManual }
 }
 
+export function defaultSecondaryNameTypography(): CardFieldTypography {
+  return { fontKey: 'timesNewRoman', weight: 'normal', color: '#000000', colorManual: true, sizePt: 12 }
+}
+
 export function defaultNameTypography(): CardFieldTypography {
   return {
     fontKey: 'belerenBold',

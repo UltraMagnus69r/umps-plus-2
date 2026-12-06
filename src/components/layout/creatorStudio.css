@@ -309,3 +309,14 @@
   border-color: var(--accent-ink);
   background: var(--accent-soft);
 }
+
+.creator-steps .creator-face-switch {
+  margin-block-start: auto;
+}
+
+@media (max-width: 850px) {
+  .creator-steps .creator-face-switch {
+    margin-block-start: 0;
+    margin-inline-start: auto;
+  }
+}

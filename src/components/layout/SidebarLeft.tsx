@@ -1,3 +1,5 @@
+import LazyOuterBorderPicker from './LazyOuterBorderPicker'
+import CrownTextureInput from './CrownTextureInput'
 import {
   lazy,
   Suspense,
@@ -304,6 +306,9 @@ export default function SidebarLeft({ inspectorSegment, flowStepId = null, creat
   const secondaryNameFontSize = useCardStore((s) => s.cardData.secondaryNameFontSize)
   const secondaryNameAlign = useCardStore((s) => s.cardData.secondaryNameAlign)
   const secondaryNameAttachedPlate = useCardStore((s) => s.cardData.secondaryNameAttachedPlate)
+  const secondaryNamePlateShape = useCardStore((s) => s.cardData.secondaryNamePlateShape)
+  const secondaryNameItalic = useCardStore((s) => s.cardData.secondaryNameItalic)
+  const secondaryNameBackground = useCardStore((s) => s.cardData.secondaryNameBackground)
   const secondaryNamePlate = useCardStore((s) => s.cardData.secondaryNamePlate)
   const secondaryNameLightText = useCardStore((s) => s.cardData.secondaryNameLightText)
   const typeLine = useCardStore((s) => s.cardData.typeLine)
@@ -898,6 +903,12 @@ export default function SidebarLeft({ inspectorSegment, flowStepId = null, creat
                       <FontMenu typographyKey="secondaryNameTypography" legend="Secondary name typography" compact hideSize />
                     </Suspense>
 
+                    <SwitchRow label="Italic style" ariaLabel="Secondary name italic style"
+                      checked={secondaryNameItalic} onToggle={() => {
+                        setField('secondaryNameItalic', !secondaryNameItalic)
+                        commitState()
+                      }} />
+
                     <FieldRow label="Secondary name surround" layout="stacked">
                       <select
                         aria-label="Secondary name surround"
@@ -914,6 +925,32 @@ export default function SidebarLeft({ inspectorSegment, flowStepId = null, creat
                         <option value="attached">Attached plate</option>
                       </select>
                     </FieldRow>
+
+                    {(secondaryNamePlate || secondaryNameAttachedPlate) && (
+                      <div className="space-y-2">
+                        <FieldRow label="Plate shape" layout="stacked">
+                          <select aria-label="Secondary name plate shape" value={secondaryNamePlateShape} onChange={(event) => {
+                            const shape = event.currentTarget.value
+                            if (shape !== 'classic' && shape !== 'ribbon' && shape !== 'shield' && shape !== 'scalloped') return
+                            setField('secondaryNamePlateShape', shape)
+                            commitState()
+                          }}>
+                            <option value="classic">Classic</option>
+                            <option value="ribbon">Ribbon</option>
+                            <option value="shield">Shield</option>
+                            <option value="scalloped">Scalloped</option>
+                          </select>
+                        </FieldRow>
+                        <LazyOuterBorderPicker field="secondaryNameBackground" buttonLabel="Plate Background"
+                          sectionIds={['classic']} identityOption={{ value: '', label: 'Use default fill' }} />
+                        <FieldRow label="Plate color" layout="stacked">
+                          <input type="color" aria-label="Secondary name plate color"
+                            value={/^#[0-9a-f]{6}$/i.test(secondaryNameBackground) ? secondaryNameBackground : '#faf6e9'}
+                            onChange={(event) => { setField('secondaryNameBackground', event.currentTarget.value); commitState() }} />
+                        </FieldRow>
+                        <CrownTextureInput field="secondaryNameBackground" label="plate" />
+                      </div>
+                    )}
 
                     {!secondaryNamePlate && !secondaryNameAttachedPlate && (
                       <FieldRow label="Secondary Name Align" layout="stacked">
@@ -943,7 +980,13 @@ export default function SidebarLeft({ inspectorSegment, flowStepId = null, creat
                         label="Secondary Name Light Text"
                         checked={!!secondaryNameLightText}
                         onToggle={() => {
-                          setField('secondaryNameLightText', !secondaryNameLightText)
+                          const light = !secondaryNameLightText
+                          setField('secondaryNameLightText', light)
+                          setField('secondaryNameTypography', {
+                            ...useCardStore.getState().cardData.secondaryNameTypography,
+                            color: light ? '#ffffff' : '#000000',
+                            colorManual: true,
+                          })
                           commitState()
                         }}
                         ariaLabel="Secondary name light text"

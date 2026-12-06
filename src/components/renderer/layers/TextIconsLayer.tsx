@@ -1156,14 +1156,42 @@ function TextIconsLayer() {
   const flavorOverArt = landRulesAsSecondaryArt || activeCapabilities.supportsPreparedChrome
     || (activeCapabilities.supportsSagaClassChrome && suppressRulesTextRendering)
     || supportsPlaneswalkerAbilities
-  const flavorSeatBottom = landRulesAsSecondaryArt
+  const showPowerToughnessEffective = showPowerToughness && supportsPowerToughnessBox
+  const stationEnabled = Boolean(stationThreshold) &&
+    (activeLayout.variant === 'station-artifact' || activeLayout.variant === 'station-land')
+  const stationChunks = useMemo(
+    () => stationEnabled ? resolveChunks(stationConditionText) : [],
+    [stationEnabled, stationConditionText, manaImageTick],
+  )
+  const stationBadgeSize = 132
+  const stationHasStats = stationEnabled && activeLayout.variant === 'station-artifact' &&
+    showPowerToughnessEffective && Boolean(String(power ?? '').trim() && String(toughness ?? '').trim())
+  const stationStatsWidth = 212
+  const stationTextInset = stationBadgeSize / 2 + 24
+  const stationTextWidth = Math.max(1, effectiveRulesInnerW - stationTextInset -
+    (stationHasStats ? stationStatsWidth + 20 : 0))
+  const stationFont = Math.max(rulesMinFont, Math.min(rulesMaxFont, rulesTargetStart))
+  const stationTextHeight = stationEnabled && stationChunks.length
+    ? fitRichTextItemsInBand({
+        chunks: stationChunks, originX: 0, originY: 0,
+        maxWidth: Math.max(1, stationTextWidth - rulesPadX * 2),
+        maxHeight: Math.max(stationBadgeSize, effectiveRulesInnerH * 0.62),
+        maxFontSize: stationFont, minFontSize: stationFont,
+        fontFamily: rulesStack, fontStyle: effectiveRulesFontStyle, measure: measureTextWidth,
+      })
+    : null
+  const stationRowHeight = Math.min(effectiveRulesInnerH * 0.62, Math.max(stationBadgeSize + 16,
+    (stationTextHeight?.items.reduce((bottom, item) =>
+      Math.max(bottom, item.y + (item.kind === 'icon' ? item.size : stationFont)), 0) ?? 0) + 64))
+  const stationDividerY = effectiveRulesInnerY + effectiveRulesInnerH - stationRowHeight
+  const flavorSeatBottom = stationEnabled ? stationDividerY : landRulesAsSecondaryArt
     ? effectiveRulesInnerY + effectiveRulesInnerH
     : flavorOverArt
       ? Math.min(artRect.y + artRect.height, Math.max(artRect.y + artRect.height * 0.4, typeRect.y))
       : effectiveRulesInnerY + effectiveRulesInnerH
   const flavorSeatHeight = classicLandPanel ? effectiveRulesInnerH * 0.18 : flavorOverArt
     ? Math.min(150, (landRulesAsSecondaryArt ? effectiveRulesInnerH : artRect.height) * 0.25)
-    : effectiveRulesInnerH
+    : stationEnabled ? stationDividerY - effectiveRulesInnerY : effectiveRulesInnerH
   const flavorSeatX = flavorOverArt && !landRulesAsSecondaryArt ? artRect.x + 24 : effectiveRulesInnerX
   const flavorSeatWidth = flavorOverArt && !landRulesAsSecondaryArt ? Math.max(1, artRect.width - 48) : effectiveRulesInnerW
   const flavorSeatY = flavorSeatBottom - flavorSeatHeight
@@ -1179,9 +1207,8 @@ function TextIconsLayer() {
     ? flavorTypography.color
     : flavorOverArt ? '#ffffff' : standardFullArt ? secondaryStyleFill : fullArtOnly ? fullArtTextFill : flavorInkOnPanel
   const flavorStroke = flavorUsesOutline ? resolveReadableInkOnPanel(flavorFill) : undefined
-  const showPowerToughnessEffective = showPowerToughness && supportsPowerToughnessBox
 
-  const narrowWidth = !flavorOverArt && showPowerToughnessEffective
+  const narrowWidth = !flavorOverArt && !stationEnabled && showPowerToughnessEffective
     ? Math.max(1, ptInnerX - (effectiveRulesInnerX + RULES_PADDING) - FLAVOR_PT_GAP)
     : fullWidth
 
@@ -1242,7 +1269,7 @@ function TextIconsLayer() {
     }
     const maxLines = Math.max(1, Math.floor(heightBudget / lineHeight))
     lines.splice(maxLines)
-    const flavorLift = spaceGothic || flavorOverArt ? 0 : lineHeight
+    const flavorLift = spaceGothic || flavorOverArt || stationEnabled ? 0 : lineHeight
     const pkmnFlavorNudge = pkmnCollectorLayout ? PKMN_FLAVOR_Y_NUDGE : 0
     const positionedLines = lines.map((text, i) => {
       const naturalY = bottomY - (lines.length - i) * lineHeight - flavorLift + pkmnFlavorNudge
@@ -1261,6 +1288,7 @@ function TextIconsLayer() {
     flavorSeatBottom,
     flavorSeatHeight,
     flavorSeatY,
+    stationEnabled,
     flavorOverArt,
     activeCapabilities.printOnlyStaticFrame,
     activeCapabilities.supportsFlavorText,
@@ -1284,12 +1312,6 @@ function TextIconsLayer() {
 
   const flavorTop = flavorOverArt ? undefined : flavorRender[0]?.y
   const prototypeEnabled = activeLayout.variant === 'prototype'
-  const stationEnabled = Boolean(stationThreshold) &&
-    (activeLayout.variant === 'station-artifact' || activeLayout.variant === 'station-land')
-  const stationChunks = useMemo(
-    () => stationEnabled ? resolveChunks(stationConditionText) : [],
-    [stationEnabled, stationConditionText, manaImageTick],
-  )
   const fullRulesFitBox = useMemo(() => {
     const box = battleLayout
       ? { ...getBattleRulesTextContentRect(), padX: 0, padTop: 0, padBottom: 0 }
@@ -1302,7 +1324,7 @@ function TextIconsLayer() {
           padTop: rulesTextPadTop,
           padBottom: rulesPadBottom,
         }
-    if (flavorTop === undefined) return box
+    if (flavorTop === undefined || stationEnabled) return box
 
     return {
       ...box,
@@ -1316,6 +1338,7 @@ function TextIconsLayer() {
     effectiveRulesInnerW,
     effectiveRulesInnerH,
     flavorTop,
+    stationEnabled,
     rulesPadX,
     rulesTextPadTop,
     rulesPadBottom,
@@ -1335,27 +1358,6 @@ function TextIconsLayer() {
     [prototypeEnabled, prototypeCopy, manaImageTick])
   const prototypeCostChunks = useMemo(() => prototypeEnabled ? resolveChunks(prototypeCost) : [],
     [prototypeEnabled, prototypeCost, manaImageTick])
-  const stationBadgeSize = 132
-  const stationHasStats = stationEnabled && activeLayout.variant === 'station-artifact' &&
-    showPowerToughnessEffective && Boolean(String(power ?? '').trim() && String(toughness ?? '').trim())
-  const stationStatsWidth = 212
-  const stationTextInset = stationBadgeSize / 2 + 24
-  const stationTextWidth = Math.max(1, fullRulesFitBox.width - stationTextInset -
-    (stationHasStats ? stationStatsWidth + 20 : 0))
-  const stationFont = Math.max(rulesMinFont, Math.min(rulesMaxFont, rulesTargetStart))
-  const stationTextHeight = stationEnabled && stationChunks.length
-    ? fitRichTextItemsInBand({
-        chunks: stationChunks, originX: 0, originY: 0,
-        maxWidth: Math.max(1, stationTextWidth - rulesPadX * 2),
-        maxHeight: Math.max(stationBadgeSize, fullRulesFitBox.height * 0.62),
-        maxFontSize: stationFont, minFontSize: stationFont,
-        fontFamily: rulesStack, fontStyle: effectiveRulesFontStyle, measure: measureTextWidth,
-      })
-    : null
-  const stationRowHeight = Math.min(fullRulesFitBox.height * 0.62, Math.max(stationBadgeSize + 16,
-    (stationTextHeight?.items.reduce((bottom, item) =>
-      Math.max(bottom, item.y + (item.kind === 'icon' ? item.size : stationFont)), 0) ?? 0) + 64))
-  const stationDividerY = fullRulesFitBox.y + fullRulesFitBox.height - stationRowHeight
   const stationBadgeY = stationDividerY + 8
   const stationStatsX = fullRulesFitBox.x + fullRulesFitBox.width - stationStatsWidth
   const stationOutline = darkenHex(identityStroke, 0.4)
@@ -1367,11 +1369,12 @@ function TextIconsLayer() {
     x: fullRulesFitBox.x + stationTextInset,
     width: stationTextWidth,
   } : null
+  const stationRulesBottom = Math.min(stationDividerY, flavorTop ?? stationDividerY)
   const rulesFitBox = useMemo(() => stationEnabled
-    ? { ...fullRulesFitBox, height: stationDividerY - fullRulesFitBox.y }
+    ? { ...fullRulesFitBox, height: Math.max(0, stationRulesBottom - fullRulesFitBox.y) }
     : prototypeEnabled
       ? { ...fullRulesFitBox, y: fullRulesFitBox.y + prototypeHeight, height: fullRulesFitBox.height - prototypeHeight }
-      : fullRulesFitBox, [stationEnabled, stationDividerY, fullRulesFitBox, prototypeEnabled, prototypeHeight])
+      : fullRulesFitBox, [stationEnabled, stationRulesBottom, fullRulesFitBox, prototypeEnabled, prototypeHeight])
   const alternateFitBox = stationFitBox ?? prototypeFitBox
   const alternateChunks = prototypeEnabled ? prototypeChunks : stationChunks
 

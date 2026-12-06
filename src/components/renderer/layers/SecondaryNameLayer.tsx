@@ -1,6 +1,6 @@
 import Konva from 'konva'
 import { memo } from 'react'
-import { Group, Layer, Line, Rect, Text } from 'react-konva'
+import { Group, Layer, Shape, Text } from 'react-konva'
 import { shallow } from 'zustand/shallow'
 import {
   getActiveLayoutArtRectFromState,
@@ -20,7 +20,10 @@ import { resolveTypographyFontFace, resolveTypographyInkColor } from '../../../a
 import { getSpaceGothicSecondaryNameClearanceY, SPACE_GOTHIC_FRAME_TRIM_RECT } from '../../../authority/spaceGothicLayoutAuthority'
 import { useEffectiveTypographyFontKey } from '../../../hooks/useEffectiveTypographyFontKey'
 import { resolveReadableInkOnPanel } from '../../../utils/rulesPanelColor'
-import { useCardStore } from '../../../store/useCardStore'
+import { createBoxPanelInnerFillStyle } from '../../../authority/boxPanelFillAuthority'
+import { createPanelTexturePattern, effectivePanelBackground, isUploadedCrownTexture } from '../../../authority/panelBackgroundAuthority'
+import { usePanelBackgroundImage } from '../../../hooks/usePanelBackgroundImage'
+import { resolveProceduralIdentity, useCardStore } from '../../../store/useCardStore'
 
 const TEXT_SHADOW_OFFSET = { x: 1, y: 1 }
 
@@ -40,7 +43,7 @@ function SecondaryNameLayer() {
     secondaryNameAlign,
     secondaryNameLightText,
     secondaryNamePlate,
-    secondaryNameAttachedPlate,
+    secondaryNameAttachedPlate, plateShape, background, frameStroke, italic,
   } = useCardStore(
     (s) => ({
       currentLayout: s.currentLayout,
@@ -53,11 +56,21 @@ function SecondaryNameLayer() {
       secondaryNameLightText: s.cardData.secondaryNameLightText,
       secondaryNameAttachedPlate: s.cardData.secondaryNameAttachedPlate,
       secondaryNamePlate: s.cardData.secondaryNamePlate,
+      italic: s.cardData.secondaryNameItalic,
+      plateShape: s.cardData.secondaryNamePlateShape,
+      background: effectivePanelBackground('secondaryNameBackground', s.cardData.secondaryNameBackground, s.panelBackgroundPreview),
+      frameStroke: resolveProceduralIdentity(
+        s.cardData.typeLine, s.cardData.colorIdentity, s.cardData.name,
+        s.cardData.manaCost, s.autoColorEnabled, s.manualColorKey, s.manualColorHex1,
+        s.manualColorHex2, s.manualColorHex3, s.manualColorHex4, s.manualColorHex5, s.manualColorCount,
+      ).stroke,
     }),
     shallow,
   )
 
   const fontKey = useEffectiveTypographyFontKey('secondaryNameTypography', secondaryNameTypography.fontKey)
+
+  const texture = usePanelBackgroundImage(background)
 
   if (!showSecondaryName || !String(secondaryName ?? '').trim()) {
     return null
@@ -90,39 +103,55 @@ function SecondaryNameLayer() {
     seat.x = frame.x + inset
     seat.width = frame.width - inset * 2
   }
-  const { fontStack, fontStyle } = resolveTypographyFontFace(fontKey, secondaryNameTypography.weight)
-  const textInk = resolveTypographyInkColor(secondaryNameTypography, secondaryNameLightText ? '#fff' : '#111')
+  const { fontStack, fontStyle: weightStyle } = resolveTypographyFontFace(fontKey, secondaryNameTypography.weight)
+  const fontStyle = italic && !weightStyle.includes('italic')
+    ? weightStyle === 'normal' ? 'italic' : `italic ${weightStyle}`
+    : weightStyle
+  const textInk = resolveTypographyInkColor(secondaryNameTypography, secondaryNameLightText ? '#fff' : '#000')
   const contrast = resolveReadableInkOnPanel(textInk)
   const plateFill = secondaryNameTypography.colorManual ? contrast : secondaryNameLightText ? '#171b1a' : '#faf6e9'
   const hasPlate = secondaryNamePlate || secondaryNameAttachedPlate
-  const measuredWidth = secondaryNameAttachedPlate
-    ? new Konva.Text({ text: secondaryName, fontFamily: fontStack, fontStyle, fontSize }).getTextWidth()
-    : 0
+  const measuredWidth = hasPlate ? new Konva.Text({ text: secondaryName, fontFamily: fontStack, fontStyle, fontSize }).getTextWidth() : 0
   const plateWidth = secondaryNameAttachedPlate
     ? Math.min(seat.width * 0.83, Math.max(seat.width * 0.25, measuredWidth + fontSize * 1.6))
-    : seat.width * 0.62
+    : Math.min(seat.width * 0.9, Math.max(seat.width * 0.4, measuredWidth + fontSize * 2))
   if (secondaryNameAttachedPlate && activeLayout.family !== 'space-gothic') {
     seat.y -= Math.min(8, seat.y - artR.y)
   }
   const plateX = seat.x + (seat.width - plateWidth) / 2
   const platePadding = Math.min(18, plateWidth * 0.12)
-  const neckWidth = Math.min(plateWidth * 0.66, seat.width * 0.35)
-  const neckX = plateX + (plateWidth - neckWidth) / 2
   const neckY = nameBarRect.y + nameBarRect.height
   const plateStroke = activeLayout.family === 'space-gothic'
     ? gothicTreatment === 'original' ? '#b3975c' : SPACE_GOTHIC_TREATMENT_INKS[gothicTreatment].trim
-    : textInk
+    : frameStroke
+  const outline = {
+    classic: secondaryNameAttachedPlate ? 'M 0 0 H 100 L 97 100 H 3 Z' : 'M 2 0 H 98 Q 100 0 100 12 V 88 Q 100 100 98 100 H 2 Q 0 100 0 88 V 12 Q 0 0 2 0 Z',
+    ribbon: 'M 0 0 H 100 L 96 50 L 100 100 H 0 L 4 50 Z',
+    shield: 'M 4 0 H 96 L 100 25 L 95 78 L 50 100 L 5 78 L 0 25 Z',
+    scalloped: 'M 4 0 H 96 Q 96 23 100 29 V 71 Q 96 77 96 100 H 4 Q 4 77 0 71 V 29 Q 4 23 4 0 Z',
+  }[plateShape]
 
   return (
     <Layer listening={false}>
-      {secondaryNameAttachedPlate && seat.y > neckY && (
-        <Line
-          points={[neckX, neckY, neckX, seat.y, neckX + neckWidth, seat.y, neckX + neckWidth, neckY]}
-          fill={plateFill}
-          stroke={plateStroke}
-          strokeWidth={3}
-          closed
-        />
+      {hasPlate && (
+        <Shape x={plateX} y={seat.y} sceneFunc={(context) => {
+          const ctx = context as unknown as CanvasRenderingContext2D
+          const path = new Path2D()
+          path.addPath(new Path2D(outline), new DOMMatrix().scale(plateWidth / 100, seat.height / 100))
+          if (secondaryNameAttachedPlate && seat.y > neckY) {
+            const neckInset = plateWidth * 0.2
+            path.rect(neckInset, neckY - seat.y, plateWidth - neckInset * 2, seat.y - neckY)
+          }
+          ctx.fillStyle = texture && isUploadedCrownTexture(background)
+            ? createPanelTexturePattern(ctx, plateWidth, seat.height, texture, 0)
+            : createBoxPanelInnerFillStyle(ctx, plateWidth, seat.height, background || plateFill,
+                false, 'vertical', 100, false, texture, false, 0)
+          ctx.fill(path)
+          ctx.lineJoin = 'round'
+          ctx.strokeStyle = plateStroke
+          ctx.lineWidth = 5
+          ctx.stroke(path)
+        }} />
       )}
       <Group
         listening={false}
@@ -131,28 +160,6 @@ function SecondaryNameLayer() {
         clipWidth={artR.width}
         clipHeight={artR.height}
       >
-        {secondaryNameAttachedPlate ? (
-          <Line
-            x={plateX}
-            y={seat.y}
-            points={[0, 0, plateWidth, 0, plateWidth - 20, seat.height, 20, seat.height]}
-            closed
-            fill={plateFill}
-            stroke={plateStroke}
-            strokeWidth={3}
-          />
-        ) : secondaryNamePlate && (
-          <Rect
-            x={plateX}
-            y={seat.y}
-            width={plateWidth}
-            height={seat.height}
-            cornerRadius={8}
-            fill={plateFill}
-            stroke={textInk}
-            strokeWidth={3}
-          />
-        )}
         <Text
           text={secondaryName}
           x={hasPlate ? plateX + platePadding : seat.x}

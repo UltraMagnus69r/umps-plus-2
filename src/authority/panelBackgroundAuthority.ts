@@ -11,6 +11,7 @@ export function isPanelTextureBackground(value: string): boolean {
 export const PANEL_BACKGROUND_FIELDS = [
   'nameBoxColor',
   'crownBackground',
+  'secondaryNameBackground',
   'typeLineBoxColor',
   'rulesTextBoxColor',
   'ptBoxColor',

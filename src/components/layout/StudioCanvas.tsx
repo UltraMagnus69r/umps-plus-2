@@ -501,7 +501,7 @@ function StudioCanvas({ onRequestSegment, onRequestImport, creatorPreview = fals
                   {studioPreviewShowBleed ? 'Hide bleed' : 'Show bleed'}
                 </span>
               </button>
-              <button
+              {!(creatorPreview && pairedFace?.kind === 'transform') && <button
                 type="button"
                 className="studio-empty-cta studio-empty-cta--flip"
                 onClick={pairedFace ? editOtherFace : flipCard}
@@ -514,7 +514,7 @@ function StudioCanvas({ onRequestSegment, onRequestImport, creatorPreview = fals
               >
                 <RotateCcw className="h-4 w-4" />
                 {pairedFace ? editOtherLabel : flipped ? 'Show front' : 'Flip card'}
-              </button>
+              </button>}
               {(pairedFace?.kind === 'split' || pairedFace?.kind === 'aftermath') && (
                 <button type="button" className="studio-empty-cta" onClick={() => void openCombinedPreview()}>
                   Preview both halves

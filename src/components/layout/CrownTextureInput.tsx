@@ -1,7 +1,10 @@
 import { useRef, useState } from 'react'
 import { useCardStore } from '../../store/useCardStore'
 
-export default function CrownTextureInput() {
+export default function CrownTextureInput({
+  field = 'crownBackground',
+  label = 'crown',
+}: { field?: 'crownBackground' | 'secondaryNameBackground'; label?: string } = {}) {
   const input = useRef<HTMLInputElement>(null)
   const requestId = useRef(0)
   const [error, setError] = useState('')
@@ -27,10 +30,10 @@ export default function CrownTextureInput() {
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
       if (current !== requestId.current) return
       const store = useCardStore.getState()
-      store.setField('crownBackground', canvas.toDataURL('image/webp', 0.88))
+      store.setField(field, canvas.toDataURL('image/webp', 0.88))
       store.commitState()
     } catch {
-      if (current === requestId.current) setError('The crown texture could not be opened.')
+      if (current === requestId.current) setError('The texture could not be opened.')
     } finally {
       URL.revokeObjectURL(url)
     }
@@ -48,7 +51,7 @@ export default function CrownTextureInput() {
         onDrop={(event) => {
           event.preventDefault()
           void useFile(event.dataTransfer.files[0])
-        }}>Upload or drop crown texture</button>
+        }}>Upload or drop {label} texture</button>
       {error && <p role="alert" className="text-xs">{error}</p>}
     </div>
   )

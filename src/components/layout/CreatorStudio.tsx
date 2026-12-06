@@ -80,6 +80,7 @@ export default function CreatorStudio({
 }: Props) {
   const { step, reached, choice } = progress
   const layout = useCardStore((state) => state.cardData.layout)
+  const cloneApplied = useCardStore((state) => state.scryfallCloneApplyStatus.status === 'success')
   const clone = useCardStore((state) => state.cardData.clonedCardImage)
   const hidden = useCardStore((state) => state.currentLayout === 'Hidden')
   const hasDraft = useCardStore((state) => !isCardEffectivelyEmptyForGuidance({
@@ -92,6 +93,8 @@ export default function CreatorStudio({
   const needsName = useCardStore((state) =>
     !state.getActiveLayoutCapabilities().suppressNameBarTextRendering && !state.cardData.name.trim(),
   )
+  const transformSide = useCardStore((state) => state.cardData.pairedFace?.kind === 'transform' ? state.cardData.pairedFace.side : undefined)
+  const editOtherFace = useCardStore((state) => state.editOtherFace)
   const [editorGroup, setEditorGroup] = useState<EditorGroup | null>(null)
   const returnEditorFocus = useRef<EditorGroup | null>(null)
   const editorButtons = useRef<Partial<Record<EditorGroup, HTMLButtonElement>>>({})
@@ -100,7 +103,6 @@ export default function CreatorStudio({
   const [startError, setStartError] = useState('')
   const [imageReady, setImageReady] = useState(false)
   const [loadingCard, setLoadingCard] = useState(false)
-  const [confirmedImport, setConfirmedImport] = useState(false)
   const loadInput = useRef<HTMLInputElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const content = useRef<HTMLElement>(null)
@@ -158,9 +160,9 @@ export default function CreatorStudio({
     if (choice === 'scratch') state.resetCard()
     setStartError('')
     setImageUrl('')
-    setConfirmedImport(false)
     setShowStartChoices(false)
-    onProgress({ ...INITIAL_CREATOR_PROGRESS, choice })
+    const next = choice === 'scratch' ? 1 : choice === 'resume' ? (hidden && clone ? FINAL_STEP : 1) : 0
+    onProgress({ choice, step: next, reached: next })
   }
 
   async function loadCard(file: File) {
@@ -172,7 +174,8 @@ export default function CreatorStudio({
       if (!snapshot) throw new Error('Unsupported file')
       useCardStore.getState().hydrateFromDesign(snapshot)
       setShowStartChoices(false)
-      onProgress({ ...INITIAL_CREATOR_PROGRESS, choice: 'loaded' })
+      const next = useCardStore.getState().currentLayout === 'Hidden' ? FINAL_STEP : 1
+      onProgress({ choice: 'loaded', step: next, reached: next })
     } catch {
       setStartError('This file could not be opened. Choose a card saved from PipMint.')
     } finally {
@@ -186,9 +189,16 @@ export default function CreatorStudio({
   const importMode = choice === 'editable' || choice === 'proxy' || choice === 'url' ? choice : null
   const fullFace = hidden && Boolean(clone) && choice !== 'scratch'
   const activeSteps = fullFace ? [0, FINAL_STEP] : printOnly ? [0, 1, FINAL_STEP] : [0, 1, 2, 3, 4, FINAL_STEP]
+  useEffect(() => {
+    const applied = choice === 'proxy' ? cloneApplied : choice === 'url' && clone === imageUrl.trim()
+    if (step === 0 && applied && fullFace && imageReady) {
+      onProgress({ ...progress, step: FINAL_STEP, reached: FINAL_STEP })
+    }
+  }, [step, choice, cloneApplied, clone, imageUrl, fullFace, imageReady, progress, onProgress])
+
   const stepIndex = activeSteps.indexOf(step)
   const startReady = choice === 'scratch' || choice === 'loaded' || choice === 'resume'
-    || (choice === 'editable' ? confirmedImport || reached > 0 : Boolean(importMode && imageReady))
+    || (choice === 'editable' ? reached > 0 : Boolean(importMode && imageReady))
   const unlocked = !fullFace && !printOnly && needsName ? Math.min(reached, 2) : reached
   const canContinue = step === 0 ? startReady && !loadingCard && !importBusy && (!fullFace || imageReady) : step !== 2 || !needsName
 
@@ -260,6 +270,12 @@ export default function CreatorStudio({
               {STEPS[index].label}
             </button>
           ))}
+          {transformSide && (
+            <button type="button" className="creator-face-switch" onClick={editOtherFace}>
+              <span className="creator-step-marker" aria-hidden="true">⇄</span>
+              {transformSide === 'front' ? 'Edit reverse face' : 'Edit front face'}
+            </button>
+          )}
         </nav>
         <main className="creator-editor" ref={content}>
           <h1 ref={heading} tabIndex={-1}>{activeEditorLabel ?? STEPS[step].heading}</h1>
@@ -296,7 +312,7 @@ export default function CreatorStudio({
             {importMode && <div className="creator-import">
               <Suspense fallback={<p role="status">Loading import options…</p>}>
                 <ScryfallImportSection key={importMode} creatorMode={importMode} cardImageUrl={imageUrl}
-                  setCardImageUrl={setImageUrl} onEditableImported={() => setConfirmedImport(true)} />
+                  setCardImageUrl={setImageUrl} onEditableImported={() => onProgress({ ...progress, step: 1, reached: 1 })} />
               </Suspense>
             </div>}
             {(choice === 'loaded' || choice === 'resume' || choice === 'scratch') &&
