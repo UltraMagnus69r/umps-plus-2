@@ -1,5 +1,5 @@
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Group, Image, Layer, Text, Ellipse, Shape } from 'react-konva'
+import { Group, Image, Layer, Text, Ellipse, Rect, Shape } from 'react-konva'
 import Konva from 'konva'
 import { shallow } from 'zustand/shallow'
 import { getStandardLayoutGeometry, METADATA_FONT_SIZE, SPELL_PRE_MODERN_NAME_STRIP_PADDING_PX, SPELL_PRE_MODERN_RULES_TEXT_SHIFT_UP_PX, SPELL_PRE_MODERN_RULES_TOP_PADDING_PX, SPELL_PRE_MODERN_SET_SYMBOL_SCALE, SPELL_PRE_MODERN_TYPE_LINE_STRIP_PADDING_PX, STAGE_WIDTH, BEVEL_INSET } from '../../../authority/geometryAuthority'
@@ -142,6 +142,8 @@ function darkenHex(hex: string, amount: number): string {
  * Card name, mana cost, type line, rules text, flavor, P/T, set icon.
  */
 function TextIconsLayer() {
+  const stationThreshold = useCardStore((s) => s.cardData.stationThreshold)
+  const stationConditionText = useCardStore((s) => s.cardData.stationConditionText)
   const borderlessRulesBacking = useCardStore((s) => s.cardData.borderlessRulesBacking)
   const layout = getStandardLayoutGeometry()
   const setIconPad = layout.setIconPad
@@ -795,7 +797,7 @@ function TextIconsLayer() {
   )
   const rulesStack = rulesFace.fontStack
   const rulesFontStyleKonva = rulesFace.fontStyle
-  const borderlessAutoInk = activeLayout.variant === 'borderless' && activeCapabilities.supportsRulesTextBoxFrame
+  const borderlessAutoInk = activeLayout.variant === 'borderless' && activeCapabilities.supportsRulesTextBoxTexture
     ? borderlessRulesBacking === 'dark' ? '#faf4e9' : borderlessRulesBacking === 'light' ? '#181515' : null
     : null
   const rulesInkOnPanel = useMemo(() => {
@@ -1269,7 +1271,13 @@ function TextIconsLayer() {
   const { lines: flavorRender, fontSize: effectiveFlavorFontSize, lineHeight: flavorLineHeight } = flavorLayout
 
   const flavorTop = flavorOverArt ? undefined : flavorRender[0]?.y
-  const rulesFitBox = useMemo(() => {
+  const stationEnabled = Boolean(stationThreshold) &&
+    (activeLayout.variant === 'station-artifact' || activeLayout.variant === 'station-land')
+  const stationChunks = useMemo(
+    () => stationEnabled ? resolveChunks(stationConditionText) : [],
+    [stationEnabled, stationConditionText, manaImageTick],
+  )
+  const fullRulesFitBox = useMemo(() => {
     const box = battleLayout
       ? { ...getBattleRulesTextContentRect(), padX: 0, padTop: 0, padBottom: 0 }
       : {
@@ -1300,12 +1308,38 @@ function TextIconsLayer() {
     rulesPadBottom,
   ])
 
+  const stationDividerY = fullRulesFitBox.y + Math.floor(fullRulesFitBox.height * 0.60)
+  const stationBadgeSize = 66
+  const stationFitBox = stationEnabled ? {
+    ...fullRulesFitBox,
+    y: stationDividerY,
+    height: fullRulesFitBox.y + fullRulesFitBox.height - stationDividerY,
+    x: fullRulesFitBox.x + stationBadgeSize + 10,
+    width: Math.max(1, fullRulesFitBox.width - stationBadgeSize - 10),
+  } : null
+  const rulesFitBox = useMemo(() => stationEnabled
+    ? { ...fullRulesFitBox, height: stationDividerY - fullRulesFitBox.y }
+    : fullRulesFitBox, [stationEnabled, stationDividerY, fullRulesFitBox])
+
   const rulesFontScale = fullArtOnly ? 1.25 : 1
   const rulesRenderFontStyle = standardFullArt ? 'bold' : effectiveRulesFontStyle
   const rulesLineHeightRatio = battleLayout ? 1.15 : RULES_LINE_HEIGHT_RATIO
   const effectiveRulesFontSize = useMemo(
     () =>
-      getScaledRulesFontSize({
+      Math.min(stationFitBox ? getScaledRulesFontSize({
+        chunks: stationChunks,
+        startSize: rulesTargetStart * rulesFontScale,
+        minSize: rulesMinFont * rulesFontScale,
+        maxSize: rulesMaxFont * rulesFontScale,
+        boxWidth: stationFitBox.width,
+        boxHeight: stationFitBox.height,
+        paddingTop: stationFitBox.padTop,
+        paddingBottom: stationFitBox.padBottom,
+        paddingX: stationFitBox.padX,
+        lineHeightRatio: rulesLineHeightRatio,
+        fontFamily: rulesStack,
+        fontStyle: rulesRenderFontStyle,
+      }) : Infinity, getScaledRulesFontSize({
         chunks: rulesChunks,
         startSize: rulesTargetStart * rulesFontScale,
         minSize: rulesMinFont * rulesFontScale,
@@ -1318,8 +1352,10 @@ function TextIconsLayer() {
         lineHeightRatio: rulesLineHeightRatio,
         fontFamily: rulesStack,
         fontStyle: rulesRenderFontStyle,
-      }),
+      })),
     [
+      stationFitBox,
+      stationChunks,
       getScaledRulesFontSize,
       rulesChunks,
       rulesLineHeightRatio,
@@ -1342,7 +1378,7 @@ function TextIconsLayer() {
   )
   const rulesIconSize = effectiveRulesFontSize
 
-  const rulesRender = useMemo((): RichItem[] => {
+  const renderRulesRegion = useCallback((rulesFitBox: typeof fullRulesFitBox, rulesChunks: typeof stationChunks): RichItem[] => {
     const items: RichItem[] = []
     const originX = rulesFitBox.x + rulesFitBox.padX
     const originY = rulesFitBox.y + rulesFitBox.padTop
@@ -1394,16 +1430,11 @@ function TextIconsLayer() {
       }
     }
     return items
-  }, [
-    rulesFitBox,
-    rulesChunks,
-    effectiveRulesFontSize,
-    rulesIconSize,
-    rulesLineHeight,
-    measureTextWidth,
-    rulesStack,
-    rulesRenderFontStyle,
-  ])
+  }, [effectiveRulesFontSize, rulesIconSize, rulesLineHeight, measureTextWidth, rulesStack, rulesRenderFontStyle])
+  const rulesRender = useMemo(() => renderRulesRegion(rulesFitBox, rulesChunks), [renderRulesRegion, rulesFitBox, rulesChunks])
+  const allRulesRender = stationFitBox
+    ? [...rulesRender, ...renderRulesRegion(stationFitBox, stationChunks)]
+    : rulesRender
 
   const printedFlavorOffset = useModernPrintText && !flavorOverArt && flavorRender.length
     ? Math.min(0, rulesRender.reduce(
@@ -1672,10 +1703,18 @@ function TextIconsLayer() {
         clipWidth={effectiveRulesInnerW}
         clipHeight={rulesClipH}
       >
+        {stationFitBox && (
+          <Group listening={false}>
+            <Rect x={fullRulesFitBox.x} y={stationDividerY} width={fullRulesFitBox.width} height={stationFitBox.height} fill="#302c3c" opacity={0.12} />
+            <Rect x={fullRulesFitBox.x} y={stationDividerY} width={fullRulesFitBox.width} height={4} fill="#645b70" />
+            <Rect x={fullRulesFitBox.x + 5} y={stationDividerY + 9} width={stationBadgeSize} height={stationBadgeSize} cornerRadius={stationBadgeSize / 2} fill="#43394f" stroke="#9e91aa" strokeWidth={3} />
+            <Text text={`${stationThreshold}+`} x={fullRulesFitBox.x + 5} y={stationDividerY + 9} width={stationBadgeSize} height={stationBadgeSize} align="center" verticalAlign="middle" fontFamily={rulesStack} fontStyle="bold" fontSize={31} fill="#fff7e8" />
+          </Group>
+        )}
         {!landRulesAsSecondaryArt &&
           !suppressRulesTextRendering &&
           !supportsPlaneswalkerAbilities &&
-          rulesRender.map((it, idx) =>
+          allRulesRender.map((it, idx) =>
           it.kind === 'icon' ? (() => {
             const img = getManaImage(it.key, it.dataUrl)
             const useFallback = !img || (img.complete && img.naturalWidth === 0)

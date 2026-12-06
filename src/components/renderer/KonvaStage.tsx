@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Stage } from 'react-konva'
+import { Layer, Rect, Stage } from 'react-konva'
 import type Konva from 'konva'
 import {
   BLEED_PX,
@@ -15,7 +15,7 @@ import {
 import { getOuterBorderFill } from '../../authority/colorAuthority'
 import { UI_PREVIEW_SURFACE } from '../../authority/panelSurfaceAuthority'
 import { shouldRenderNameplateCrown } from '../../authority/crownLayoutAuthority'
-import { getActiveLayoutCapabilitiesFromState } from '../../authority/layoutRegistry'
+import { getActiveLayoutCapabilitiesFromState, getActiveLayoutRegionsFromState, layoutRegionToStageRect } from '../../authority/layoutRegistry'
 import type { LayoutId } from '../../authority/layoutTaxonomy'
 import { useStudioPreviewShowBleed } from '../../hooks/useStudioPreviewShowBleed'
 import { useCardStore } from '../../store/useCardStore'
@@ -106,6 +106,7 @@ function KonvaStage({
   const clonedCardImage = useCardStore((s) => s.cardData.clonedCardImage)
   const activeLayout = useCardStore((s) => (s.creatorLayoutPreview ?? s.cardData.layout) as LayoutId)
   const borderlessRulesBacking = useCardStore((s) => s.cardData.borderlessRulesBacking)
+  const borderlessRulesOpacity = useCardStore((s) => s.cardData.borderlessRulesOpacity)
   const crownAssetId = useCardStore((s) => (s.creatorStylePreview.crownAssetId ?? s.cardData.crownAssetId))
   const layoutCaps = useMemo(
     () =>
@@ -120,6 +121,14 @@ function KonvaStage({
     currentLayout,
     crownAssetId,
   })
+  const translucentRules = activeLayout.variant === 'borderless' &&
+    layoutCaps.supportsRulesTextBoxTexture && borderlessRulesBacking !== 'frame'
+  const translucentRulesRect = translucentRules
+    ? layoutRegionToStageRect(getActiveLayoutRegionsFromState({
+        currentLayout,
+        cardData: { layout: activeLayout },
+      }).rulesText)
+    : null
   const showRulesTexture =
     layoutCaps.supportsPlaneswalkerModernV2Layout ||
     (layoutCaps.supportsRulesTextBoxTexture && !layoutCaps.supportsPreModernTextBoxFrame)
@@ -331,9 +340,21 @@ function KonvaStage({
                 {layoutCaps.supportsSagaClassChrome ? <SagaClassChromeLayer /> : null}
                 {showCrown ? <CrownLayer /> : null}
                 {layoutCaps.supportsNamePlateBox ? <NamePlateLayer /> : null}
-                {showRulesTexture && !(activeLayout.variant === 'borderless' && borderlessRulesBacking !== 'frame') ? <RulesTextBoxTextureLayer /> : null}
+                {showRulesTexture && !translucentRules ? <RulesTextBoxTextureLayer /> : null}
                 {layoutCaps.supportsSpellTextBoxPanel ? <SpellTextBoxLayer /> : null}
-                {showBundledRulesPanel ? <PreModernRulesTextBoxLayer /> : null}
+                {showBundledRulesPanel && !translucentRules ? <PreModernRulesTextBoxLayer /> : null}
+                {translucentRulesRect && (
+                  <Layer listening={false}>
+                    <Rect
+                      {...translucentRulesRect}
+                      fill={borderlessRulesBacking === 'dark' ? '#17151a' : '#f3eee0'}
+                      stroke={borderlessRulesBacking === 'dark' ? '#927a6c' : '#66564c'}
+                      opacity={borderlessRulesOpacity / 100}
+                      strokeWidth={4}
+                      cornerRadius={8}
+                    />
+                  </Layer>
+                )}
                 {/* Battle: type plate above rules parchment for clean MotM transition. */}
                 {layoutCaps.usesLandscapeStage ? <BattleTypePlateLayer /> : null}
                 {activeLayout.family === 'land' ? <LandSecondaryArtLayer /> : null}

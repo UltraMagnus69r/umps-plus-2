@@ -315,6 +315,8 @@ export default function SidebarLeft({ inspectorSegment, flowStepId = null, creat
   const toughness = useCardStore((s) => s.cardData.toughness)
   const showPowerToughness = useCardStore((s) => s.cardData.showPowerToughness)
   const battleDefense = useCardStore((s) => s.cardData.battleDefense)
+  const stationThreshold = useCardStore((s) => s.cardData.stationThreshold)
+  const stationConditionText = useCardStore((s) => s.cardData.stationConditionText)
   const preparedSpellName = useCardStore((s) => s.cardData.preparedSpellName)
   const preparedSpellManaCost = useCardStore((s) => s.cardData.preparedSpellManaCost)
   const preparedSpellType = useCardStore((s) => s.cardData.preparedSpellType)
@@ -1238,6 +1240,31 @@ export default function SidebarLeft({ inspectorSegment, flowStepId = null, creat
                 />
               ) : null}
 
+              {(activeLayout.variant === 'station-artifact' || activeLayout.variant === 'station-land') && (
+                <div className="space-y-2">
+                  <FieldRow label="Station charge threshold" layout="stacked">
+                    <input
+                      aria-label="Station charge threshold"
+                      className={INPUT_CLASS}
+                      value={stationThreshold}
+                      inputMode="numeric"
+                      maxLength={3}
+                      placeholder="e.g., 8"
+                      onChange={(event) => setField('stationThreshold', event.target.value.replace(/\D/g, ''))}
+                      onBlur={commitState}
+                    />
+                  </FieldRow>
+                  <FieldRow label="Ability at threshold" layout="stacked">
+                    <textarea
+                      aria-label="Ability at threshold"
+                      className={INPUT_CLASS}
+                      value={stationConditionText}
+                      onChange={(event) => setField('stationConditionText', event.target.value)}
+                      onBlur={commitState}
+                    />
+                  </FieldRow>
+                </div>
+              )}
               {shouldShowRulesTextEditor(pdInput) ? (
                 <div className="space-y-2 py-1">
                   <div className="flex flex-wrap items-center gap-2">

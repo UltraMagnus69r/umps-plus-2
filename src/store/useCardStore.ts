@@ -228,6 +228,8 @@ export interface CardData {
   /** Land / Standard + Borderless: stable id for bundled panel in `public/land-panels` (not a filesystem path). */
   landSecondaryPanelId: string
   classicBasicLand: boolean
+  stationThreshold: string
+  stationConditionText: string
   modernPrintText: boolean
   borderlessRulesBacking: 'frame' | 'dark' | 'light'
   borderlessRulesOpacity: number
@@ -1165,6 +1167,8 @@ export const defaultCardData: CardData = {
   artImage: '',
   landSecondaryPanelId: '',
   classicBasicLand: false,
+  stationThreshold: '',
+  stationConditionText: '',
   modernPrintText: false,
   borderlessRulesBacking: 'frame',
   borderlessRulesOpacity: 78,
@@ -1428,6 +1432,9 @@ function normalizeSnapshot(s: Snapshot): Snapshot {
     colorIdentity,
     layout,
     classicBasicLand: anyS?.classicBasicLand === true,
+    stationThreshold: /^\d{1,3}$/.test(String(anyS?.stationThreshold ?? ''))
+      ? String(anyS.stationThreshold) : '',
+    stationConditionText: typeof anyS?.stationConditionText === 'string' ? anyS.stationConditionText : '',
     modernPrintText: anyS?.modernPrintText === true,
     borderlessRulesBacking: anyS?.borderlessRulesBacking === 'dark' || anyS?.borderlessRulesBacking === 'light'
       ? anyS.borderlessRulesBacking : 'frame',
@@ -2079,6 +2086,9 @@ colorBlendDirection: 'vertical',
             return
           }
           const mapped = buildScryfallImportMappedUpdate(data, scryfallFieldsToSystemUpdate(data))
+          const station = /(?:^|\n)Station\b/i.test(data.oracle_text ?? '')
+            ? /(?:^|\n)(\d{1,3})\+\s*\|\s*([\s\S]+)$/.exec(data.oracle_text ?? '')
+            : null
           const pwExtras = buildScryfallPlaneswalkerExtras(data)
           const sagaClassExtras = buildScryfallSagaClassExtras(data)
 
@@ -2094,7 +2104,12 @@ colorBlendDirection: 'vertical',
           set((state) => {
             if (!isLatestScryfallContentAction(actionToken)) return state
             const dirty = nextFieldDirtyAfterScryfallMappedClear(state.isFieldDirty, mapped)
-            const normalizedLayout = normalizeRequestedLayoutSwitch(state.cardData.layout, data.inferred_layout)
+            const stationLayout = station && /\bPlanet\b/i.test(data.type_line ?? '')
+              ? { family: 'land', variant: 'station-land' } as const
+              : station && /\bSpacecraft\b/i.test(data.type_line ?? '')
+                ? { family: 'standard', variant: 'station-artifact' } as const
+                : null
+            const normalizedLayout = normalizeRequestedLayoutSwitch(state.cardData.layout, stationLayout ?? data.inferred_layout)
             const hidePtForLayout =
               normalizedLayout.family === 'land' ||
               normalizedLayout.family === 'planeswalker' ||
@@ -2126,6 +2141,19 @@ colorBlendDirection: 'vertical',
             const systemResult = applySystemUpdateToCardData(cardData, dirty, mapped)
             cardData = { ...systemResult.cardData, clonedCardImage: '' }
             shouldRefitArt = systemResult.shouldRefitArt
+            if (station && stationLayout) {
+              cardData = {
+                ...cardData,
+                cardText: normalizeStoreRulesText((data.oracle_text ?? '').slice(0, station.index).trim()),
+                stationThreshold: station[1],
+                stationConditionText: normalizeStoreRulesText(station[2].trim()),
+                ...(stationLayout.variant === 'station-artifact' ? {
+                  power: data.power ?? '',
+                  toughness: data.toughness ?? '',
+                  showPowerToughness: Boolean(data.power && data.toughness),
+                } : null),
+              }
+            }
 
             if (pwExtras) {
               cardData = applyPlaneswalkerStructuredSync({ ...cardData, ...pwExtras })

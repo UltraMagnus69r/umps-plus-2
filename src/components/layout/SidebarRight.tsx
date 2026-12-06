@@ -609,7 +609,7 @@ const activeLayoutCapabilities = useMemo(
             />
           </div>
         )}
-      {activeLayout.variant === 'borderless' && activeLayoutCapabilities.supportsRulesTextBoxFrame && (
+      {activeLayout.variant === 'borderless' && activeLayoutCapabilities.supportsRulesTextBoxTexture && (
         <div className="space-y-2">
           <FieldRow label="Rules panel backing" layout="stacked">
             <select
