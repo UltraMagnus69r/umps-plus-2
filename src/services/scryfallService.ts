@@ -26,6 +26,7 @@ function scryfallFetch(url: string, init?: RequestInit): Promise<Response> {
 /** Minimal card JSON shape from Scryfall (normal cards + optional faces). */
 type ScryfallImageUris = ScryfallImageUriSet & { small?: string }
 type ScryfallCardFace = {
+  colors?: string[]
   name?: string | null
   mana_cost?: string | null
   type_line?: string | null
@@ -214,6 +215,7 @@ export type ScryfallCardFields = {
   full_art: boolean
   border_color: string | null
   frame_effects: readonly string[]
+  paired_print?: { kind: 'transform' | 'modal'; reverse: ScryfallCardFields }
   adventure_spell?: { name: string; manaCost: string; typeLine: string; rules: string }
   inferred_layout: LayoutId
 }
@@ -262,7 +264,11 @@ function mapRawCardToFields(card: ScryfallRawCard): ScryfallCardFields {
   const layoutHints = readScryfallLayoutHints(card)
   const inferredLayout = inferScryfallLayoutId(layoutHints)
   const adventure = card.layout === 'adventure' ? card.card_faces?.[1] : undefined
-  const face = adventure ? card.card_faces?.[0] ?? null : pickImportFace(card, inferredLayout)
+  const pairedKind = card.layout === 'modal_dfc' ? 'modal'
+    : card.layout === 'transform' || card.layout === 'battle' ? 'transform'
+    : null
+  const reverseFace = pairedKind ? card.card_faces?.[1] : undefined
+  const face = adventure || reverseFace ? card.card_faces?.[0] ?? null : pickImportFace(card, inferredLayout)
   const faceName = face?.name != null ? toStr(face.name) : null
   const typeLine =
     (face?.type_line != null ? toStr(face.type_line) : null) ??
@@ -318,12 +324,24 @@ function mapRawCardToFields(card: ScryfallRawCard): ScryfallCardFields {
       (card.watermark != null ? toStr(card.watermark) : null),
     art_crop_uri: resolveScryfallImportArtUri(imageUris, faceInferred.variant),
     png_uri: extractPngUrl(card, face),
-    color_identity: Array.isArray(card.color_identity)
+    color_identity: pairedKind && face?.colors?.length ? face.colors : Array.isArray(card.color_identity)
       ? (card.color_identity.filter((x): x is string => typeof x === 'string') as string[])
       : null,
     full_art: faceHints.full_art,
     border_color: faceHints.border_color,
     frame_effects: faceHints.frame_effects,
+    paired_print: pairedKind && reverseFace ? {
+      kind: pairedKind,
+      reverse: mapRawCardToFields({
+        id: card.id, set: card.set, collector_number: card.collector_number, rarity: card.rarity,
+        lang: card.lang, frame: card.frame, border_color: card.border_color,
+        ...reverseFace, name: reverseFace.name ?? undefined,
+        color_identity: reverseFace.colors?.length ? reverseFace.colors : Array.from(
+          (reverseFace.oracle_text ?? '').matchAll(/(?:Add\s+)\{([WUBRG])\}/g), (match) => match[1],
+        ),
+        layout: 'normal',
+      }),
+    } : undefined,
     adventure_spell: adventure ? {
       name: adventure.name ?? '',
       manaCost: adventure.mana_cost ?? '',

@@ -50,6 +50,9 @@ function StudioCanvas({ onRequestSegment, onRequestImport, creatorPreview = fals
     })
   })
   const resetCard = useCardStore((s) => s.resetCard)
+  const pairedFace = useCardStore((s) => s.cardData.pairedFace)
+  const setPairedFaceKind = useCardStore((s) => s.setPairedFaceKind)
+  const editOtherFace = useCardStore((s) => s.editOtherFace)
   const printBackImage = useCardStore((s) => s.cardData.printBackImage)
   const battleBack = useCardStore((s) => isBattleLayout(s.cardData.layout))
   const flipBackSrc = printBackImage || CARD_BACK_SRC
@@ -479,15 +482,33 @@ function StudioCanvas({ onRequestSegment, onRequestImport, creatorPreview = fals
               <button
                 type="button"
                 className="studio-empty-cta studio-empty-cta--flip"
-                onClick={flipCard}
+                onClick={pairedFace ? editOtherFace : flipCard}
                 aria-disabled={isFlipping}
-                aria-pressed={flipped}
-                aria-label={flipped ? 'Show card front' : 'Show card back'}
-                title={flipped ? 'Show front' : printBackImage ? 'Flip to card back' : 'Flip to default card back'}
+                aria-pressed={pairedFace ? pairedFace.side === 'reverse' : flipped}
+                aria-label={pairedFace
+                  ? pairedFace.side === 'front' ? 'Edit reverse face' : 'Edit front face'
+                  : flipped ? 'Show card front' : 'Show card back'}
+                title={pairedFace ? 'Switch editable face' : flipped ? 'Show front' : printBackImage ? 'Flip to card back' : 'Flip to default card back'}
               >
                 <RotateCcw className="h-4 w-4" />
-                {flipped ? 'Show front' : 'Flip card'}
+                {pairedFace ? pairedFace.side === 'front' ? 'Edit reverse' : 'Edit front' : flipped ? 'Show front' : 'Flip card'}
               </button>
+              <select
+                aria-label="Double-faced card type"
+                className="studio-empty-cta"
+                value={pairedFace?.kind ?? ''}
+                onChange={(event) => {
+                  const kind = event.target.value
+                  if (kind === 'transform' || kind === 'modal') {
+                    setFlipped(false)
+                    setPairedFaceKind(kind)
+                  }
+                }}
+              >
+                <option value="" disabled={!!pairedFace}>Add reverse face</option>
+                <option value="transform">Transform</option>
+                <option value="modal">Modal double-faced</option>
+              </select>
             </div>
           </div>
         </div>

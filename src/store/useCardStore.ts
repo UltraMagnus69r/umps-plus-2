@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
+import { isPairedFaceRenderFrame } from '../authority/pairedFaceRenderAuthority'
 import type { ScryfallCardFields, ScryfallPrintCandidate } from '../services/scryfallService'
 import {
   mapScryfallWatermarkToPath,
@@ -378,6 +379,11 @@ export interface CardData {
    * Flip preview still shows the default illustration back unless this is set later.
    */
   printBackImage?: string
+  pairedFace?: {
+    kind: 'transform' | 'modal'
+    side: 'front' | 'reverse'
+    other: Omit<CardData, 'pairedFace'>
+  }
 
   /** Module 5.1 — Creative Suite typography per major face text region. */
   secondaryNameTypography: CardFieldTypography
@@ -1089,6 +1095,8 @@ setManualUseTwoColors: (enabled: boolean) => void
   markDesignSaved: () => void
   /** Module 5.3 — full default card, preview-first layout, field dirty cleared; bumps UI epoch. */
   resetCard: () => void
+  setPairedFaceKind: (kind: 'transform' | 'modal') => void
+  editOtherFace: () => void
   /** @deprecated Prefer `resetCard`; identical behavior. */
   resetCardData: () => void
   undo: () => void
@@ -1284,7 +1292,7 @@ function shallowEqualSnapshot(a: Snapshot, b: Snapshot): boolean {
 }
 
 
-function normalizeSnapshot(s: Snapshot): Snapshot {
+function normalizeSnapshot(s: Snapshot, allowPair = true): Snapshot {
   // Ensure stable presence of all CardData keys so undo/redo snapshots and comparisons
   // are not affected by missing optional fields.
   const anyS = s as any
@@ -1346,6 +1354,14 @@ function normalizeSnapshot(s: Snapshot): Snapshot {
       selection: selectedTexture,
       opacity: textureOpacity,
     },
+    pairedFace: allowPair && (anyS?.pairedFace?.kind === 'transform' || anyS?.pairedFace?.kind === 'modal')
+      && anyS.pairedFace.other && typeof anyS.pairedFace.other === 'object'
+      ? {
+          kind: anyS.pairedFace.kind,
+          side: anyS.pairedFace.side === 'reverse' ? 'reverse' : 'front',
+          other: normalizeSnapshot(anyS.pairedFace.other, false),
+        }
+      : undefined,
     printBackImage:
       typeof anyS?.printBackImage === 'string' && anyS.printBackImage.length > 0
         ? anyS.printBackImage
@@ -2091,6 +2107,11 @@ colorBlendDirection: 'vertical',
             : null
           const pwExtras = buildScryfallPlaneswalkerExtras(data)
           const sagaClassExtras = buildScryfallSagaClassExtras(data)
+          const pairedPrint = data.paired_print
+          const reverse = pairedPrint?.reverse
+          const reverseMapped = reverse
+            ? buildScryfallImportMappedUpdate(reverse, scryfallFieldsToSystemUpdate(reverse)) : null
+          const reverseImage = reverseMapped?.artImage ? await loadSharedImage(reverseMapped.artImage) : null
 
           if (mapped.artImage) {
             await loadSharedImage(String(mapped.artImage))
@@ -2186,6 +2207,25 @@ colorBlendDirection: 'vertical',
               if (t !== cardData.cardText) cardData = { ...cardData, cardText: t }
             }
 
+            if (pairedPrint && reverse && reverseMapped) {
+              let reverseData = applySystemUpdateToCardData(
+                { ...defaultCardData, layout: reverse.inferred_layout },
+                createInitialFieldDirty(),
+                reverseMapped,
+              ).cardData
+              const reversePlaneswalker = buildScryfallPlaneswalkerExtras(reverse)
+              if (reversePlaneswalker) {
+                reverseData = applyPlaneswalkerStructuredSync({ ...reverseData, ...reversePlaneswalker })
+              }
+              const reverseSaga = buildScryfallSagaClassExtras(reverse)
+              reverseData = normalizeSnapshot({
+                ...reverseData,
+                ...reverseSaga,
+                artIntrinsicWidth: reverseImage?.img.naturalWidth ?? 0,
+                artIntrinsicHeight: reverseImage?.img.naturalHeight ?? 0,
+              }, false)
+              cardData = { ...cardData, pairedFace: { kind: pairedPrint.kind, side: 'front', other: reverseData } }
+            }
             // Keep overlay cleared after structured extras merges.
             cardData = { ...cardData, clonedCardImage: '' }
 
@@ -3024,6 +3064,47 @@ setManualUseTwoColors: (enabled) =>
         })
       },
 
+      setPairedFaceKind: (kind) => {
+        const { cardData } = get()
+        const pairedFace = cardData.pairedFace ?? {
+          kind,
+          side: 'front' as const,
+          other: normalizeSnapshot({
+            ...defaultCardData,
+            artist: cardData.artist,
+            set: cardData.set,
+            collector_number: cardData.collector_number,
+            rarity: cardData.rarity,
+            language: cardData.language,
+          }, false),
+        }
+        set({ cardData: { ...cardData, pairedFace: { ...pairedFace, kind } } })
+        get().commitState()
+      },
+
+      editOtherFace: () => {
+        const { cardData } = get()
+        const { pairedFace, ...other } = cardData
+        if (!pairedFace) return
+        beginScryfallContentAction()
+        const next = normalizeSnapshot({
+          ...pairedFace.other,
+          pairedFace: {
+            kind: pairedFace.kind,
+            side: pairedFace.side === 'front' ? 'reverse' : 'front',
+            other,
+          },
+        })
+        set({
+          cardData: next,
+          currentLayout: layoutToLegacyMode(next.layout),
+          creatorLayoutPreview: null,
+          creatorStylePreview: {},
+          isFieldDirty: createInitialFieldDirty(),
+        })
+        get().commitState()
+      },
+
       resetCardData: () => {
         get().resetCard()
       },
@@ -3042,6 +3123,7 @@ setManualUseTwoColors: (enabled) =>
 
           return {
             ...state,
+            currentLayout: layoutToLegacyMode(previous.layout),
             cardData: { ...normalizeSnapshot(previous) },
             committed: { ...normalizeSnapshot(previous) },
             past: remainingPast,
@@ -3065,6 +3147,7 @@ setManualUseTwoColors: (enabled) =>
 
           return {
             ...state,
+            currentLayout: layoutToLegacyMode(next.layout),
             cardData: { ...normalizeSnapshot(next) },
             committed: { ...normalizeSnapshot(next) },
             past: trimmedPast,
@@ -3120,7 +3203,9 @@ setManualUseTwoColors: (enabled) =>
     {
       name: 'um-proxy-showcase-store',
       version: 1,
-      storage: createJSONStorage(() => debouncedPersistStorage),
+      storage: isPairedFaceRenderFrame
+        ? createJSONStorage(() => ({ getItem: () => null, setItem: () => {}, removeItem: () => {} }))
+        : createJSONStorage(() => debouncedPersistStorage),
       migrate: (persistedState) => {
         const ps = persistedState as { schemaVersion?: number } | null | undefined
         if (ps != null && typeof ps === 'object' && ps.schemaVersion === PERSIST_SCHEMA_VERSION) return persistedState as any
@@ -3135,10 +3220,23 @@ setManualUseTwoColors: (enabled) =>
         } as any
       },
       partialize: (state) => {
-        const { artImage, setIconImage, ...cardDataSansImages } = state.cardData as any
+        const { artImage, setIconImage, pairedFace, ...cardDataSansImages } = state.cardData
+        const peer = pairedFace?.other
+        const storedPeer = peer ? {
+          ...peer,
+          artImage: peer.artImage?.startsWith('https://') ? peer.artImage : '',
+          setIconImage: peer.setIconImage?.startsWith('https://') ? peer.setIconImage : '',
+        } : null
         return {
           schemaVersion: state.schemaVersion,
-          cardData: cardDataSansImages,
+          cardData: {
+            ...cardDataSansImages,
+            ...(pairedFace ? {
+              artImage: artImage?.startsWith('https://') ? artImage : '',
+              setIconImage: setIconImage?.startsWith('https://') ? setIconImage : '',
+            } : null),
+            pairedFace: pairedFace && storedPeer ? { ...pairedFace, other: storedPeer } : undefined,
+          },
           settings: state.settings,
           currentLayout: state.currentLayout,
           showTooltips: state.showTooltips,

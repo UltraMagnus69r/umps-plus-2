@@ -142,6 +142,7 @@ function darkenHex(hex: string, amount: number): string {
  * Card name, mana cost, type line, rules text, flavor, P/T, set icon.
  */
 function TextIconsLayer() {
+  const pairedFace = useCardStore((s) => s.cardData.pairedFace)
   const stationThreshold = useCardStore((s) => s.cardData.stationThreshold)
   const stationConditionText = useCardStore((s) => s.cardData.stationConditionText)
   const borderlessRulesBacking = useCardStore((s) => s.cardData.borderlessRulesBacking)
@@ -933,13 +934,19 @@ function TextIconsLayer() {
     nameManaIconGap,
   ])
 
-  const nameLeftInset = pkmnCollectorLayout ? PKMN_NAME_TEXT_LEFT_INSET : 10
+  const hasFaceMarker = pairedFace && !pkmnCollectorLayout && !suppressNameBarTextRendering &&
+    !suppressNameBarManaCostRendering
+  const markerOnRight = hasFaceMarker && pairedFace.kind === 'transform' && pairedFace.side === 'reverse'
+  const markerSize = Math.min(54, nameInnerH * 0.78)
+  const markerInset = hasFaceMarker ? markerSize + 8 : 0
+  const nameLeftInset = (pkmnCollectorLayout ? PKMN_NAME_TEXT_LEFT_INSET : 10)
+    + (markerOnRight ? 0 : markerInset)
   const nameTextMaxW = suppressNameBarManaCostRendering
     ? Math.max(1, preModernFaceText ? artRect.width : nameInnerW)
     : Math.max(
         1,
         (preModernFaceText ? artRect.width : nameInnerW) -
-          (preModernFaceText ? 0 : nameLeftInset + 10) -
+          (preModernFaceText ? markerInset : nameLeftInset + 10 + (markerOnRight ? markerInset : 0)) -
           (manaCostRender.totalWidth > 0 ? manaCostRender.totalWidth + (preModernFaceText ? 6 : 10) : 0),
       )
 
@@ -1539,10 +1546,31 @@ function TextIconsLayer() {
         blurRadius={INK_SPREAD_BLUR_RADIUS}
         listening={false}
       >
+      {hasFaceMarker && (
+        <Group
+          x={markerOnRight
+            ? (preModernFaceText ? artRect.x + artRect.width : nameInnerX + nameInnerW) - markerSize - 10
+            : preModernFaceText ? artRect.x : nameInnerX + 10}
+          y={(supportsPreModernFaceLayout ? preModernNameRowY : nameInnerY) + (nameInnerH - markerSize) / 2}
+          listening={false}
+        >
+          <Ellipse x={markerSize / 2} y={markerSize / 2} radiusX={markerSize / 2} radiusY={markerSize / 2} fill="#26232a" stroke="#d2c8bd" strokeWidth={3} />
+          <Text
+            text={pairedFace.kind === 'modal' ? pairedFace.side === 'front' ? '▲' : '▼' : pairedFace.side === 'front' ? '△' : '▽'}
+            width={markerSize}
+            height={markerSize}
+            fontSize={markerSize * 0.63}
+            fontFamily="Arial, sans-serif"
+            fill="#fbf6e9"
+            align="center"
+            verticalAlign="middle"
+          />
+        </Group>
+      )}
       {!suppressNameBarTextRendering && (
       <Text
         text={cardName}
-        x={suppressNameBarManaCostRendering ? nameInnerX : preModernFaceText ? artRect.x : nameInnerX + nameLeftInset}
+        x={suppressNameBarManaCostRendering ? nameInnerX : preModernFaceText ? artRect.x + (markerOnRight ? 0 : markerInset) : nameInnerX + nameLeftInset}
         y={
           supportsPreModernFaceLayout
             ? preModernNameRowY
@@ -1579,7 +1607,7 @@ function TextIconsLayer() {
               ? artRect.x + artRect.width
               : recipeManaRect
                 ? recipeManaRect.x + recipeManaRect.width
-                : nameInnerX + nameInnerW - 10) - manaCostRender.totalWidth,
+                : nameInnerX + nameInnerW - 10) - manaCostRender.totalWidth - (markerOnRight ? markerInset : 0),
           )}
           y={Math.round(
             supportsPreModernFaceLayout

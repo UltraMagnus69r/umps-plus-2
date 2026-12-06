@@ -15,6 +15,7 @@ import { shallow } from 'zustand/shallow'
 import { resetStudioFlowToStart } from '../../authority/studioFlowAuthority'
 import { migrateDesignPayload, useCardStore } from '../../store/useCardStore'
 import { saveDesign } from '../../utils/fileUtils'
+import { exportPairedFaces } from '../../services/pairedFaceExportService'
 import { generateHighResExport } from '../../services/exportService'
 import { resolvePngFilename } from '../../utils/filenameAuthority'
 import {
@@ -95,12 +96,14 @@ export default function StudioMoreMenu({ onOpenSave, onOpenPrint, inline = false
     if (!st.stageExporter) return
     setSending(true)
     try {
-      const blob = await generateHighResExport(st.stageExporter, {
+      const pair = await exportPairedFaces(st)
+      const front = st.cardData.pairedFace?.side === 'reverse' ? st.cardData.pairedFace.other : st.cardData
+      const blob = pair?.front ?? await generateHighResExport(st.stageExporter, {
         includeBleed: st.exportPngIncludeBleed,
       })
       const baseName = resolvePngFilename(
-        st.cardData.filename,
-        st.cardData.filenameSlug,
+        front.filename,
+        front.filenameSlug,
         st.isFieldDirty.filename,
         'card',
       )
@@ -109,7 +112,9 @@ export default function StudioMoreMenu({ onOpenSave, onOpenPrint, inline = false
       const frontName = outName.endsWith('.png') ? outName : `${outName}.png`
       let back: { blob: Blob; name?: string } | undefined
       const printBack = st.cardData.printBackImage
-      if (printBack) {
+      if (pair) {
+        back = { blob: pair.reverse, name: frontName.replace(/\.png$/i, '-back.png') }
+      } else if (printBack) {
         try {
           const backBlob = await fetch(printBack).then((r) => r.blob())
           back = { blob: backBlob, name: frontName.replace(/\.png$/i, '-back.png') }

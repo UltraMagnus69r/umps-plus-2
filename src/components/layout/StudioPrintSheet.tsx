@@ -1,6 +1,7 @@
 import { useCallback } from 'react'
 import { X } from 'lucide-react'
 import { useCardStore } from '../../store/useCardStore'
+import { exportPairedFaces } from '../../services/pairedFaceExportService'
 import { generateHighResExport } from '../../services/exportService'
 import { resolvePngFilename } from '../../utils/filenameAuthority'
 import {
@@ -34,12 +35,14 @@ async function exportCurrentStudioCard(): Promise<{
 } | null> {
   const st = useCardStore.getState()
   if (!st.stageExporter) return null
-  const blob = await generateHighResExport(st.stageExporter, {
+  const pair = await exportPairedFaces(st)
+  const front = st.cardData.pairedFace?.side === 'reverse' ? st.cardData.pairedFace.other : st.cardData
+  const blob = pair?.front ?? await generateHighResExport(st.stageExporter, {
     includeBleed: st.exportPngIncludeBleed,
   })
   const baseName = resolvePngFilename(
-    st.cardData.filename,
-    st.cardData.filenameSlug,
+    front.filename,
+    front.filenameSlug,
     st.isFieldDirty.filename,
     'card',
   )
@@ -50,7 +53,10 @@ async function exportCurrentStudioCard(): Promise<{
   let backBlob: Blob | undefined
   let backName: string | undefined
   const printBack = st.cardData.printBackImage
-  if (printBack) {
+  if (pair) {
+    backBlob = pair.reverse
+    backName = name.replace(/\.png$/i, '-back.png')
+  } else if (printBack) {
     const back = await dataUrlToBlob(printBack)
     if (back) {
       backBlob = back
