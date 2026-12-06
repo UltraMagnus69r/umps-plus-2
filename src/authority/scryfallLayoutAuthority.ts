@@ -101,7 +101,8 @@ export function inferScryfallPrintTreatmentVariant(
   // Borderless showcase prints often set both `border_color: borderless` and `full_art: true`.
   // UMPS borderless keeps modern plates; full-art uses floating text — borderless wins.
   if (hints.border_color === 'borderless') return 'borderless'
-  if (hints.frame_effects.some((effect) => effect === 'extendedart' || effect === 'showcase')) {
+  if (hints.frame_effects.includes('extendedart')) return 'extended-art'
+  if (hints.frame_effects.includes('showcase')) {
     return 'borderless'
   }
   if (hints.full_art) return 'full-art'
@@ -163,6 +164,9 @@ export function inferScryfallLayoutId(hints: ScryfallLayoutHints): LayoutId {
   }
 
   if (scryfallTypeLineIsLand(typeLine)) {
+    if (hints.full_art && hints.border_color !== 'borderless' && /\bBasic Land\b/i.test(typeLine ?? '')) {
+      return { family: 'land', variant: 'framed-full-art' }
+    }
     return {
       family: 'land',
       variant: withCompatibleTreatment('land', 'modern', treatment),

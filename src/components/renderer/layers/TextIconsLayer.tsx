@@ -143,6 +143,9 @@ function darkenHex(hex: string, amount: number): string {
  */
 function TextIconsLayer() {
   const pairedFace = useCardStore((s) => s.cardData.pairedFace)
+  const prototypeCost = useCardStore((s) => s.cardData.prototypeCost)
+  const prototypeStats = useCardStore((s) => s.cardData.prototypeStats)
+  const prototypeReminder = useCardStore((s) => s.cardData.prototypeReminder)
   const stationThreshold = useCardStore((s) => s.cardData.stationThreshold)
   const stationConditionText = useCardStore((s) => s.cardData.stationConditionText)
   const borderlessRulesBacking = useCardStore((s) => s.cardData.borderlessRulesBacking)
@@ -1278,6 +1281,7 @@ function TextIconsLayer() {
   const { lines: flavorRender, fontSize: effectiveFlavorFontSize, lineHeight: flavorLineHeight } = flavorLayout
 
   const flavorTop = flavorOverArt ? undefined : flavorRender[0]?.y
+  const prototypeEnabled = activeLayout.variant === 'prototype'
   const stationEnabled = Boolean(stationThreshold) &&
     (activeLayout.variant === 'station-artifact' || activeLayout.variant === 'station-land')
   const stationChunks = useMemo(
@@ -1315,6 +1319,20 @@ function TextIconsLayer() {
     rulesPadBottom,
   ])
 
+  const prototypeHeight = prototypeEnabled ? Math.floor(fullRulesFitBox.height * 0.47) : 0
+  const prototypeBadgeWidth = Math.min(240, fullRulesFitBox.width * 0.26)
+  const prototypeBadgeX = fullRulesFitBox.x + fullRulesFitBox.width - prototypeBadgeWidth
+  const prototypeFitBox = prototypeEnabled ? {
+    ...fullRulesFitBox,
+    height: prototypeHeight,
+    width: Math.max(1, fullRulesFitBox.width - prototypeBadgeWidth - 8),
+  } : null
+  const prototypeCopy = prototypeReminder.trim()
+    ? `Prototype (${prototypeReminder.trim()})` : 'Prototype'
+  const prototypeChunks = useMemo(() => prototypeEnabled ? resolveChunks(prototypeCopy) : [],
+    [prototypeEnabled, prototypeCopy, manaImageTick])
+  const prototypeCostChunks = useMemo(() => prototypeEnabled ? resolveChunks(prototypeCost) : [],
+    [prototypeEnabled, prototypeCost, manaImageTick])
   const stationDividerY = fullRulesFitBox.y + Math.floor(fullRulesFitBox.height * 0.60)
   const stationBadgeSize = 66
   const stationFitBox = stationEnabled ? {
@@ -1326,23 +1344,27 @@ function TextIconsLayer() {
   } : null
   const rulesFitBox = useMemo(() => stationEnabled
     ? { ...fullRulesFitBox, height: stationDividerY - fullRulesFitBox.y }
-    : fullRulesFitBox, [stationEnabled, stationDividerY, fullRulesFitBox])
+    : prototypeEnabled
+      ? { ...fullRulesFitBox, y: fullRulesFitBox.y + prototypeHeight, height: fullRulesFitBox.height - prototypeHeight }
+      : fullRulesFitBox, [stationEnabled, stationDividerY, fullRulesFitBox, prototypeEnabled, prototypeHeight])
+  const alternateFitBox = stationFitBox ?? prototypeFitBox
+  const alternateChunks = prototypeEnabled ? prototypeChunks : stationChunks
 
   const rulesFontScale = fullArtOnly ? 1.25 : 1
   const rulesRenderFontStyle = standardFullArt ? 'bold' : effectiveRulesFontStyle
   const rulesLineHeightRatio = battleLayout ? 1.15 : RULES_LINE_HEIGHT_RATIO
   const effectiveRulesFontSize = useMemo(
     () =>
-      Math.min(stationFitBox ? getScaledRulesFontSize({
-        chunks: stationChunks,
+      Math.min(alternateFitBox ? getScaledRulesFontSize({
+        chunks: alternateChunks,
         startSize: rulesTargetStart * rulesFontScale,
         minSize: rulesMinFont * rulesFontScale,
         maxSize: rulesMaxFont * rulesFontScale,
-        boxWidth: stationFitBox.width,
-        boxHeight: stationFitBox.height,
-        paddingTop: stationFitBox.padTop,
-        paddingBottom: stationFitBox.padBottom,
-        paddingX: stationFitBox.padX,
+        boxWidth: alternateFitBox.width,
+        boxHeight: alternateFitBox.height,
+        paddingTop: alternateFitBox.padTop,
+        paddingBottom: alternateFitBox.padBottom,
+        paddingX: alternateFitBox.padX,
         lineHeightRatio: rulesLineHeightRatio,
         fontFamily: rulesStack,
         fontStyle: rulesRenderFontStyle,
@@ -1361,8 +1383,8 @@ function TextIconsLayer() {
         fontStyle: rulesRenderFontStyle,
       })),
     [
-      stationFitBox,
-      stationChunks,
+      alternateFitBox,
+      alternateChunks,
       getScaledRulesFontSize,
       rulesChunks,
       rulesLineHeightRatio,
@@ -1439,9 +1461,19 @@ function TextIconsLayer() {
     return items
   }, [effectiveRulesFontSize, rulesIconSize, rulesLineHeight, measureTextWidth, rulesStack, rulesRenderFontStyle])
   const rulesRender = useMemo(() => renderRulesRegion(rulesFitBox, rulesChunks), [renderRulesRegion, rulesFitBox, rulesChunks])
-  const allRulesRender = stationFitBox
-    ? [...rulesRender, ...renderRulesRegion(stationFitBox, stationChunks)]
+  const allRulesRender = alternateFitBox
+    ? [...rulesRender, ...renderRulesRegion(alternateFitBox, alternateChunks)]
     : rulesRender
+  if (prototypeFitBox && prototypeCostChunks.length) {
+    allRulesRender.push(...renderRulesRegion({
+      ...prototypeFitBox,
+      x: prototypeBadgeX + 8,
+      width: prototypeBadgeWidth - 10,
+      height: prototypeHeight * 0.53,
+      padTop: 4,
+      padBottom: 0,
+    }, prototypeCostChunks))
+  }
 
   const printedFlavorOffset = useModernPrintText && !flavorOverArt && flavorRender.length
     ? Math.min(0, rulesRender.reduce(
@@ -1731,6 +1763,14 @@ function TextIconsLayer() {
         clipWidth={effectiveRulesInnerW}
         clipHeight={rulesClipH}
       >
+        {prototypeFitBox && (
+          <Group listening={false}>
+            <Rect x={fullRulesFitBox.x} y={fullRulesFitBox.y} width={fullRulesFitBox.width} height={prototypeHeight} fill="#6b526a" opacity={0.23} />
+            <Rect x={fullRulesFitBox.x} y={fullRulesFitBox.y + prototypeHeight - 4} width={fullRulesFitBox.width} height={4} fill="#675960" />
+            <Rect x={prototypeBadgeX + 4} y={fullRulesFitBox.y + prototypeHeight * 0.5} width={prototypeBadgeWidth - 8} height={prototypeHeight * 0.44} cornerRadius={8} fill="#43394f" />
+            <Text text={prototypeStats} x={prototypeBadgeX + 4} y={fullRulesFitBox.y + prototypeHeight * 0.5} width={prototypeBadgeWidth - 8} height={prototypeHeight * 0.44} align="center" verticalAlign="middle" fontFamily={rulesStack} fontStyle="bold" fontSize={Math.min(44, prototypeHeight * 0.32)} fill="#fff7e8" />
+          </Group>
+        )}
         {stationFitBox && (
           <Group listening={false}>
             <Rect x={fullRulesFitBox.x} y={stationDividerY} width={fullRulesFitBox.width} height={stationFitBox.height} fill="#302c3c" opacity={0.12} />

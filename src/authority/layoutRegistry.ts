@@ -1,5 +1,6 @@
 import type { CardLayoutMode } from './geometryAuthority'
 import {
+  BLEED_PX,
   STAGE_HEIGHT,
   STAGE_WIDTH,
   getPreModernLayoutVerticalShiftPx,
@@ -517,6 +518,46 @@ function buildLandModernContract(): LayoutContract {
 }
 
 /** Land / Station Land — copy of Land / Modern seating + capabilities. */
+function buildExtendedArtContract(base: LayoutContract): LayoutContract {
+  const art = layoutRegionToStageRect(base.regions.art)
+  const margin = BLEED_PX + 20
+  return normalizeLayoutContract({
+    ...base,
+    id: { family: base.id.family, variant: 'extended-art' },
+    regions: {
+      ...base.regions,
+      art: pxRectToNormalizedRect({ ...art, x: margin, width: STAGE_WIDTH - 2 * margin }),
+    },
+  })
+}
+
+function buildFramedBasicLandContract(): LayoutContract {
+  const base = buildLandModernContract()
+  const typeLine = layoutRegionToStageRect(base.regions.typeLine)
+  const art = layoutRegionToStageRect(base.regions.art)
+  const footer = layoutRegionToStageRect(base.regions.metadataStrip)
+  const typeY = footer.y - typeLine.height - 75
+  return normalizeLayoutContract({
+    ...base,
+    id: { family: 'land', variant: 'framed-full-art' },
+    regions: {
+      ...base.regions,
+      art: pxRectToNormalizedRect({ ...art, height: typeY - art.y }),
+      typeLine: pxRectToNormalizedRect({ ...typeLine, y: typeY }),
+    },
+    capabilities: {
+      ...base.capabilities,
+      supportsFlavorText: false,
+      supportsHologramSeal: false,
+      supportsPreModernTextBoxFrame: false,
+      supportsRulesTextBoxFrame: false,
+      supportsRulesTextBoxTexture: false,
+      suppressRulesTextRendering: true,
+      suppressTypeLineTextRendering: true,
+    },
+  })
+}
+
 function buildLandStationLandContract(): LayoutContract {
   const modern = buildLandModernContract()
   return normalizeLayoutContract({
@@ -1174,6 +1215,11 @@ function buildSpaceGothicContract(variant: LayoutVariant): LayoutContract {
 const rawContracts: readonly LayoutContract[] = [
   buildStandardModernContract(),
   buildStandardStationArtifactContract(),
+  buildExtendedArtContract(buildStandardModernContract()),
+  buildExtendedArtContract(buildLandModernContract()),
+  buildExtendedArtContract(buildSpellStandardContract()),
+  buildFramedBasicLandContract(),
+  normalizeLayoutContract({ ...buildStandardModernContract(), id: { family: 'standard', variant: 'prototype' } }),
   buildStandardBorderlessContract(),
   buildStandardPreModernContract(),
   buildStandardFullArtContract(),

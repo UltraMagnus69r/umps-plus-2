@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
+import { normalizeSpaceGothicTreatment, type SpaceGothicTreatment } from '../authority/spaceGothicTreatments'
 import { isPairedFaceRenderFrame } from '../authority/pairedFaceRenderAuthority'
 import type { ScryfallCardFields, ScryfallPrintCandidate } from '../services/scryfallService'
 import {
@@ -229,6 +230,10 @@ export interface CardData {
   /** Land / Standard + Borderless: stable id for bundled panel in `public/land-panels` (not a filesystem path). */
   landSecondaryPanelId: string
   classicBasicLand: boolean
+  spaceGothicTreatment: SpaceGothicTreatment
+  prototypeCost: string
+  prototypeStats: string
+  prototypeReminder: string
   stationThreshold: string
   stationConditionText: string
   modernPrintText: boolean
@@ -1072,7 +1077,7 @@ setManualUseTwoColors: (enabled: boolean) => void
   /** Transient Creator choices used only by the live renderer. */
   creatorLayoutPreview: LayoutId | null
   creatorStylePreview: Partial<Pick<CardData,
-    'spellTextBoxId' | 'preModernRulesTextBoxId' | 'crownAssetId' | 'crownColor' | 'crownShadowColor'
+    'spaceGothicTreatment' | 'spellTextBoxId' | 'preModernRulesTextBoxId' | 'crownAssetId' | 'crownColor' | 'crownShadowColor'
   >> & { colorBlendDirection?: ColorBlendDirection }
   /** Transient hover-preview for Inner Border background selection (not persisted, not in undo). null = use committed value. */
   innerBorderBackgroundPreview: string | null
@@ -1175,6 +1180,10 @@ export const defaultCardData: CardData = {
   artImage: '',
   landSecondaryPanelId: '',
   classicBasicLand: false,
+  spaceGothicTreatment: 'original',
+  prototypeCost: '',
+  prototypeStats: '',
+  prototypeReminder: '',
   stationThreshold: '',
   stationConditionText: '',
   modernPrintText: false,
@@ -1448,6 +1457,10 @@ function normalizeSnapshot(s: Snapshot, allowPair = true): Snapshot {
     colorIdentity,
     layout,
     classicBasicLand: anyS?.classicBasicLand === true,
+    spaceGothicTreatment: normalizeSpaceGothicTreatment(anyS?.spaceGothicTreatment),
+    prototypeCost: typeof anyS?.prototypeCost === 'string' ? anyS.prototypeCost : '',
+    prototypeStats: typeof anyS?.prototypeStats === 'string' ? anyS.prototypeStats : '',
+    prototypeReminder: typeof anyS?.prototypeReminder === 'string' ? anyS.prototypeReminder : '',
     stationThreshold: /^\d{1,3}$/.test(String(anyS?.stationThreshold ?? ''))
       ? String(anyS.stationThreshold) : '',
     stationConditionText: typeof anyS?.stationConditionText === 'string' ? anyS.stationConditionText : '',
@@ -2102,6 +2115,8 @@ colorBlendDirection: 'vertical',
             return
           }
           const mapped = buildScryfallImportMappedUpdate(data, scryfallFieldsToSystemUpdate(data))
+          const prototype = /^Prototype\s+((?:\{[^}]+\}\s*)+)[—–-]\s*([^\s/]+\/[^\s]+)(?:\s+\(([^\n]*)\))?/i
+            .exec(data.oracle_text ?? '')
           const station = /(?:^|\n)Station\b/i.test(data.oracle_text ?? '')
             ? /(?:^|\n)(\d{1,3})\+\s*\|\s*([\s\S]+)$/.exec(data.oracle_text ?? '')
             : null
@@ -2130,7 +2145,7 @@ colorBlendDirection: 'vertical',
               : station && /\bSpacecraft\b/i.test(data.type_line ?? '')
                 ? { family: 'standard', variant: 'station-artifact' } as const
                 : null
-            const normalizedLayout = normalizeRequestedLayoutSwitch(state.cardData.layout, stationLayout ?? data.inferred_layout)
+            const normalizedLayout = normalizeRequestedLayoutSwitch(state.cardData.layout, stationLayout ?? (prototype ? { family: 'standard', variant: 'prototype' } : data.inferred_layout))
             const hidePtForLayout =
               normalizedLayout.family === 'land' ||
               normalizedLayout.family === 'planeswalker' ||
@@ -2162,6 +2177,15 @@ colorBlendDirection: 'vertical',
             const systemResult = applySystemUpdateToCardData(cardData, dirty, mapped)
             cardData = { ...systemResult.cardData, clonedCardImage: '' }
             shouldRefitArt = systemResult.shouldRefitArt
+            if (prototype) {
+              cardData = {
+                ...cardData,
+                prototypeCost: normalizeStoreManaCost(prototype[1].trim()),
+                prototypeStats: prototype[2],
+                prototypeReminder: prototype[3] ?? '',
+                cardText: normalizeStoreRulesText((data.oracle_text ?? '').slice(prototype[0].length).trim()),
+              }
+            }
             if (station && stationLayout) {
               cardData = {
                 ...cardData,

@@ -278,6 +278,10 @@ function FrameLayer() {
       const nameInner = layoutRegionToStageRect(contractRegions.nameBar)
       return { x: nameInner.x, width: nameInner.width }
     }
+    if (activeLayout.variant === 'extended-art') {
+      const art = buildModernDummyStageRects().art
+      return { x: art.x - BEVEL_INSET, width: art.width + 2 * BEVEL_INSET }
+    }
     if (contractArtFrame) {
       return { x: contractArtFrame.x, width: contractArtFrame.width }
     }
@@ -297,6 +301,7 @@ function FrameLayer() {
     modernV2ArtOuter,
     supportsSagaClassChrome,
     contractArtFrame,
+    activeLayout.variant,
     contractRegions.art,
     contractRegions.nameBar,
     artX,

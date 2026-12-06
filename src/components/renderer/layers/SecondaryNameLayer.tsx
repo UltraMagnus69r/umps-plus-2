@@ -14,6 +14,7 @@ import {
   normalizeSecondaryNameAlign,
   normalizeSecondaryNameFontSize,
 } from '../../../authority/secondaryNameAuthority'
+import { SPACE_GOTHIC_TREATMENT_INKS } from '../../../authority/spaceGothicTreatments'
 import type { LayoutId } from '../../../authority/layoutTaxonomy'
 import { resolveTypographyFontFace, resolveTypographyInkColor } from '../../../authority/typographyAuthority'
 import { getSpaceGothicSecondaryNameClearanceY, SPACE_GOTHIC_FRAME_TRIM_RECT } from '../../../authority/spaceGothicLayoutAuthority'
@@ -28,6 +29,7 @@ const TEXT_SHADOW_OFFSET = { x: 1, y: 1 }
  * Mounted for every layout (including PKMN); chrome structure is unchanged.
  */
 function SecondaryNameLayer() {
+  const gothicTreatment = useCardStore((s) => s.creatorStylePreview.spaceGothicTreatment ?? s.cardData.spaceGothicTreatment)
   const {
     currentLayout,
     activeLayout,
@@ -107,7 +109,9 @@ function SecondaryNameLayer() {
   const neckWidth = Math.min(plateWidth * 0.66, seat.width * 0.35)
   const neckX = plateX + (plateWidth - neckWidth) / 2
   const neckY = nameBarRect.y + nameBarRect.height
-  const plateStroke = activeLayout.family === 'space-gothic' ? '#b3975c' : textInk
+  const plateStroke = activeLayout.family === 'space-gothic'
+    ? gothicTreatment === 'original' ? '#b3975c' : SPACE_GOTHIC_TREATMENT_INKS[gothicTreatment].trim
+    : textInk
 
   return (
     <Layer listening={false}>

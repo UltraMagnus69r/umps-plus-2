@@ -14,6 +14,7 @@ import {
   getIdentitySwirlPatternCanvas,
   getSwirlStopsFromResolvedIdentity,
 } from '../../authority/identitySwirlAuthority'
+import { SPACE_GOTHIC_TREATMENTS, normalizeSpaceGothicTreatment } from '../../authority/spaceGothicTreatments'
 import { supportsClassicBasicLand } from '../../authority/classicBasicLandAuthority'
 import { landFullArtManaCircleKeyToBracketToken } from '../../authority/landFullArtManaCircle'
 import {
@@ -294,6 +295,7 @@ const activeLayoutCapabilities = useMemo(
   const cardTypeLine = useCardStore((s) => s.cardData.typeLine)
   const cardName = useCardStore((s) => s.cardData.name)
   const manaCost = useCardStore((s) => s.cardData.manaCost)
+  const spaceGothicTreatment = useCardStore((s) => s.cardData.spaceGothicTreatment)
   const classicPrintCredit = useCardStore((s) => s.cardData.classicPrintCredit)
   const hideExpansionSymbol = useCardStore((s) => s.cardData.hideExpansionSymbol)
   const borderlessRulesBacking = useCardStore((s) => s.cardData.borderlessRulesBacking)
@@ -564,6 +566,21 @@ const activeLayoutCapabilities = useMemo(
           commitState()
         }}
       />
+      {activeLayout.family === 'space-gothic' && (
+        <FieldRow label="Showcase treatment" layout="stacked">
+          <StyleOptionPicker
+            creator={!!creatorSections}
+            name="Showcase treatment"
+            value={spaceGothicTreatment}
+            options={SPACE_GOTHIC_TREATMENTS}
+            preview={(id) => ({ spaceGothicTreatment: normalizeSpaceGothicTreatment(id) })}
+            onSelect={(id) => {
+              setField('spaceGothicTreatment', normalizeSpaceGothicTreatment(id))
+              commitState()
+            }}
+          />
+        </FieldRow>
+      )}
       {activeLayout.variant === 'modern' &&
         (activeLayout.family === 'standard' || activeLayout.family === 'spell') && (
           <div className="space-y-2">

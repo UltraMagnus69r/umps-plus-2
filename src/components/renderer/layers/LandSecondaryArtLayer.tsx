@@ -1,5 +1,5 @@
 import { memo, useEffect, useState } from 'react'
-import { Group, Image, Layer, Rect } from 'react-konva'
+import { Ellipse, Group, Image, Layer, Rect, Text } from 'react-konva'
 import { shallow } from 'zustand/shallow'
 import {
   getActiveLayoutCapabilitiesFromState,
@@ -33,15 +33,18 @@ function LandSecondaryArtLayer() {
   })
   const supportsSecondaryArt = caps.supportsLandSecondaryArtInRulesRegion
 
-  const classic = resolveClassicBasicLand(activeLayout, classicBasicLand, typeLine)
+  const framed = activeLayout.variant === 'framed-full-art'
+  const classic = framed
+    ? resolveClassicBasicLand({ family: 'land', variant: 'modern' }, true, typeLine)
+    : resolveClassicBasicLand(activeLayout, classicBasicLand, typeLine)
   const url = classic
     ? `/mana/classic/land-glyphs/${classic.basic}.png`
     : supportsSecondaryArt ? resolveLandPanelPublicUrl(panelId) : null
-  const rules = getActiveLayoutRegionsFromState({
+  const regions = getActiveLayoutRegionsFromState({
     currentLayout,
     cardData: { layout: activeLayout },
-  }).rulesText
-  const rulesRect = layoutRegionToStageRect(rules)
+  })
+  const rulesRect = layoutRegionToStageRect(regions.rulesText)
   const rx = rulesRect.x
   const ry = rulesRect.y
   const rum = rulesRect.width
@@ -63,6 +66,26 @@ function LandSecondaryArtLayer() {
     }
   }, [url])
 
+  if (framed) {
+    const plate = layoutRegionToStageRect(regions.typeLine)
+    const [type, subtype] = typeLine.split(/\s*[—–-]\s*/, 2)
+    const cy = plate.y + plate.height / 2
+    const cx = plate.x + plate.width / 2
+    const radius = plate.height * 0.62
+    const fontSize = plate.height * 0.47
+    return (
+      <Layer listening={false}>
+        <Text text={type} x={plate.x + 16} y={plate.y} width={plate.width * 0.45} height={plate.height} verticalAlign="middle" fontFamily="Beleren, Georgia, serif" fontStyle="bold" fontSize={fontSize} fill="#161416" />
+        {subtype && <Text text={subtype} x={cx + radius + 14} y={plate.y} width={plate.width * 0.37} height={plate.height} verticalAlign="middle" fontFamily="Beleren, Georgia, serif" fontStyle="bold" fontSize={fontSize} fill="#161416" />}
+        {classic && img && (
+          <Group>
+            <Ellipse x={cx} y={cy} radiusX={radius} radiusY={radius} fill={classic.color} stroke="#eee9df" strokeWidth={5} />
+            <Image image={img} x={cx - radius * 0.68} y={cy - radius * 0.68} width={radius * 1.36} height={radius * 1.36} />
+          </Group>
+        )}
+      </Layer>
+    )
+  }
   if (!url || !img) return null
 
   if (classic) {

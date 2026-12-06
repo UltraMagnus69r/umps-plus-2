@@ -28,6 +28,9 @@ export type LayoutVariant =
   | 'class'
   /** Standard-family copy of Modern seating/chrome. */
   | 'station-artifact'
+  | 'prototype'
+  | 'extended-art'
+  | 'framed-full-art'
   /** Land-family copy of Modern seating/chrome. */
   | 'station-land'
   | 'white'
@@ -59,9 +62,9 @@ export const DEFAULT_LAYOUT_ID: LayoutId = {
 }
 
 export const layoutCompatibility: Record<LayoutFamily, readonly LayoutVariant[]> = {
-  standard: ['modern', 'station-artifact', 'pre-modern', 'borderless', 'full-art', 'saga-creature'],
-  land: ['modern', 'station-land', 'pre-modern', 'borderless', 'full-art'],
-  spell: ['modern', 'pre-modern', 'saga', 'class'],
+  standard: ['modern', 'station-artifact', 'prototype', 'pre-modern', 'extended-art', 'borderless', 'full-art', 'saga-creature'],
+  land: ['modern', 'station-land', 'pre-modern', 'extended-art', 'borderless', 'full-art', 'framed-full-art'],
+  spell: ['modern', 'pre-modern', 'extended-art', 'saga', 'class'],
   battle: ['modern'],
   prepared: ['modern', 'adventure'],
   planeswalker: ['modern', 'modern-v2', 'pre-modern', 'borderless', 'full-art'],
@@ -106,6 +109,9 @@ export const LAYOUT_VARIANT_LABELS: Record<LayoutVariant, string> = {
   'saga-creature': 'Saga Creature',
   class: 'Class',
   'station-artifact': 'Station Artifact',
+  prototype: 'Prototype',
+  'extended-art': 'Extended Art',
+  'framed-full-art': 'Framed Full-Art Basic',
   'station-land': 'Station Land',
   white: 'White',
   blue: 'Blue',
@@ -178,6 +184,9 @@ function normalizeVariant(value: unknown): LayoutVariant {
     value === 'saga-creature' ||
     value === 'class' ||
     value === 'station-artifact' ||
+    value === 'prototype' ||
+    value === 'extended-art' ||
+    value === 'framed-full-art' ||
     value === 'station-land' ||
     value === 'white' ||
     value === 'blue' ||
@@ -349,6 +358,9 @@ export function isModernDummyLayout(layout: Partial<LayoutId> | null | undefined
       normalized.family === 'planeswalker') &&
     (normalized.variant === 'modern' ||
       normalized.variant === 'adventure' ||
+      normalized.variant === 'prototype' ||
+      normalized.variant === 'extended-art' ||
+      normalized.variant === 'framed-full-art' ||
       normalized.variant === 'modern-v2' ||
       normalized.variant === 'borderless' ||
       normalized.variant === 'station-artifact' ||

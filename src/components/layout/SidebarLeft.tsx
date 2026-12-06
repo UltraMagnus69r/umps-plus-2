@@ -315,6 +315,9 @@ export default function SidebarLeft({ inspectorSegment, flowStepId = null, creat
   const toughness = useCardStore((s) => s.cardData.toughness)
   const showPowerToughness = useCardStore((s) => s.cardData.showPowerToughness)
   const battleDefense = useCardStore((s) => s.cardData.battleDefense)
+  const prototypeCost = useCardStore((s) => s.cardData.prototypeCost)
+  const prototypeStats = useCardStore((s) => s.cardData.prototypeStats)
+  const prototypeReminder = useCardStore((s) => s.cardData.prototypeReminder)
   const stationThreshold = useCardStore((s) => s.cardData.stationThreshold)
   const stationConditionText = useCardStore((s) => s.cardData.stationConditionText)
   const preparedSpellName = useCardStore((s) => s.cardData.preparedSpellName)
@@ -1240,6 +1243,21 @@ export default function SidebarLeft({ inspectorSegment, flowStepId = null, creat
                 />
               ) : null}
 
+              {activeLayout.variant === 'prototype' && (
+                <div className="space-y-2">
+                  <div className="grid grid-cols-2 gap-2">
+                    <FieldRow label="Prototype mana cost" layout="stacked">
+                      <input aria-label="Prototype mana cost" className={INPUT_CLASS} value={prototypeCost} placeholder="{1}{B}{B}" onChange={(event) => setField('prototypeCost', event.target.value)} onBlur={commitState} />
+                    </FieldRow>
+                    <FieldRow label="Prototype power / toughness" layout="stacked">
+                      <input aria-label="Prototype power and toughness" className={INPUT_CLASS} value={prototypeStats} placeholder="3/3" onChange={(event) => setField('prototypeStats', event.target.value)} onBlur={commitState} />
+                    </FieldRow>
+                  </div>
+                  <FieldRow label="Prototype reminder" layout="stacked">
+                    <textarea aria-label="Prototype reminder" className={INPUT_CLASS} value={prototypeReminder} onChange={(event) => setField('prototypeReminder', event.target.value)} onBlur={commitState} />
+                  </FieldRow>
+                </div>
+              )}
               {(activeLayout.variant === 'station-artifact' || activeLayout.variant === 'station-land') && (
                 <div className="space-y-2">
                   <FieldRow label="Station charge threshold" layout="stacked">
