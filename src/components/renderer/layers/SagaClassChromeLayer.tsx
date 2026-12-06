@@ -5,7 +5,7 @@
  * Stage bodies support inline mana braces ({W}, Classic/Legacy) like rules text.
  */
 import { Fragment, memo, useCallback, useMemo, useRef, useState } from 'react'
-import { Group, Image, Layer, Shape, Text } from 'react-konva'
+import { Group, Image, Layer, Rect, Shape, Text } from 'react-konva'
 import { shallow } from 'zustand/shallow'
 import {
   getActiveLayoutCapabilitiesFromState,
@@ -137,7 +137,7 @@ function SagaClassChromeLayer() {
   const chapterSizeMax = useMemo(() => {
     const fromPt = typographyPtToStagePx(sagaChapterTypography.sizePt, TYPO_SAGA_CHAPTER_PT_REF_PX)
     // Creature parchment is shorter — keep a modest height cap vs. full Saga/Class.
-    const heightCap = creatureLayout ? 26 : 36
+    const heightCap = creatureLayout ? 44 : 54
     return Math.max(10, Math.min(heightCap, Math.round(fromPt * 2) / 2))
   }, [sagaChapterTypography.sizePt, creatureLayout])
 
@@ -206,7 +206,8 @@ function SagaClassChromeLayer() {
     () => getSagaClassChapterBandRects(chapterCount, activeLayout),
     [chapterCount, activeLayout],
   )
-  const badgeCount = chapterCount
+  const badgeCount = classLayout ? 0 : chapterCount
+  const classBarHeight = Math.max(36, chapterSizeMax * 1.35)
   /** Reminder shares family/color; italic keeps it slightly distinct from chapter bodies. */
   const reminderFontMax = Math.max(12, Math.min(chapterSizeMax + (creatureLayout ? 0 : 4), creatureLayout ? 26 : 36))
   const stageFontMax = chapterSizeMax
@@ -284,17 +285,21 @@ function SagaClassChromeLayer() {
   type StageBandRender = { items: RichItem[]; fontSize: number; lineHeightPx: number }
   const stageRenders = useMemo((): StageBandRender[] => {
     return bands.map((band, i) => {
-      const body = stages[i] ?? ''
+      const stage = stages[i] ?? ''
+      const showClassBar = classLayout && i > 0
+      const cost = showClassBar ? /^(\s*(?:\{[^}]+\}\s*)+)(?:\r?\n|$)/.exec(stage) : null
+      const body = cost ? stage.slice(cost[0].length).trimStart() : stage
       if (!body) return { items: [], fontSize: stageFontMax, lineHeightPx: Math.round(stageFontMax * 1.2) }
       const padX = 8
       const padY = 8
       const chunks = resolveChunks(body)
-      return fitRichTextItemsInBand({
+      const headerHeight = showClassBar ? classBarHeight : 0
+      const render = fitRichTextItemsInBand({
         chunks,
         originX: band.x + padX,
-        originY: band.y + padY,
+        originY: band.y + padY + headerHeight,
         maxWidth: Math.max(8, band.width - padX * 2),
-        maxHeight: Math.max(8, band.height - padY * 2),
+        maxHeight: Math.max(8, band.height - padY * 2 - headerHeight),
         maxFontSize: stageFontMax,
         minFontSize: stageFontMin,
         fontFamily: stageFontFamily,
@@ -302,8 +307,23 @@ function SagaClassChromeLayer() {
         measure: measureTextWidth,
         iconBaselineOffset: SYMBOL_BASELINE_OFFSET,
       })
+      if (!showClassBar) return render
+      const header = fitRichTextItemsInBand({
+        chunks: resolveChunks(`${cost ? cost[1].trim() + '  ' : ''}Level ${i + 1}`),
+        originX: band.x + padX,
+        originY: band.y + 2,
+        maxWidth: Math.max(8, band.width - padX * 2),
+        maxHeight: headerHeight - 2,
+        maxFontSize: render.fontSize,
+        minFontSize: render.fontSize,
+        fontFamily: stageFontFamily,
+        fontStyle: stageFontStyle,
+        measure: measureTextWidth,
+        iconBaselineOffset: SYMBOL_BASELINE_OFFSET,
+      })
+      return { ...render, items: [...header.items, ...render.items] }
     })
-  }, [bands, stages, stageFontMax, stageFontMin, stageFontFamily, stageFontStyle, measureTextWidth])
+  }, [bands, stages, stageFontMax, stageFontMin, stageFontFamily, stageFontStyle, measureTextWidth, classLayout, classBarHeight])
 
   if (!enabled || (!sagaLayout && !classLayout && !creatureLayout)) return null
 
@@ -476,6 +496,20 @@ function SagaClassChromeLayer() {
           verticalAlign="middle"
         />
       </Group>
+
+      {classLayout && bands.slice(1).map((band) => (
+        <Rect
+          key={band.y}
+          x={band.x}
+          y={band.y}
+          width={band.width}
+          height={classBarHeight}
+          fill={badgeFill}
+          stroke={bannerStroke}
+          strokeWidth={2}
+          listening={false}
+        />
+      ))}
 
       {/* Chapter/level bodies: always clip to parchment so ink never enters banner/art. */}
       <Group

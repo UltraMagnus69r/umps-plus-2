@@ -166,8 +166,21 @@ function PlaneswalkerAbilitiesLayer() {
     const base = typographyPtToStagePx(rulesTypography.sizePt, TYPO_RULES_PT_REF_PX)
     const rowBudget = Math.max(1, (innerH - ROW_GAP * Math.max(0, rowCount - 1)) / Math.max(1, rowCount))
     const scaled = Math.min(base, rowBudget * 0.58, RULES_MAX_FONT)
-    return Math.max(RULES_MIN_FONT, Math.floor(scaled * 2) / 2)
-  }, [rulesTypography.sizePt, innerH, rowCount])
+    if (!modernV2Layout) return Math.max(RULES_MIN_FONT, Math.floor(scaled * 2) / 2)
+    measureCtxRef.current ??= document.createElement('canvas').getContext('2d')
+    const textX = Math.max(innerX, getPlaneswalkerModernV2BadgeRightEdgeX() + BADGE_TEXT_GAP)
+    const textWidth = Math.max(1, innerX + innerW - textX)
+    const lines = [...(staticText ? [staticText] : []), ...abilities.map((ability) => ability.text)]
+    for (let candidate = Math.min(base, RULES_MAX_FONT); candidate > RULES_MIN_FONT; candidate -= 1) {
+      const spacing = Math.max(candidate + 2, candidate * RULES_LINE_HEIGHT_RATIO)
+      const total = lines.reduce((height, text) => height + measureWrappedTextHeight(
+        measureCtxRef.current, text, textWidth, rulesStack, rulesFontStyleEffective, candidate, spacing,
+      ), ROW_GAP * Math.max(0, rowCount - 1))
+      if (total <= innerH) return candidate
+    }
+    return RULES_MIN_FONT
+  }, [rulesTypography.sizePt, innerH, rowCount, modernV2Layout, innerX, innerW, staticText,
+    abilities, rulesStack, rulesFontStyleEffective])
 
   const lineHeight = Math.max(fontSize + 2, fontSize * RULES_LINE_HEIGHT_RATIO)
   const badgeDisplayScale =
@@ -208,11 +221,14 @@ function PlaneswalkerAbilitiesLayer() {
       return measureCtxRef.current
     })()
 
-    const out: Array<{ kind: 'static'; text: string; y: number } | AbilityRowModel> = []
+    const out: Array<{ kind: 'static'; text: string; y: number; rowHeight: number } | AbilityRowModel> = []
     let y = innerY
     if (staticText) {
-      out.push({ kind: 'static', text: staticText, y })
-      y += lineHeight + ROW_GAP
+      const rowHeight = modernV2Layout ? measureWrappedTextHeight(
+        measureCtx, staticText, staticTextBounds.textW, rulesStack, rulesFontStyleEffective, fontSize, lineHeight,
+      ) : lineHeight
+      out.push({ kind: 'static', text: staticText, y, rowHeight })
+      y += rowHeight + ROW_GAP
     }
     for (let i = 0; i < count; i++) {
       const ab = abilities[i]
@@ -241,7 +257,13 @@ function PlaneswalkerAbilitiesLayer() {
       })
       y += rowHeight + ROW_GAP
     }
-    return out
+    if (!modernV2Layout || y - ROW_GAP >= innerY + innerH) return out
+    const extraPerRow = (innerY + innerH - (y - ROW_GAP)) / Math.max(1, out.length)
+    return out.map((row, index) => ({
+      ...row,
+      y: row.y + extraPerRow * index,
+      rowHeight: row.rowHeight + extraPerRow,
+    }))
   }, [
     staticText,
     count,
@@ -257,6 +279,8 @@ function PlaneswalkerAbilitiesLayer() {
     innerX,
     innerW,
     badgeTargetH,
+    staticTextBounds.textW,
+    innerH,
   ])
 
   if (!capabilities.supportsPlaneswalkerAbilities) return null
@@ -309,7 +333,8 @@ function PlaneswalkerAbilitiesLayer() {
               x={staticTextBounds.textX}
               y={row.y}
               width={staticTextBounds.textW}
-              height={lineHeight}
+              height={row.rowHeight}
+              verticalAlign={modernV2Layout ? 'middle' : 'top'}
               {...sharedTextProps}
               wrap="word"
               listening={false}
