@@ -335,7 +335,7 @@ function KonvaStage({
                 {showBundledRulesPanel ? <PreModernRulesTextBoxLayer /> : null}
                 {/* Battle: type plate above rules parchment for clean MotM transition. */}
                 {layoutCaps.usesLandscapeStage ? <BattleTypePlateLayer /> : null}
-                {layoutCaps.supportsLandSecondaryArtInRulesRegion ? <LandSecondaryArtLayer /> : null}
+                {activeLayout.family === 'land' ? <LandSecondaryArtLayer /> : null}
                 {/* Rules bg (texture / parchment / plate) → watermark → rules text */}
                 <WatermarkLayer />
                 {layoutCaps.supportsPreparedChrome ? <PreparedChromeLayer /> : null}

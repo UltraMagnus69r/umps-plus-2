@@ -85,6 +85,7 @@ import {
   PKMN_FLAVOR_Y_NUDGE,
   PKMN_NAME_TEXT_LEFT_INSET,
 } from '../../../authority/pkmnLayoutAuthority'
+import { resolveClassicBasicLand } from '../../../authority/classicBasicLandAuthority'
 import { landFullArtManaCircleKeyToBracketToken } from '../../../authority/landFullArtManaCircle'
 import { resolveReadableInkOnBoxPanel } from '../../../authority/boxPanelFillAuthority'
 import { resolveReadableInkOnPanel } from '../../../utils/rulesPanelColor'
@@ -185,6 +186,7 @@ function TextIconsLayer() {
     ptTypography,
     currentLayout,
     activeLayout,
+    classicBasicLand,
     landFullArtManaCircleKey,
     rulesTextBoxColor,
     nameBoxColor,
@@ -243,6 +245,7 @@ function TextIconsLayer() {
       ptTypography: s.cardData.ptTypography,
       currentLayout: s.currentLayout,
       activeLayout: (s.creatorLayoutPreview ?? s.cardData.layout) as LayoutId,
+      classicBasicLand: s.cardData.classicBasicLand,
       landFullArtManaCircleKey: s.cardData.landFullArtManaCircleKey,
       rulesTextBoxColor: s.cardData.rulesTextBoxColor,
       nameBoxColor: s.cardData.nameBoxColor,
@@ -1119,7 +1122,8 @@ function TextIconsLayer() {
   const rulesTargetStart = typographyPtToStagePx(rulesTypography.sizePt, rulesSizeReferencePx)
 
   const supportsMetadataStrip = activeCapabilities.supportsMetadataStrip
-  const landRulesAsSecondaryArt = activeCapabilities.supportsLandSecondaryArtInRulesRegion
+  const classicLandPanel = !!resolveClassicBasicLand(activeLayout, classicBasicLand, cardTypeLine)
+  const landRulesAsSecondaryArt = classicLandPanel || activeCapabilities.supportsLandSecondaryArtInRulesRegion
   // Structured rules plates draw their own text. Give flavor its own seat on the art.
   const flavorOverArt = landRulesAsSecondaryArt || activeCapabilities.supportsPreparedChrome
     || (activeCapabilities.supportsSagaClassChrome && suppressRulesTextRendering)
@@ -1129,7 +1133,7 @@ function TextIconsLayer() {
     : flavorOverArt
       ? Math.min(artRect.y + artRect.height, Math.max(artRect.y + artRect.height * 0.4, typeRect.y))
       : effectiveRulesInnerY + effectiveRulesInnerH
-  const flavorSeatHeight = flavorOverArt
+  const flavorSeatHeight = classicLandPanel ? effectiveRulesInnerH * 0.18 : flavorOverArt
     ? Math.min(150, (landRulesAsSecondaryArt ? effectiveRulesInnerH : artRect.height) * 0.25)
     : effectiveRulesInnerH
   const flavorSeatX = flavorOverArt && !landRulesAsSecondaryArt ? artRect.x + 24 : effectiveRulesInnerX
@@ -2154,7 +2158,7 @@ function TextIconsLayer() {
         </>
       ) : null}
       {/* Module 3.7 – Authenticity & Security Mark */}
-      {showHologram && supportsHologramSeal &&
+      {showHologram && supportsHologramSeal && !classicLandPanel &&
         (() => {
           const canonical = normalizeRarity(rarity)
           const baseColor = RARITY_COLORS[canonical] ?? '#FFFFFF'

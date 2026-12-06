@@ -14,6 +14,7 @@ import {
   getIdentitySwirlPatternCanvas,
   getSwirlStopsFromResolvedIdentity,
 } from '../../authority/identitySwirlAuthority'
+import { supportsClassicBasicLand } from '../../authority/classicBasicLandAuthority'
 import { landFullArtManaCircleKeyToBracketToken } from '../../authority/landFullArtManaCircle'
 import {
   getActiveLayoutCapabilitiesFromState,
@@ -292,6 +293,7 @@ const activeLayoutCapabilities = useMemo(
   const cardTypeLine = useCardStore((s) => s.cardData.typeLine)
   const cardName = useCardStore((s) => s.cardData.name)
   const manaCost = useCardStore((s) => s.cardData.manaCost)
+  const classicBasicLand = useCardStore((s) => s.cardData.classicBasicLand)
   const landFullArtManaCircleKey = useCardStore((s) => s.cardData.landFullArtManaCircleKey)
 
   const landFullArtManaCircle = activeLayoutCapabilities.useLandFullArtManaCircle
@@ -556,6 +558,17 @@ const activeLayoutCapabilities = useMemo(
           commitState()
         }}
       />
+      {supportsClassicBasicLand(activeLayout) && (
+        <SwitchRow
+          label="Classic basic land symbol"
+          ariaLabel="Classic basic land symbol"
+          checked={classicBasicLand}
+          onToggle={() => {
+            setField('classicBasicLand', !classicBasicLand)
+            commitState()
+          }}
+        />
+      )}
     </div>
   </CollapsibleSection>
   ) : null}

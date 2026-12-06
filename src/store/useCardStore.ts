@@ -227,6 +227,7 @@ export interface CardData {
   artImage?: string
   /** Land / Standard + Borderless: stable id for bundled panel in `public/land-panels` (not a filesystem path). */
   landSecondaryPanelId: string
+  classicBasicLand: boolean
   /** Spell / Pre-Modern: bundled parchment panel id in `public/spell-panels`. */
   spellTextBoxId: string
   /** Standard / Land Pre-Modern: bundled rules text box background in `public/premodern-rules-textbox`. */
@@ -1158,6 +1159,7 @@ export const defaultCardData: CardData = {
   showPowerToughness: true,
   artImage: '',
   landSecondaryPanelId: '',
+  classicBasicLand: false,
   spellTextBoxId: 'white',
   preModernRulesTextBoxId: 'white',
   crownAssetId: '',
@@ -1415,6 +1417,7 @@ function normalizeSnapshot(s: Snapshot): Snapshot {
     filenameSlug,
     colorIdentity,
     layout,
+    classicBasicLand: anyS?.classicBasicLand === true,
     landFullArtManaCircleKey: normalizeLandFullArtManaCircleKey(anyS?.landFullArtManaCircleKey),
     spellTextBoxId: normalizeSpellTextBoxId(anyS?.spellTextBoxId),
     preModernRulesTextBoxId: normalizePreModernRulesTextBoxId(anyS?.preModernRulesTextBoxId),

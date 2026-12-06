@@ -1,11 +1,12 @@
 import { memo, useEffect, useState } from 'react'
-import { Group, Image, Layer } from 'react-konva'
+import { Group, Image, Layer, Rect } from 'react-konva'
 import { shallow } from 'zustand/shallow'
 import {
   getActiveLayoutCapabilitiesFromState,
   getActiveLayoutRegionsFromState,
   layoutRegionToStageRect,
 } from '../../../authority/layoutRegistry'
+import { resolveClassicBasicLand } from '../../../authority/classicBasicLandAuthority'
 import type { LayoutId } from '../../../authority/layoutTaxonomy'
 import { resolveLandPanelPublicUrl } from '../../../data/landPanelOptions'
 import { useCardStore } from '../../../store/useCardStore'
@@ -15,10 +16,12 @@ import { useCardStore } from '../../../store/useCardStore'
  * Preview/export: same Konva stage stack as primary art; export uses full stage snapshot.
  */
 function LandSecondaryArtLayer() {
-  const { currentLayout, activeLayout, panelId } = useCardStore(
+  const { currentLayout, activeLayout, panelId, classicBasicLand, typeLine } = useCardStore(
     (s) => ({
       currentLayout: s.currentLayout,
       activeLayout: (s.creatorLayoutPreview ?? s.cardData.layout) as LayoutId,
+      classicBasicLand: s.cardData.classicBasicLand,
+      typeLine: s.cardData.typeLine,
       panelId: s.cardData.landSecondaryPanelId,
     }),
     shallow,
@@ -30,7 +33,10 @@ function LandSecondaryArtLayer() {
   })
   const supportsSecondaryArt = caps.supportsLandSecondaryArtInRulesRegion
 
-  const url = supportsSecondaryArt ? resolveLandPanelPublicUrl(panelId) : null
+  const classic = resolveClassicBasicLand(activeLayout, classicBasicLand, typeLine)
+  const url = classic
+    ? `/mana/classic/land-glyphs/${classic.basic}.png`
+    : supportsSecondaryArt ? resolveLandPanelPublicUrl(panelId) : null
   const rules = getActiveLayoutRegionsFromState({
     currentLayout,
     cardData: { layout: activeLayout },
@@ -57,7 +63,19 @@ function LandSecondaryArtLayer() {
     }
   }, [url])
 
-  if (!supportsSecondaryArt || !url || !img) return null
+  if (!url || !img) return null
+
+  if (classic) {
+    const scale = Math.min(rum * 0.44 / img.naturalWidth, ruh * 0.72 / img.naturalHeight)
+    const width = img.naturalWidth * scale
+    const height = img.naturalHeight * scale
+    return (
+      <Layer listening={false}>
+        <Rect {...rulesRect} fill={classic.color} />
+        <Image image={img} x={rx + (rum - width) / 2} y={ry + (ruh - height) * 0.43} width={width} height={height} shadowColor="#24322c" shadowBlur={4} shadowOpacity={0.4} shadowOffsetY={5} />
+      </Layer>
+    )
+  }
 
   const iw = img.naturalWidth || 1
   const ih = img.naturalHeight || 1
