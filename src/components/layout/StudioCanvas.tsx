@@ -50,7 +50,30 @@ function StudioCanvas({ onRequestSegment, onRequestImport, creatorPreview = fals
     })
   })
   const resetCard = useCardStore((s) => s.resetCard)
+  const [combinedPreviewUrl, setCombinedPreviewUrl] = useState<string | null>(null)
+  const [combinedPreviewError, setCombinedPreviewError] = useState('')
+  const combinedPreviewRequest = useRef(0)
+  useEffect(() => () => {
+    if (combinedPreviewUrl) URL.revokeObjectURL(combinedPreviewUrl)
+  }, [combinedPreviewUrl])
+  useEffect(() => () => { combinedPreviewRequest.current += 1 }, [])
+  const openCombinedPreview = async () => {
+    const request = ++combinedPreviewRequest.current
+    setCombinedPreviewError('')
+    try {
+      const { exportPairedFaces } = await import('../../services/pairedFaceExportService')
+      const state = useCardStore.getState()
+      const pair = await exportPairedFaces({ ...state, exportPngIncludeBleed: false })
+      if (pair && request === combinedPreviewRequest.current) setCombinedPreviewUrl(URL.createObjectURL(pair.front))
+    } catch {
+      if (request === combinedPreviewRequest.current) setCombinedPreviewError('The combined preview could not be rendered.')
+    }
+  }
   const pairedFace = useCardStore((s) => s.cardData.pairedFace)
+  const editsSpellHalves = pairedFace?.kind === 'split' || pairedFace?.kind === 'aftermath'
+  const editOtherLabel = pairedFace?.side === 'front'
+    ? editsSpellHalves ? 'Edit second half' : 'Edit reverse'
+    : editsSpellHalves ? 'Edit first half' : 'Edit front'
   const setPairedFaceKind = useCardStore((s) => s.setPairedFaceKind)
   const editOtherFace = useCardStore((s) => s.editOtherFace)
   const printBackImage = useCardStore((s) => s.cardData.printBackImage)
@@ -486,20 +509,20 @@ function StudioCanvas({ onRequestSegment, onRequestImport, creatorPreview = fals
                 aria-disabled={isFlipping}
                 aria-pressed={pairedFace ? pairedFace.side === 'reverse' : flipped}
                 aria-label={pairedFace
-                  ? pairedFace.side === 'front' ? 'Edit reverse face' : 'Edit front face'
+                  ? editOtherLabel
                   : flipped ? 'Show card front' : 'Show card back'}
                 title={pairedFace ? 'Switch editable face' : flipped ? 'Show front' : printBackImage ? 'Flip to card back' : 'Flip to default card back'}
               >
                 <RotateCcw className="h-4 w-4" />
-                {pairedFace ? pairedFace.side === 'front' ? 'Edit reverse' : 'Edit front' : flipped ? 'Show front' : 'Flip card'}
+                {pairedFace ? editOtherLabel : flipped ? 'Show front' : 'Flip card'}
               </button>
               <select
-                aria-label="Double-faced card type"
+                aria-label="Card face format"
                 className="studio-empty-cta"
                 value={pairedFace?.kind ?? ''}
                 onChange={(event) => {
                   const kind = event.target.value
-                  if (kind === 'transform' || kind === 'modal') {
+                  if (kind === 'transform' || kind === 'modal' || kind === 'split' || kind === 'aftermath') {
                     setFlipped(false)
                     setPairedFaceKind(kind)
                   }
@@ -508,11 +531,25 @@ function StudioCanvas({ onRequestSegment, onRequestImport, creatorPreview = fals
                 <option value="" disabled={!!pairedFace}>Add reverse face</option>
                 <option value="transform">Transform</option>
                 <option value="modal">Modal double-faced</option>
+                <option value="split">Split spell</option>
+                <option value="aftermath">Aftermath spell</option>
               </select>
+              {(pairedFace?.kind === 'split' || pairedFace?.kind === 'aftermath') && (
+                <button type="button" className="studio-empty-cta" onClick={() => void openCombinedPreview()}>
+                  Preview both halves
+                </button>
+              )}
             </div>
           </div>
         </div>
       </div>
+      {combinedPreviewError && <p role="alert">{combinedPreviewError}</p>}
+      {combinedPreviewUrl && (
+        <div role="dialog" aria-modal="true" aria-label="Combined spell preview" className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-black/70 p-4">
+          <button type="button" className="studio-empty-cta" onClick={() => setCombinedPreviewUrl(null)}>Close preview</button>
+          <img src={combinedPreviewUrl} alt="Both spell halves on one card" className="max-h-[82vh] max-w-full object-contain" />
+        </div>
+      )}
     </main>
   )
 }

@@ -937,7 +937,7 @@ function TextIconsLayer() {
     nameManaIconGap,
   ])
 
-  const hasFaceMarker = pairedFace && !pkmnCollectorLayout && !suppressNameBarTextRendering &&
+  const hasFaceMarker = pairedFace && (pairedFace.kind === 'transform' || pairedFace.kind === 'modal') && !pkmnCollectorLayout && !suppressNameBarTextRendering &&
     !suppressNameBarManaCostRendering
   const markerOnRight = hasFaceMarker && pairedFace.kind === 'transform' && pairedFace.side === 'reverse'
   const markerSize = Math.min(54, nameInnerH * 0.78)

@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
 import { normalizeSpaceGothicTreatment, type SpaceGothicTreatment } from '../authority/spaceGothicTreatments'
-import { isPairedFaceRenderFrame } from '../authority/pairedFaceRenderAuthority'
+import { isCombinedSpell, isPairedCardKind, isPairedFaceRenderFrame, type PairedCardKind } from '../authority/pairedFaceRenderAuthority'
 import type { ScryfallCardFields, ScryfallPrintCandidate } from '../services/scryfallService'
 import {
   mapScryfallWatermarkToPath,
@@ -231,6 +231,8 @@ export interface CardData {
   landSecondaryPanelId: string
   classicBasicLand: boolean
   spaceGothicTreatment: SpaceGothicTreatment
+  importedOracleRules: string
+  importedPrintedRules: string
   prototypeCost: string
   prototypeStats: string
   prototypeReminder: string
@@ -385,7 +387,7 @@ export interface CardData {
    */
   printBackImage?: string
   pairedFace?: {
-    kind: 'transform' | 'modal'
+    kind: PairedCardKind
     side: 'front' | 'reverse'
     other: Omit<CardData, 'pairedFace'>
   }
@@ -1100,7 +1102,7 @@ setManualUseTwoColors: (enabled: boolean) => void
   markDesignSaved: () => void
   /** Module 5.3 — full default card, preview-first layout, field dirty cleared; bumps UI epoch. */
   resetCard: () => void
-  setPairedFaceKind: (kind: 'transform' | 'modal') => void
+  setPairedFaceKind: (kind: PairedCardKind) => void
   editOtherFace: () => void
   /** @deprecated Prefer `resetCard`; identical behavior. */
   resetCardData: () => void
@@ -1181,6 +1183,8 @@ export const defaultCardData: CardData = {
   landSecondaryPanelId: '',
   classicBasicLand: false,
   spaceGothicTreatment: 'original',
+  importedOracleRules: '',
+  importedPrintedRules: '',
   prototypeCost: '',
   prototypeStats: '',
   prototypeReminder: '',
@@ -1363,7 +1367,7 @@ function normalizeSnapshot(s: Snapshot, allowPair = true): Snapshot {
       selection: selectedTexture,
       opacity: textureOpacity,
     },
-    pairedFace: allowPair && (anyS?.pairedFace?.kind === 'transform' || anyS?.pairedFace?.kind === 'modal')
+    pairedFace: allowPair && isPairedCardKind(anyS?.pairedFace?.kind)
       && anyS.pairedFace.other && typeof anyS.pairedFace.other === 'object'
       ? {
           kind: anyS.pairedFace.kind,
@@ -1458,6 +1462,8 @@ function normalizeSnapshot(s: Snapshot, allowPair = true): Snapshot {
     layout,
     classicBasicLand: anyS?.classicBasicLand === true,
     spaceGothicTreatment: normalizeSpaceGothicTreatment(anyS?.spaceGothicTreatment),
+    importedOracleRules: typeof anyS?.importedOracleRules === 'string' ? anyS.importedOracleRules : '',
+    importedPrintedRules: typeof anyS?.importedPrintedRules === 'string' ? anyS.importedPrintedRules : '',
     prototypeCost: typeof anyS?.prototypeCost === 'string' ? anyS.prototypeCost : '',
     prototypeStats: typeof anyS?.prototypeStats === 'string' ? anyS.prototypeStats : '',
     prototypeReminder: typeof anyS?.prototypeReminder === 'string' ? anyS.prototypeReminder : '',
@@ -1784,7 +1790,10 @@ colorBlendDirection: 'vertical',
         if (!s.stageExporter) return
         s.setAsyncStatus('export', 'loading', null)
         try {
-          const blob = await generateHighResExport(s.stageExporter, {
+          const pair = isCombinedSpell(s.cardData.pairedFace?.kind)
+            ? await (await import('../services/pairedFaceExportService')).exportPairedFaces(s)
+            : null
+          const blob = pair?.front ?? await generateHighResExport(s.stageExporter, {
             includeBleed: s.exportPngIncludeBleed,
           })
           const baseName = resolvePngFilename(
@@ -2249,6 +2258,15 @@ colorBlendDirection: 'vertical',
                 artIntrinsicHeight: reverseImage?.img.naturalHeight ?? 0,
               }, false)
               cardData = { ...cardData, pairedFace: { kind: pairedPrint.kind, side: 'front', other: reverseData } }
+            }
+            if (!prototype && !stationLayout && !pwExtras && !sagaClassExtras) {
+              cardData = {
+                ...cardData,
+                importedOracleRules: data.oracle_text ?? '',
+                importedPrintedRules: data.printed_text ?? '',
+              }
+            } else {
+              cardData = { ...cardData, importedOracleRules: '', importedPrintedRules: '' }
             }
             // Keep overlay cleared after structured extras merges.
             cardData = { ...cardData, clonedCardImage: '' }

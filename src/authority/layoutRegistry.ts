@@ -537,7 +537,7 @@ function buildPlayAidContract(
       art: pxRectToNormalizedRect({ ...art, height: helper ? 1 : art.height + addedArtHeight }),
       typeLine: pxRectToNormalizedRect({ ...type, y: type.y + addedArtHeight }),
       rulesText: helper
-        ? pxRectToNormalizedRect({ ...rules, y: art.y + 28, height: rules.y + rules.height - art.y - 28 })
+        ? pxRectToNormalizedRect({ ...rules, y: art.y + 240, height: rules.y + rules.height - art.y - 240 })
         : pxRectToNormalizedRect({ ...rules, y: rules.y + addedArtHeight, height: rules.height - addedArtHeight }),
     },
     capabilities: {
@@ -546,6 +546,8 @@ function buildPlayAidContract(
       supportsHologramSeal: false,
       supportsFlavorText: !fullArt && !helper,
       supportsTypeLineBox: !helper,
+      supportsNamePlateBox: !helper,
+      suppressNameBarTextRendering: helper,
       supportsPreModernTextBoxFrame: false,
       supportsRulesTextBoxTexture: !fullArt,
       suppressNameBarManaCostRendering: true,

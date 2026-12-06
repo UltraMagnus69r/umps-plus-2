@@ -1,4 +1,4 @@
-import { PAIRED_FACE_RENDER_PARAM } from '../authority/pairedFaceRenderAuthority'
+import { isCombinedSpell, PAIRED_FACE_RENDER_PARAM } from '../authority/pairedFaceRenderAuthority'
 import type { CardStoreState, DesignSnapshot } from '../store/useCardStore'
 
 export type PairedFaceRenderInput = {
@@ -13,7 +13,7 @@ type FaceRenderWindow = Window & {
   pipmintRenderFace?: (input: PairedFaceRenderInput) => Promise<Blob>
 }
 
-export async function exportPairedFaces(state: CardStoreState): Promise<{ front: Blob; reverse: Blob } | null> {
+export async function exportPairedFaces(state: CardStoreState): Promise<{ front: Blob; reverse?: Blob } | null> {
   const snapshot = state.getDesignSnapshot()
   const { pairedFace, ...current } = snapshot.cardData
   if (!pairedFace) return null
@@ -21,6 +21,10 @@ export async function exportPairedFaces(state: CardStoreState): Promise<{ front:
   const other = { ...pairedFace.other }
   const front = pairedFace.side === 'front' ? current : other
   const reverse = pairedFace.side === 'front' ? other : current
+  if (isCombinedSpell(pairedFace.kind)) {
+    const { renderCombinedSpell } = await import('./combinedSpellRenderer')
+    return { front: await renderCombinedSpell(front, reverse, pairedFace.kind, state.exportPngIncludeBleed) }
+  }
   const color = {
     autoColorEnabled: state.autoColorEnabled,
     manualColorKey: state.manualColorKey,

@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Layer, Line, Rect, Stage } from 'react-konva'
+import { Ellipse, Group, Layer, Line, Rect, Stage, Text } from 'react-konva'
 import type Konva from 'konva'
 import {
   BLEED_PX,
@@ -132,6 +132,8 @@ function KonvaStage({
   const helperRules = activeLayout.variant === 'helper-card'
     ? layoutRegionToStageRect(getActiveLayoutRegionsFromState({ currentLayout, cardData: { layout: activeLayout } }).rulesText)
     : null
+  const helperFrontName = useCardStore((s) => activeLayout.variant === 'helper-card' ? s.cardData.name : '')
+  const helperReverseName = useCardStore((s) => activeLayout.variant === 'helper-card' ? s.cardData.secondaryName : '')
   const showRulesTexture =
     layoutCaps.supportsPlaneswalkerModernV2Layout ||
     (layoutCaps.supportsRulesTextBoxTexture && !layoutCaps.supportsPreModernTextBoxFrame)
@@ -339,7 +341,7 @@ function KonvaStage({
                 <SpaceGothicFrameLayer />
                 <FrameLayer />
                 {/* Over art (and empty art fill), under nameplate — all families including PKMN. */}
-                <SecondaryNameLayer />
+                {activeLayout.variant !== 'helper-card' && <SecondaryNameLayer />}
                 {layoutCaps.supportsSagaClassChrome ? <SagaClassChromeLayer /> : null}
                 {showCrown ? <CrownLayer /> : null}
                 {layoutCaps.supportsNamePlateBox ? <NamePlateLayer /> : null}
@@ -360,6 +362,18 @@ function KonvaStage({
                 )}
                 {helperRules && (
                   <Layer listening={false}>
+                    {[helperFrontName, helperReverseName].map((title, index) => {
+                      const x = helperRules.x
+                      const y = helperRules.y - 210 + index * 93
+                      return (
+                        <Group key={index}>
+                          <Rect x={x} y={y} width={helperRules.width} height={76} cornerRadius={24} fill="#e8e3e8" stroke="#554b58" strokeWidth={6} />
+                          <Ellipse x={x + 38} y={y + 38} radiusX={38} radiusY={38} fill="#51495b" stroke="#c7b8cf" strokeWidth={5} />
+                          <Text text={index === 0 ? '▲' : '▼'} x={x} y={y} width={76} height={76} align="center" verticalAlign="middle" fill="#fff" fontSize={39} />
+                          <Text text={title} x={x + 92} y={y} width={helperRules.width - 108} height={76} verticalAlign="middle" fontFamily="Beleren, Georgia, serif" fontStyle="bold" fontSize={47} fill="#231e25" ellipsis wrap="none" />
+                        </Group>
+                      )
+                    })}
                     {[0.2, 0.36, 0.52, 0.68, 0.84].map((fraction) => {
                       const y = helperRules.y + helperRules.height * fraction
                       return <Line key={fraction} points={[helperRules.x + 36, y, helperRules.x + helperRules.width - 36, y]} stroke="#948c80" strokeWidth={2} opacity={0.68} />

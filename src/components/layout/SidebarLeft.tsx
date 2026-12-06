@@ -315,6 +315,8 @@ export default function SidebarLeft({ inspectorSegment, flowStepId = null, creat
   const toughness = useCardStore((s) => s.cardData.toughness)
   const showPowerToughness = useCardStore((s) => s.cardData.showPowerToughness)
   const battleDefense = useCardStore((s) => s.cardData.battleDefense)
+  const importedOracleRules = useCardStore((s) => s.cardData.importedOracleRules)
+  const importedPrintedRules = useCardStore((s) => s.cardData.importedPrintedRules)
   const prototypeCost = useCardStore((s) => s.cardData.prototypeCost)
   const prototypeStats = useCardStore((s) => s.cardData.prototypeStats)
   const prototypeReminder = useCardStore((s) => s.cardData.prototypeReminder)
@@ -1285,6 +1287,23 @@ export default function SidebarLeft({ inspectorSegment, flowStepId = null, creat
               )}
               {shouldShowRulesTextEditor(pdInput) ? (
                 <div className="space-y-2 py-1">
+                  {importedPrintedRules && importedPrintedRules !== importedOracleRules && (
+                    <div className="flex flex-wrap gap-2">
+                      {[['Printed text', importedPrintedRules], ['Oracle text', importedOracleRules]].map(([label, text]) => (
+                        <button
+                          key={label}
+                          type="button"
+                          className="ui-focus-ring rounded-lg border px-2 py-1 text-xs"
+                          onClick={() => {
+                            setField('cardText', text)
+                            commitState()
+                          }}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   <div className="flex flex-wrap items-center gap-2">
                     <label className={LABEL_CLASS}>
                       {shouldShowPreparedCoreInputs(pdInput)

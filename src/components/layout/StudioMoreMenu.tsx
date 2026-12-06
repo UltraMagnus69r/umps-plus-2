@@ -112,7 +112,7 @@ export default function StudioMoreMenu({ onOpenSave, onOpenPrint, inline = false
       const frontName = outName.endsWith('.png') ? outName : `${outName}.png`
       let back: { blob: Blob; name?: string } | undefined
       const printBack = st.cardData.printBackImage
-      if (pair) {
+      if (pair?.reverse) {
         back = { blob: pair.reverse, name: frontName.replace(/\.png$/i, '-back.png') }
       } else if (printBack) {
         try {

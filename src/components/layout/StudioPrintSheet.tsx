@@ -53,7 +53,7 @@ async function exportCurrentStudioCard(): Promise<{
   let backBlob: Blob | undefined
   let backName: string | undefined
   const printBack = st.cardData.printBackImage
-  if (pair) {
+  if (pair?.reverse) {
     backBlob = pair.reverse
     backName = name.replace(/\.png$/i, '-back.png')
   } else if (printBack) {

@@ -31,6 +31,7 @@ type ScryfallCardFace = {
   mana_cost?: string | null
   type_line?: string | null
   oracle_text?: string | null
+  printed_text?: string | null
   flavor_text?: string | null
   power?: string | null
   toughness?: string | null
@@ -59,6 +60,7 @@ type ScryfallRawCard = {
   collector_number?: string | null
   rarity?: string | null
   artist?: string | null
+  printed_text?: string | null
   /** Oracle language code (e.g. `en`). Module 4.1 — optional 12-point schema field. */
   lang?: string | null
   /** Guild / promo watermark id when present. */
@@ -191,6 +193,7 @@ export type ScryfallCardFields = {
   mana_cost: string | null
   type_line: string | null
   oracle_text: string | null
+  printed_text?: string | null
   flavor_text: string | null
   loyalty: string | null
   power: string | null
@@ -215,7 +218,7 @@ export type ScryfallCardFields = {
   full_art: boolean
   border_color: string | null
   frame_effects: readonly string[]
-  paired_print?: { kind: 'transform' | 'modal'; reverse: ScryfallCardFields }
+  paired_print?: { kind: 'transform' | 'modal' | 'split' | 'aftermath'; reverse: ScryfallCardFields }
   adventure_spell?: { name: string; manaCost: string; typeLine: string; rules: string }
   inferred_layout: LayoutId
 }
@@ -264,7 +267,9 @@ function mapRawCardToFields(card: ScryfallRawCard): ScryfallCardFields {
   const layoutHints = readScryfallLayoutHints(card)
   const inferredLayout = inferScryfallLayoutId(layoutHints)
   const adventure = card.layout === 'adventure' ? card.card_faces?.[1] : undefined
-  const pairedKind = card.layout === 'modal_dfc' ? 'modal'
+  const combined = card.layout === 'split'
+  const pairedKind = combined ? (/\bAftermath\b/i.test(card.card_faces?.[1]?.oracle_text ?? '') ? 'aftermath' : 'split')
+    : card.layout === 'modal_dfc' ? 'modal'
     : card.layout === 'transform' || card.layout === 'battle' ? 'transform'
     : null
   const reverseFace = pairedKind ? card.card_faces?.[1] : undefined
@@ -288,7 +293,7 @@ function mapRawCardToFields(card: ScryfallRawCard): ScryfallCardFields {
         ? !oracle ? 'token-textless' : oracle.length <= 50 ? 'token-short' : 'token'
         : null
   const faceInferred: LayoutId = playAid ? { family: 'standard', variant: playAid } : inferScryfallLayoutId(faceHints)
-  const imageUris = readPrimaryImageUris(card, face)
+  const imageUris = combined ? face?.image_uris ?? null : readPrimaryImageUris(card, face)
   const facePower =
     (face?.power != null ? toStr(face.power) : null) ??
     (card.power != null ? toStr(card.power) : null)
@@ -301,7 +306,7 @@ function mapRawCardToFields(card: ScryfallRawCard): ScryfallCardFields {
       : null
   return {
     id: card.id != null ? toStr(card.id) : null,
-    name: faceName ?? toStr(card.name),
+    name: playAid === 'helper-card' ? '' : faceName ?? toStr(card.name),
     mana_cost:
       (face?.mana_cost != null ? toStr(face.mana_cost) : null) ??
       (card.mana_cost != null ? toStr(card.mana_cost) : null),
@@ -309,6 +314,7 @@ function mapRawCardToFields(card: ScryfallRawCard): ScryfallCardFields {
     oracle_text:
       (face?.oracle_text != null ? toStr(face.oracle_text) : null) ??
       (card.oracle_text != null ? toStr(card.oracle_text) : null),
+    printed_text: toStr(face?.printed_text ?? card.printed_text),
     flavor_text:
       (face?.flavor_text != null ? toStr(face.flavor_text) : null) ??
       (card.flavor_text != null ? toStr(card.flavor_text) : null),
