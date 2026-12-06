@@ -229,6 +229,8 @@ export interface CardData {
   landSecondaryPanelId: string
   classicBasicLand: boolean
   modernPrintText: boolean
+  borderlessRulesBacking: 'frame' | 'dark' | 'light'
+  borderlessRulesOpacity: number
   classicPrintCredit: boolean
   hideExpansionSymbol: boolean
   /** Spell / Pre-Modern: bundled parchment panel id in `public/spell-panels`. */
@@ -1164,6 +1166,8 @@ export const defaultCardData: CardData = {
   landSecondaryPanelId: '',
   classicBasicLand: false,
   modernPrintText: false,
+  borderlessRulesBacking: 'frame',
+  borderlessRulesOpacity: 78,
   classicPrintCredit: false,
   hideExpansionSymbol: false,
   spellTextBoxId: 'white',
@@ -1425,6 +1429,10 @@ function normalizeSnapshot(s: Snapshot): Snapshot {
     layout,
     classicBasicLand: anyS?.classicBasicLand === true,
     modernPrintText: anyS?.modernPrintText === true,
+    borderlessRulesBacking: anyS?.borderlessRulesBacking === 'dark' || anyS?.borderlessRulesBacking === 'light'
+      ? anyS.borderlessRulesBacking : 'frame',
+    borderlessRulesOpacity: typeof anyS?.borderlessRulesOpacity === 'number' && Number.isFinite(anyS.borderlessRulesOpacity)
+      ? Math.min(100, Math.max(0, anyS.borderlessRulesOpacity)) : 78,
     classicPrintCredit: anyS?.classicPrintCredit === true,
     hideExpansionSymbol: anyS?.hideExpansionSymbol === true,
     landFullArtManaCircleKey: normalizeLandFullArtManaCircleKey(anyS?.landFullArtManaCircleKey),

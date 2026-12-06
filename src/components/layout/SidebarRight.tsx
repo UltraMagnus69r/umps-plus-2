@@ -296,6 +296,8 @@ const activeLayoutCapabilities = useMemo(
   const manaCost = useCardStore((s) => s.cardData.manaCost)
   const classicPrintCredit = useCardStore((s) => s.cardData.classicPrintCredit)
   const hideExpansionSymbol = useCardStore((s) => s.cardData.hideExpansionSymbol)
+  const borderlessRulesBacking = useCardStore((s) => s.cardData.borderlessRulesBacking)
+  const borderlessRulesOpacity = useCardStore((s) => s.cardData.borderlessRulesOpacity)
   const modernPrintText = useCardStore((s) => s.cardData.modernPrintText)
   const classicBasicLand = useCardStore((s) => s.cardData.classicBasicLand)
   const landFullArtManaCircleKey = useCardStore((s) => s.cardData.landFullArtManaCircleKey)
@@ -607,6 +609,41 @@ const activeLayoutCapabilities = useMemo(
             />
           </div>
         )}
+      {activeLayout.variant === 'borderless' && activeLayoutCapabilities.supportsRulesTextBoxFrame && (
+        <div className="space-y-2">
+          <FieldRow label="Rules panel backing" layout="stacked">
+            <select
+              aria-label="Rules panel backing"
+              value={borderlessRulesBacking}
+              onChange={(event) => {
+                const value = event.target.value
+                if (value !== 'frame' && value !== 'dark' && value !== 'light') return
+                setField('borderlessRulesBacking', value)
+                commitState()
+              }}
+            >
+              <option value="frame">Frame panels</option>
+              <option value="dark">Dark translucent</option>
+              <option value="light">Light translucent</option>
+            </select>
+          </FieldRow>
+          {borderlessRulesBacking !== 'frame' && (
+            <FieldRow label={`Rules panel opacity (${borderlessRulesOpacity}%)`} layout="stacked">
+              <input
+                aria-label="Rules panel opacity"
+                type="range"
+                min="0"
+                max="100"
+                value={borderlessRulesOpacity}
+                onChange={(event) => setField('borderlessRulesOpacity', Number(event.target.value))}
+                onBlur={commitState}
+                onPointerUp={commitState}
+                className="w-full"
+              />
+            </FieldRow>
+          )}
+        </div>
+      )}
       {activeLayout.variant === 'pre-modern' && (
         <div className="space-y-2">
           <button

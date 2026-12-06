@@ -105,6 +105,7 @@ function KonvaStage({
   const currentLayout = useCardStore((s) => s.currentLayout)
   const clonedCardImage = useCardStore((s) => s.cardData.clonedCardImage)
   const activeLayout = useCardStore((s) => (s.creatorLayoutPreview ?? s.cardData.layout) as LayoutId)
+  const borderlessRulesBacking = useCardStore((s) => s.cardData.borderlessRulesBacking)
   const crownAssetId = useCardStore((s) => (s.creatorStylePreview.crownAssetId ?? s.cardData.crownAssetId))
   const layoutCaps = useMemo(
     () =>
@@ -330,7 +331,7 @@ function KonvaStage({
                 {layoutCaps.supportsSagaClassChrome ? <SagaClassChromeLayer /> : null}
                 {showCrown ? <CrownLayer /> : null}
                 {layoutCaps.supportsNamePlateBox ? <NamePlateLayer /> : null}
-                {showRulesTexture ? <RulesTextBoxTextureLayer /> : null}
+                {showRulesTexture && !(activeLayout.variant === 'borderless' && borderlessRulesBacking !== 'frame') ? <RulesTextBoxTextureLayer /> : null}
                 {layoutCaps.supportsSpellTextBoxPanel ? <SpellTextBoxLayer /> : null}
                 {showBundledRulesPanel ? <PreModernRulesTextBoxLayer /> : null}
                 {/* Battle: type plate above rules parchment for clean MotM transition. */}

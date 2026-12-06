@@ -142,6 +142,7 @@ function darkenHex(hex: string, amount: number): string {
  * Card name, mana cost, type line, rules text, flavor, P/T, set icon.
  */
 function TextIconsLayer() {
+  const borderlessRulesBacking = useCardStore((s) => s.cardData.borderlessRulesBacking)
   const layout = getStandardLayoutGeometry()
   const setIconPad = layout.setIconPad
 
@@ -794,12 +795,15 @@ function TextIconsLayer() {
   )
   const rulesStack = rulesFace.fontStack
   const rulesFontStyleKonva = rulesFace.fontStyle
+  const borderlessAutoInk = activeLayout.variant === 'borderless' && activeCapabilities.supportsRulesTextBoxFrame
+    ? borderlessRulesBacking === 'dark' ? '#faf4e9' : borderlessRulesBacking === 'light' ? '#181515' : null
+    : null
   const rulesInkOnPanel = useMemo(() => {
-    return resolveTypographyInkColor(rulesTypography, rulesPanelAutoInk())
-  }, [rulesPanelAutoInk, rulesTypography])
+    return resolveTypographyInkColor(rulesTypography, borderlessAutoInk ?? rulesPanelAutoInk())
+  }, [borderlessAutoInk, rulesPanelAutoInk, rulesTypography])
   const rulesFallbackInkOnPanel = useMemo(() => {
-    return resolveTypographyInkColor(rulesTypography, rulesPanelAutoInk())
-  }, [rulesPanelAutoInk, rulesTypography])
+    return resolveTypographyInkColor(rulesTypography, borderlessAutoInk ?? rulesPanelAutoInk())
+  }, [borderlessAutoInk, rulesPanelAutoInk, rulesTypography])
 
   const flavorFace = useMemo(
     () => resolveTypographyFontFace(effectiveFlavorFontKey, flavorTypography.weight),
@@ -808,8 +812,8 @@ function TextIconsLayer() {
   const flavorStack = flavorFace.fontStack
   const flavorFontStyleKonva = flavorFace.fontStyle
   const flavorInkOnPanel = useMemo(() => {
-    return resolveTypographyInkColor(flavorTypography, rulesPanelAutoInk())
-  }, [rulesPanelAutoInk, flavorTypography])
+    return resolveTypographyInkColor(flavorTypography, borderlessAutoInk ?? rulesPanelAutoInk())
+  }, [borderlessAutoInk, rulesPanelAutoInk, flavorTypography])
 
   const metadataFace = useMemo(
     () => resolveTypographyFontFace(effectiveMetadataFontKey, metadataTypography.weight),

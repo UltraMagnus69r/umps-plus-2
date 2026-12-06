@@ -86,6 +86,8 @@ function lightenHex(hex: string, amount: number): string {
  * P/T chrome is in PowerToughnessOverlayLayer (z-index above Surface FX / text / set symbol).
  */
 function FrameLayer() {
+  const borderlessRulesBacking = useCardStore((s) => s.cardData.borderlessRulesBacking)
+  const borderlessRulesOpacity = useCardStore((s) => s.cardData.borderlessRulesOpacity)
   const layout = getStandardLayoutGeometry()
   const {
     artX,
@@ -548,7 +550,21 @@ function FrameLayer() {
           {...typePanelShadow}
         />
       )}
-      {supportsRulesTextBoxFrame && (
+      {supportsRulesTextBoxFrame && activeLayout.variant === 'borderless' && borderlessRulesBacking !== 'frame' ? (
+        <Rect
+          x={rulesBoxX}
+          y={rulesBoxY}
+          width={rulesBoxW}
+          height={rulesBoxH}
+          fill={borderlessRulesBacking === 'dark' ? '#17151a' : '#f3eee0'}
+          fillAfterStrokeEnabled={false}
+          opacity={borderlessRulesOpacity / 100}
+          stroke={outerStrokeColor}
+          strokeWidth={4}
+          cornerRadius={8}
+          listening={false}
+        />
+      ) : supportsRulesTextBoxFrame && (
         <Shape
           x={rulesBoxX}
           y={rulesBoxY}
