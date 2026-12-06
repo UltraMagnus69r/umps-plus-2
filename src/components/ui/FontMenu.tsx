@@ -34,9 +34,10 @@ type Props = {
   legend: string
   /** Compact row for inline use next to text fields (still writes the same store slice). */
   compact?: boolean
+  hideSize?: boolean
 }
 
-export default function FontMenu({ typographyKey, legend, compact = false }: Props) {
+export default function FontMenu({ typographyKey, legend, compact = false, hideSize = false }: Props) {
   const typo = useCardStore((s) => s.cardData[typographyKey])
   const update = useCardStore((s) => s.updateCardTypography)
 
@@ -73,7 +74,7 @@ export default function FontMenu({ typographyKey, legend, compact = false }: Pro
             ))}
           </select>
         </div>
-        <div className="space-y-ui1">
+        {!hideSize && <div className="space-y-ui1">
           <label className={`block ${UI_TEXT_LABEL_COMPACT}`}>Size</label>
           <input
             type="number"
@@ -85,7 +86,7 @@ export default function FontMenu({ typographyKey, legend, compact = false }: Pro
             className={CONTROL_CLASS}
             aria-label={`${legend} font size`}
           />
-        </div>
+        </div>}
         <div className="space-y-ui1">
           <label className={`block ${UI_TEXT_LABEL_COMPACT}`}>Color</label>
           <ColorSwatchPopover

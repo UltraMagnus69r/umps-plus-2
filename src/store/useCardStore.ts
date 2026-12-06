@@ -371,6 +371,7 @@ export interface CardData {
   printBackImage?: string
 
   /** Module 5.1 — Creative Suite typography per major face text region. */
+  secondaryNameTypography: CardFieldTypography
   nameTypography: CardFieldTypography
   typeTypography: CardFieldTypography
   rulesTypography: CardFieldTypography
@@ -408,6 +409,7 @@ export interface CardData {
 /** Keys for `updateCardTypography` — face text fields only (not metadata strip). */
 export type CardTypographyKey = keyof Pick<
   CardData,
+  | 'secondaryNameTypography'
   | 'nameTypography'
   | 'typeTypography'
   | 'rulesTypography'
@@ -1229,6 +1231,7 @@ export const defaultCardData: CardData = {
   referenceOffsetY: 0,
   clonedCardImage: '',
   printBackImage: undefined,
+  secondaryNameTypography: defaultNameTypography(),
   nameTypography: defaultNameTypography(),
   typeTypography: defaultTypeTypography(),
   rulesTypography: defaultRulesTypography(),
@@ -1424,6 +1427,7 @@ function normalizeSnapshot(s: Snapshot): Snapshot {
     artIntrinsicWidth,
     artIntrinsicHeight,
     iconScale: resolveSetSymbolBoxPx(anyS?.iconScale ?? defaultCardData.iconScale),
+    secondaryNameTypography: migrateTypographyColorManual(anyS?.secondaryNameTypography, defaultNameTypography()),
     nameTypography: migrateTypographyColorManual(anyS?.nameTypography, defaultNameTypography()),
     typeTypography: migrateTypographyColorManual(anyS?.typeTypography, defaultTypeTypography()),
     rulesTypography: migrateTypographyColorManual(anyS?.rulesTypography, defaultRulesTypography()),
@@ -1995,7 +1999,7 @@ colorBlendDirection: 'vertical',
       updateCardTypography: (key, patch) => {
         set((state) => {
           const fallback =
-            key === 'nameTypography'
+            key === 'nameTypography' || key === 'secondaryNameTypography'
               ? defaultNameTypography()
               : key === 'typeTypography'
                 ? defaultTypeTypography()

@@ -888,7 +888,7 @@ function buildRecipeDrivenSpellSpecialContract(
       },
     },
     capabilities: {
-      supportsFlavorText: false,
+      supportsFlavorText: true,
       supportsPowerToughnessBox: false,
       supportsMetadataStrip: true,
       supportsEdgeToBleedArt: false,
@@ -1009,7 +1009,7 @@ function buildPreparedModernContract(): LayoutContract {
       supportsPreparedChrome: true,
       /** Left/right split copy is drawn by PreparedChromeLayer. */
       suppressRulesTextRendering: true,
-      supportsFlavorText: false,
+      supportsFlavorText: true,
       supportsPowerToughnessBox: true,
       supportsModernDummyLayout: true,
       /** Chrome owns the split rules surfaces; skip monolithic panel/texture. */

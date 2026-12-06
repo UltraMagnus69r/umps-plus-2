@@ -9,7 +9,6 @@ import {
 } from '../../authority/planeswalkerSymbolAuthority'
 import type { CardData } from '../../store/useCardStore'
 import FieldRow from '../ui/FieldRow'
-import SwitchRow from '../ui/SwitchRow'
 
 const INPUT_CLASS =
   'w-full h-10 rounded-xl border border-neutral-200 bg-white px-3 ui-text-control outline-none ui-focus-ring-control dark:border-[var(--sb-border)] dark:bg-[var(--sb-surface-soft)]'
@@ -22,8 +21,6 @@ type PlaneswalkerCoreInputsProps = {
   planeswalkerStaticText: string
   planeswalkerAbilityCount: number
   planeswalkerAbilities: PlaneswalkerAbility[]
-  flavorText: string
-  showFlavorTextOnCard: boolean
   setField: <K extends keyof CardData>(key: K, value: CardData[K]) => void
   commitState: () => void
 }
@@ -33,8 +30,6 @@ function PlaneswalkerCoreInputs({
   planeswalkerStaticText,
   planeswalkerAbilityCount,
   planeswalkerAbilities,
-  flavorText,
-  showFlavorTextOnCard,
   setField,
   commitState,
 }: PlaneswalkerCoreInputsProps) {
@@ -150,24 +145,6 @@ function PlaneswalkerCoreInputs({
         ))}
       </div>
 
-      <FieldRow label="Flavor Text" layout="stacked">
-        <textarea
-          value={flavorText}
-          onChange={(e) => setField('flavorText', e.target.value)}
-          onBlur={commitState}
-          className={`${TEXTAREA_CLASS} h-20`}
-          placeholder="Flavor text…"
-        />
-      </FieldRow>
-      <SwitchRow
-        label="Show flavor on card"
-        checked={!!showFlavorTextOnCard}
-        onToggle={() => {
-          setField('showFlavorTextOnCard', !showFlavorTextOnCard)
-          commitState()
-        }}
-        ariaLabel="Show flavor text on card"
-      />
     </div>
   )
 }

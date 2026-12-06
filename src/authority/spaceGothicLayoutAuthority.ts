@@ -113,3 +113,10 @@ export function spaceGothicVariantHasPtPocket(variantId: unknown): boolean {
 
 /** Full-stage size reference (matte/bleed); PNG itself sits in SPACE_GOTHIC_FRAME_TRIM_RECT. */
 export const SPACE_GOTHIC_FRAME_STAGE_SIZE = { width: STAGE_WIDTH, height: STAGE_HEIGHT } as const
+
+/** Clear the hanging trim and center ornament beneath each ornate nameplate. */
+export function getSpaceGothicSecondaryNameClearanceY(variant: unknown): number {
+  const id = getSpaceGothicFrameOption(variant).id
+  const referenceY = id === 'with-sides' ? 144 : id === 'with-pt' ? 128 : 108
+  return frameSeat(0, referenceY, 531, 744).y
+}

@@ -20,6 +20,7 @@ function cardTypographyFontKeys(): string[] {
   const cd = useCardStore.getState().cardData
   return [
     cd.nameTypography?.fontKey,
+    cd.secondaryNameTypography?.fontKey,
     cd.typeTypography?.fontKey,
     cd.rulesTypography?.fontKey,
     cd.flavorTypography?.fontKey,

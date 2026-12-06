@@ -836,7 +836,7 @@ function TextIconsLayer() {
     : SECONDARY_STYLE_TEXT_FILL_LIGHT
   const secondaryStyleShadow = secondaryNameLightText ? '#000' : '#fff'
   const effectiveRulesFontStyle = fullArtOnly ? toBoldStyle(rulesFontStyleKonva) : rulesFontStyleKonva
-  const effectiveFlavorFontStyle = fullArtOnly ? toBoldStyle(flavorFontStyleKonva) : flavorFontStyleKonva
+  const effectiveFlavorFontStyle = flavorFontStyleKonva
   const metadataFontSize = useMemo(() => {
     const px = typographyPtToStagePx(metadataTypography.sizePt, TYPO_METADATA_PT_REF_PX)
     // Keep metadata within a constrained envelope to preserve footer print-fit behavior.
@@ -1118,64 +1118,89 @@ function TextIconsLayer() {
 
   const rulesTargetStart = typographyPtToStagePx(rulesTypography.sizePt, rulesSizeReferencePx)
 
-  const flavorFontSize = useMemo(() => {
-    const raw = typographyPtToStagePx(flavorTypography.sizePt, TYPO_FLAVOR_PT_REF_PX)
-    const cap = gothicCompactRules ? 18 : Math.max(RULES_MIN_FONT, effectiveRulesInnerH * 0.14)
-    return floorToHalfPx(Math.min(raw, cap))
-  }, [flavorTypography.sizePt, effectiveRulesInnerH, floorToHalfPx, gothicCompactRules])
-  const effectiveFlavorFontSize = fullArtOnly ? floorToHalfPx(flavorFontSize * 1.25) : flavorFontSize
-  const flavorLineHeight = useMemo(
-    () => floorToHalfPx(effectiveFlavorFontSize * FLAVOR_LINE_HEIGHT_RATIO),
-    [effectiveFlavorFontSize, floorToHalfPx]
-  )
-  const flavorMaxWidth = Math.max(1, effectiveRulesInnerW - RULES_PADDING * 2)
-  const fullWidth = flavorMaxWidth
   const supportsMetadataStrip = activeCapabilities.supportsMetadataStrip
   const landRulesAsSecondaryArt = activeCapabilities.supportsLandSecondaryArtInRulesRegion
+  // Structured rules plates draw their own text. Give flavor its own seat on the art.
+  const flavorOverArt = landRulesAsSecondaryArt || activeCapabilities.supportsPreparedChrome
+    || (activeCapabilities.supportsSagaClassChrome && suppressRulesTextRendering)
+    || supportsPlaneswalkerAbilities
+  const flavorSeatBottom = landRulesAsSecondaryArt
+    ? effectiveRulesInnerY + effectiveRulesInnerH
+    : flavorOverArt
+      ? Math.min(artRect.y + artRect.height, Math.max(artRect.y + artRect.height * 0.4, typeRect.y))
+      : effectiveRulesInnerY + effectiveRulesInnerH
+  const flavorSeatHeight = flavorOverArt
+    ? Math.min(150, (landRulesAsSecondaryArt ? effectiveRulesInnerH : artRect.height) * 0.25)
+    : effectiveRulesInnerH
+  const flavorSeatX = flavorOverArt && !landRulesAsSecondaryArt ? artRect.x + 24 : effectiveRulesInnerX
+  const flavorSeatWidth = flavorOverArt && !landRulesAsSecondaryArt ? Math.max(1, artRect.width - 48) : effectiveRulesInnerW
+  const flavorSeatY = flavorSeatBottom - flavorSeatHeight
+
+  const flavorScale = fullArtOnly ? 1.25 : 1
+  const requestedFlavorSize = typographyPtToStagePx(flavorTypography.sizePt, TYPO_FLAVOR_PT_REF_PX) * flavorScale
+  const flavorCap = Math.max(1, (flavorSeatHeight - rulesPadBottom * 2) / FLAVOR_LINE_HEIGHT_RATIO)
+  const targetFlavorFontSize = Math.max(1, floorToHalfPx(Math.min(requestedFlavorSize, flavorCap)))
+  const flavorMaxWidth = Math.max(1, flavorSeatWidth - RULES_PADDING * 2)
+  const fullWidth = flavorMaxWidth
+  const flavorUsesOutline = flavorOverArt || standardFullArt || fullArtOnly || gothicFloatingRules
+  const flavorFill = flavorTypography.colorManual
+    ? flavorTypography.color
+    : flavorOverArt ? '#ffffff' : standardFullArt ? secondaryStyleFill : fullArtOnly ? fullArtTextFill : flavorInkOnPanel
+  const flavorStroke = flavorUsesOutline ? resolveReadableInkOnPanel(flavorFill) : undefined
   const showPowerToughnessEffective = showPowerToughness && supportsPowerToughnessBox
 
-  const narrowWidth = showPowerToughnessEffective
+  const narrowWidth = !flavorOverArt && showPowerToughnessEffective
     ? Math.max(1, ptInnerX - (effectiveRulesInnerX + RULES_PADDING) - FLAVOR_PT_GAP)
     : fullWidth
 
-  const flavorRender = useMemo(() => {
-    if (landRulesAsSecondaryArt || (supportsPlaneswalkerAbilities && !showFlavorTextOnCard)) return []
+  const flavorLayout = useMemo(() => {
     const raw = String(flavorText ?? '').trim()
-    if (!raw) return []
-    const leftX = effectiveRulesInnerX + RULES_PADDING
-    const bottomY = effectiveRulesInnerY + effectiveRulesInnerH - rulesPadBottom
-    const maxWidth = fullWidth
-    const lines: string[] = []
-    const paragraphs = raw.split(/\n+/)
-    for (const para of paragraphs) {
-      const words = para.split(/\s+/).filter(Boolean)
-      if (words.length === 0) continue
-      let line = ''
-      for (const word of words) {
-        const candidate = line ? line + ' ' + word : word
-        const w = measureTextWidth(candidate, flavorStack, effectiveFlavorFontStyle, effectiveFlavorFontSize)
-        if (w > maxWidth && line) {
-          lines.push(line)
-          line = word
-        } else if (w > maxWidth && !line) {
-          lines.push(word)
-          line = ''
-        } else {
-          line = candidate
+    const empty = { lines: [], fontSize: targetFlavorFontSize, lineHeight: 1 }
+    if (!raw || !activeCapabilities.supportsFlavorText || activeCapabilities.printOnlyStaticFrame ||
+      (supportsPlaneswalkerAbilities && !showFlavorTextOnCard)) return empty
+
+    const wrapLines = (fontSize: number) => {
+      const lines: string[] = []
+      for (const paragraph of raw.split(/\n+/)) {
+        let line = ''
+        for (const word of paragraph.split(/\s+/).filter(Boolean)) {
+          const candidate = line ? `${line} ${word}` : word
+          if (line && measureTextWidth(candidate, flavorStack, effectiveFlavorFontStyle, fontSize) > fullWidth) {
+            lines.push(line)
+            line = word
+          } else {
+            line = candidate
+          }
         }
+        if (line) lines.push(line)
       }
-      if (line) lines.push(line)
+      return lines
     }
+
+    const availableHeight = Math.max(1, flavorSeatHeight - rulesPadBottom * 2)
+    const heightBudget = !flavorOverArt && normalizedRulesText.trim()
+      ? Math.max(availableHeight * 0.5, Math.min(availableHeight, targetFlavorFontSize * FLAVOR_LINE_HEIGHT_RATIO))
+      : availableHeight
+    let fontSize = targetFlavorFontSize
+    let lines = wrapLines(fontSize)
+    const minimumSize = Math.min(14, targetFlavorFontSize)
+    while (fontSize > minimumSize && lines.length * fontSize * FLAVOR_LINE_HEIGHT_RATIO > heightBudget) {
+      fontSize = Math.max(minimumSize, fontSize - 1)
+      lines = wrapLines(fontSize)
+    }
+    const lineHeight = Math.max(1, floorToHalfPx(fontSize * FLAVOR_LINE_HEIGHT_RATIO))
+    const leftX = flavorSeatX + RULES_PADDING
+    const bottomY = flavorSeatBottom - rulesPadBottom
     if (!spaceGothic && showPowerToughnessEffective && narrowWidth < fullWidth && lines.length > 0) {
       const lastLine = lines[lines.length - 1]
-      const lastW = measureTextWidth(lastLine, flavorStack, effectiveFlavorFontStyle, effectiveFlavorFontSize)
+      const lastW = measureTextWidth(lastLine, flavorStack, effectiveFlavorFontStyle, fontSize)
       if (lastW > narrowWidth) {
         const words = lastLine.split(' ')
         // Wrap in reading order. The first part remains above the line beside P/T.
         let splitIdx = 1
         while (splitIdx < words.length) {
           const prefix = words.slice(0, splitIdx + 1).join(' ')
-          if (measureTextWidth(prefix, flavorStack, effectiveFlavorFontStyle, effectiveFlavorFontSize) > narrowWidth) break
+          if (measureTextWidth(prefix, flavorStack, effectiveFlavorFontStyle, fontSize) > narrowWidth) break
           splitIdx += 1
         }
         if (splitIdx < words.length) {
@@ -1183,32 +1208,37 @@ function TextIconsLayer() {
         }
       }
     }
-    if (spaceGothic) lines.splice(effectiveRulesInnerH < 100 ? 1 : 2)
-    const flavorLift = spaceGothic ? 0 : flavorLineHeight
+    const maxLines = Math.max(1, Math.floor(heightBudget / lineHeight))
+    lines.splice(maxLines)
+    const flavorLift = spaceGothic || flavorOverArt ? 0 : lineHeight
     const pkmnFlavorNudge = pkmnCollectorLayout ? PKMN_FLAVOR_Y_NUDGE : 0
-    return lines.map((text, i) => {
-      const naturalY = bottomY - (lines.length - i) * flavorLineHeight - flavorLift + pkmnFlavorNudge
-      const maxY = bottomY - (lines.length - i) * flavorLineHeight
+    const positionedLines = lines.map((text, i) => {
+      const naturalY = bottomY - (lines.length - i) * lineHeight - flavorLift + pkmnFlavorNudge
+      const maxY = bottomY - (lines.length - i) * lineHeight
       return {
         text,
         x: leftX,
-        y: Math.min(naturalY, maxY),
-        width: maxWidth,
+        y: Math.max(flavorSeatY + rulesPadBottom + i * lineHeight, Math.min(naturalY, maxY)),
+        width: fullWidth,
       }
     })
+    return { lines: positionedLines, fontSize, lineHeight }
   }, [
     flavorText,
-    effectiveRulesInnerX,
-    effectiveRulesInnerY,
-    effectiveRulesInnerW,
-    effectiveRulesInnerH,
-    effectiveFlavorFontSize,
-    flavorLineHeight,
+    flavorSeatX,
+    flavorSeatBottom,
+    flavorSeatHeight,
+    flavorSeatY,
+    flavorOverArt,
+    activeCapabilities.printOnlyStaticFrame,
+    activeCapabilities.supportsFlavorText,
+    targetFlavorFontSize,
+    normalizedRulesText,
+    floorToHalfPx,
     rulesPadBottom,
     measureTextWidth,
     showPowerToughnessEffective,
     pkmnCollectorLayout,
-    landRulesAsSecondaryArt,
     fullWidth,
     narrowWidth,
     flavorStack,
@@ -1218,7 +1248,9 @@ function TextIconsLayer() {
     showFlavorTextOnCard,
   ])
 
-  const flavorTop = flavorRender[0]?.y
+  const { lines: flavorRender, fontSize: effectiveFlavorFontSize, lineHeight: flavorLineHeight } = flavorLayout
+
+  const flavorTop = flavorOverArt ? undefined : flavorRender[0]?.y
   const rulesFitBox = useMemo(() => {
     const box = battleLayout
       ? { ...getBattleRulesTextContentRect(), padX: 0, padTop: 0, padBottom: 0 }
@@ -1685,8 +1717,10 @@ function TextIconsLayer() {
             />
           )
         )}
-        {!landRulesAsSecondaryArt &&
-          flavorRender.map((line, idx) => (
+      </Group>
+
+      <Group clipX={flavorSeatX} clipY={flavorSeatY} clipWidth={flavorSeatWidth} clipHeight={flavorSeatHeight}>
+        {flavorRender.map((line, idx) => (
           <Text
             key={`flavor-${idx}`}
             text={line.text}
@@ -1698,13 +1732,10 @@ function TextIconsLayer() {
             fontFamily={flavorStack}
             fontStyle={effectiveFlavorFontStyle}
             fontSize={effectiveFlavorFontSize}
-            fill={standardFullArt ? secondaryStyleFill : fullArtOnly ? fullArtTextFill : flavorInkOnPanel}
-            stroke={standardFullArt ? secondaryStyleStroke : fullArtOnly ? fullArtTextStroke : gothicFloatingRules ? '#17130f' : undefined}
-            strokeWidth={standardFullArt ? SECONDARY_STYLE_STROKE_WIDTH : fullArtOnly ? getFullArtStrokeWidth(effectiveFlavorFontSize) : gothicFloatingRules ? 3 : 0}
-            fillAfterStrokeEnabled={gothicFloatingRules}
-            shadowColor={standardFullArt ? secondaryStyleShadow : fullArtOnly ? fullArtTextShadow : undefined}
-            shadowBlur={standardFullArt ? SECONDARY_STYLE_SHADOW_BLUR : fullArtOnly ? 2 : 0}
-            shadowOffset={standardFullArt ? TEXT_SHADOW_OFFSET : fullArtOnly ? TEXT_SHADOW_OFFSET : undefined}
+            fill={flavorFill}
+            stroke={flavorStroke}
+            strokeWidth={flavorUsesOutline ? 3 : 0}
+            fillAfterStrokeEnabled={flavorUsesOutline}
             listening={false}
           />
         ))}

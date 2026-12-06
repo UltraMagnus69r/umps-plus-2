@@ -886,6 +886,10 @@ export default function SidebarLeft({ inspectorSegment, flowStepId = null, creat
                       />
                     </div>
 
+                    <Suspense fallback={null}>
+                      <FontMenu typographyKey="secondaryNameTypography" legend="Secondary name typography" compact hideSize />
+                    </Suspense>
+
                     <SwitchRow
                       label="Outline secondary name"
                       checked={secondaryNamePlate}
@@ -1148,8 +1152,6 @@ export default function SidebarLeft({ inspectorSegment, flowStepId = null, creat
                   planeswalkerStaticText={planeswalkerStaticText}
                   planeswalkerAbilityCount={planeswalkerAbilityCount}
                   planeswalkerAbilities={planeswalkerAbilities}
-                  flavorText={flavorText}
-                  showFlavorTextOnCard={showFlavorTextOnCard}
                   setField={setField}
                   commitState={commitState}
                 />
@@ -1291,6 +1293,17 @@ export default function SidebarLeft({ inspectorSegment, flowStepId = null, creat
               {creatorTextGroup !== 'rules' && (shouldShowFlavorTextField(pdInput) ? (
                 <FieldRow label="Flavor Text" layout="stacked">
                   <div className="space-y-2">
+                    {activeLayoutCapabilities.supportsPlaneswalkerAbilities && (
+                      <SwitchRow
+                        label="Show flavor on card"
+                        checked={!!showFlavorTextOnCard}
+                        onToggle={() => {
+                          setField('showFlavorTextOnCard', !showFlavorTextOnCard)
+                          commitState()
+                        }}
+                        ariaLabel="Show flavor text on card"
+                      />
+                    )}
                     <textarea
                       {...flavorField}
                       onBlur={commitState}

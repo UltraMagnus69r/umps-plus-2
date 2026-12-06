@@ -32,7 +32,7 @@ export function shouldShowExpandedCoreCardInputs(capabilities: LayoutCapabilityF
 
 /** Secondary name overlay — hidden for print-only static frames (PKMN lands). */
 export function shouldShowSecondaryNameToggle(input: ProgressiveDisclosureSidebarInput): boolean {
-  return !input.capabilities.printOnlyStaticFrame
+  return input.capabilities.supportsFlavorText && !input.capabilities.printOnlyStaticFrame
 }
 
 export function shouldShowSecondaryNameFields(input: ProgressiveDisclosureSidebarInput): boolean {
@@ -81,10 +81,7 @@ export function shouldShowSagaClassCoreInputs(input: ProgressiveDisclosureSideba
 }
 
 export function shouldShowFlavorTextField(input: ProgressiveDisclosureSidebarInput): boolean {
-  if (input.capabilities.supportsPlaneswalkerAbilities) {
-    return input.capabilities.supportsFlavorText
-  }
-  return shouldShowRulesTextAndFlavorBlock(input) && input.capabilities.supportsFlavorText
+  return !input.capabilities.printOnlyStaticFrame
 }
 
 export function shouldShowPowerToughnessCoreBlock(input: ProgressiveDisclosureSidebarInput): boolean {
