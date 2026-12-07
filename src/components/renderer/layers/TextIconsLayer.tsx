@@ -1,3 +1,4 @@
+import { getTransformBadgeSeat, isTransformBadgeOnRight } from '../../../authority/pairedFaceRenderAuthority'
 import TransformBadge from './TransformBadge'
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Group, Image, Layer, Text, Ellipse, Rect, Shape } from 'react-konva'
@@ -941,19 +942,21 @@ function TextIconsLayer() {
   ])
 
   const hasFaceMarker = pairedFace?.kind === 'transform'
-  const markerOnRight = hasFaceMarker && transformStyle === 'standard' && pairedFace.side === 'reverse'
-  const markerSize = Math.min(54, nameInnerH * 0.78)
-  const markerInset = hasFaceMarker ? markerSize + 8 : 0
-  const nameLeftInset = (pkmnCollectorLayout ? PKMN_NAME_TEXT_LEFT_INSET : 10)
-    + (markerOnRight ? 0 : markerInset)
-  const nameTextMaxW = suppressNameBarManaCostRendering
-    ? Math.max(1, preModernFaceText ? artRect.width : nameInnerW)
-    : Math.max(
-        1,
-        (preModernFaceText ? artRect.width : nameInnerW) -
-          (preModernFaceText ? markerInset : nameLeftInset + 10 + (markerOnRight ? markerInset : 0)) -
-          (manaCostRender.totalWidth > 0 ? manaCostRender.totalWidth + (preModernFaceText ? 6 : 10) : 0),
-      )
+  const markerOnRight = hasFaceMarker && isTransformBadgeOnRight(transformStyle, pairedFace.side)
+  const marker = getTransformBadgeSeat(nameRect, markerOnRight, hasFaceMarker && pairedFace.side === 'front')
+  const nameMinX = preModernFaceText && !suppressNameBarManaCostRendering ? artRect.x : nameInnerX
+  const nameMaxX = nameMinX + (preModernFaceText ? artRect.width : nameInnerW)
+  const nameBaseInset = suppressNameBarManaCostRendering || preModernFaceText
+    ? 0 : pkmnCollectorLayout ? PKMN_NAME_TEXT_LEFT_INSET : 10
+  const nameTextX = hasFaceMarker && !markerOnRight
+    ? Math.max(nameMinX + nameBaseInset, nameInnerX + marker.clearance) : nameMinX + nameBaseInset
+  const defaultNameRightEdge = nameMaxX - (suppressNameBarManaCostRendering || preModernFaceText ? 0 : 10)
+  const nameRightEdge = markerOnRight
+    ? Math.min(defaultNameRightEdge, nameInnerX + nameInnerW - marker.clearance) : defaultNameRightEdge
+  const recipeManaRight = !preModernFaceText && recipeManaRect ? recipeManaRect.x + recipeManaRect.width : nameRightEdge
+  const manaRightEdge = markerOnRight ? Math.min(nameRightEdge, recipeManaRight) : recipeManaRight
+  const nameTextMaxW = Math.max(1, (!suppressNameBarManaCostRendering && manaCostRender.totalWidth > 0
+    ? (hasFaceMarker ? manaRightEdge : nameRightEdge) - manaCostRender.totalWidth - (preModernFaceText ? 6 : 10) : nameRightEdge) - nameTextX)
 
   const nameSizeReferencePx = nameBaseFont
   const typeSizeReferencePx = typeBaseFont
@@ -1610,27 +1613,20 @@ function TextIconsLayer() {
 
   return (
     <Layer listening={false}>
+      {hasFaceMarker && (
+        <TransformBadge x={marker.x} y={marker.y} size={marker.size}
+          style={transformStyle} reverse={pairedFace.side === 'reverse'} />
+      )}
       <Group
         ref={blurGroupRef}
         filters={[Konva.Filters.Blur]}
         blurRadius={INK_SPREAD_BLUR_RADIUS}
         listening={false}
       >
-      {hasFaceMarker && (
-        <TransformBadge
-          x={markerOnRight
-            ? (preModernFaceText ? artRect.x + artRect.width : nameInnerX + nameInnerW) - markerSize - 10
-            : preModernFaceText ? artRect.x : nameInnerX + 10}
-          y={(supportsPreModernFaceLayout ? preModernNameRowY : nameInnerY) + (nameInnerH - markerSize) / 2}
-          size={markerSize}
-          style={transformStyle}
-          reverse={pairedFace.side === 'reverse'}
-        />
-      )}
       {!suppressNameBarTextRendering && (
       <Text
         text={cardName}
-        x={suppressNameBarManaCostRendering ? nameInnerX + (markerOnRight ? 0 : markerInset) : preModernFaceText ? artRect.x + (markerOnRight ? 0 : markerInset) : nameInnerX + nameLeftInset}
+        x={nameTextX}
         y={
           supportsPreModernFaceLayout
             ? preModernNameRowY
@@ -1638,7 +1634,7 @@ function TextIconsLayer() {
               ? nameInnerY
               : nameInnerY + 2
         }
-        width={suppressNameBarManaCostRendering ? Math.max(1, nameInnerW - markerInset) : nameTextMaxW}
+        width={nameTextMaxW}
         align={suppressNameBarManaCostRendering ? 'center' : 'left'}
         height={
           supportsPreModernFaceLayout
@@ -1662,13 +1658,7 @@ function TextIconsLayer() {
 
       {!suppressNameBarManaCostRendering && manaCostRender.chunks.length > 0 && (
         <Group
-          x={Math.round(
-            (preModernFaceText
-              ? artRect.x + artRect.width
-              : recipeManaRect
-                ? recipeManaRect.x + recipeManaRect.width
-                : nameInnerX + nameInnerW - 10) - manaCostRender.totalWidth - (markerOnRight ? markerInset : 0),
-          )}
+          x={Math.round(manaRightEdge - manaCostRender.totalWidth)}
           y={Math.round(
             supportsPreModernFaceLayout
               ? preModernNameRowY

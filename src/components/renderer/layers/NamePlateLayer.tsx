@@ -1,3 +1,4 @@
+import { getTransformBadgeSeat, isTransformBadgeOnRight } from '../../../authority/pairedFaceRenderAuthority'
 import { memo, useMemo } from 'react'
 import { Layer, Shape } from 'react-konva'
 import { shallow } from 'zustand/shallow'
@@ -115,6 +116,8 @@ function NamePlateLayer() {
     shallow,
   )
 
+  const transformSide = useCardStore((s) => s.cardData.pairedFace?.kind === 'transform' ? s.cardData.pairedFace.side : null)
+  const transformStyle = useCardStore((s) => s.cardData.transformStyle)
   const panelBackgroundPreview = useCardStore((s) => s.panelBackgroundPreview)
   const panelFrostEnabled = useCardStore((s) => s.cardData.panelFrostEnabled)
   const panelFrostOpacity = useCardStore((s) => s.cardData.panelFrostOpacity)
@@ -326,6 +329,11 @@ function NamePlateLayer() {
 
   if (!supportsNamePlateBox) return null
 
+  const badgeSeat = transformSide && getTransformBadgeSeat(
+    layoutRegionToStageRect(contractRegions.nameBar), isTransformBadgeOnRight(transformStyle, transformSide),
+    transformSide === 'front',
+  )
+
   return (
     <Layer listening={false}>
       <Shape
@@ -346,11 +354,53 @@ function NamePlateLayer() {
             panelFrostEnabled,
             panelFrostOpacity,
           )
+          const drawBadgeCollar = () => {
+            if (!badgeSeat) return
+            const centerX = badgeSeat.x + badgeSeat.size / 2 - nameOuterX
+            const centerY = badgeSeat.y + badgeSeat.size / 2 - nameOuterY
+            c.beginPath()
+            c.arc(centerX, centerY, badgeSeat.size / 2 + badgeSeat.collar, 0, Math.PI * 2)
+            c.fillStyle = transformSide === 'front' ? raisedBevelLight : inner
+            c.fill()
+            c.lineWidth = Math.max(2, badgeSeat.collar * 0.55)
+            c.strokeStyle = outerStrokeColor
+            c.stroke()
+          }
+          const frontBadge = transformSide === 'front' && badgeSeat
+          const traceBadgeCutout = frontBadge ? (extend = false) => {
+            const centerX = frontBadge.x + frontBadge.size / 2 - nameOuterX
+            const radius = frontBadge.size / 2 + frontBadge.collar
+            const shoulder = centerX + radius * 0.68
+            const controlX = centerX + radius * 1.56
+            c.moveTo(shoulder, extend ? -16 : 0)
+            if (extend) c.lineTo(shoulder, 0)
+            c.quadraticCurveTo(controlX, nameOuterH / 2, shoulder, nameOuterH)
+            if (extend) c.lineTo(shoulder, nameOuterH + 16)
+          } : null
+          if (traceBadgeCutout) {
+            drawBadgeCollar()
+            c.save()
+            c.beginPath()
+            traceBadgeCutout(true)
+            c.lineTo(nameOuterW + 16, nameOuterH + 16)
+            c.lineTo(nameOuterW + 16, -16)
+            c.closePath()
+            c.clip()
+          }
           drawBeveledFrameOnContext(c, nameOuterW, nameOuterH, plateBarRadius, inner, 'raised', outerStrokeColor, bevelColors, {
             shape: effectiveNameBarShape,
             reversePlateSpan: nameReversePlateSpan,
             fillOnly: supportsPlaneswalkerModernV2Layout,
           })
+          if (traceBadgeCutout) {
+            c.restore()
+            c.beginPath()
+            traceBadgeCutout()
+            c.strokeStyle = outerStrokeColor
+            c.lineWidth = 5
+            c.stroke()
+          }
+          if (transformSide === 'reverse') drawBadgeCollar()
         }}
         listening={false}
         {...namePanelShadow}

@@ -4,14 +4,20 @@ import type { TransformStyle } from '../../../authority/pairedFaceRenderAuthorit
 export default function TransformBadge({ x, y, size, style, reverse }: {
   x: number; y: number; size: number; style: TransformStyle; reverse: boolean
 }) {
-  const ink = reverse ? '#ffffff' : '#191919'
-  const base = reverse ? '#191919' : '#eeeeee'
+  const ink = '#faf9f5'
   return (
     <Group x={x} y={y} scaleX={size / 40} scaleY={size / 40} listening={false}>
-      <Circle x={20} y={20} radius={19} fill={base} stroke={ink} strokeWidth={2} />
-      <Circle x={20} y={20} radius={16} stroke={reverse ? '#aaaaaa' : '#636363'} strokeWidth={1} />
+      <Circle x={20} y={20} radius={19.8} fill="#171715" />
+      <Circle x={20} y={20} radius={17.6} stroke={ink} strokeWidth={1.65} />
+      <Circle x={20} y={20} radius={15.85} stroke="#55534f" strokeWidth={0.65} />
       {style === 'standard' && (
-        <Line points={reverse ? [11, 14, 29, 14, 20, 28] : [11, 26, 29, 26, 20, 12]} closed fill={ink} />
+        <Path
+          data="M11 25 Q9.5 25 10.4 23.5 L18.7 11 Q20 9 21.3 11 L29.6 23.5 Q30.5 25 29 25Z"
+          x={reverse ? 40 : 0}
+          y={reverse ? 40 : 0}
+          rotation={reverse ? 180 : 0}
+          fill={ink}
+        />
       )}
       {style === 'day-night' && (reverse
         ? <Path data="M25 10 A11 11 0 1 0 29 27 A10 10 0 0 1 25 10Z" fill={ink} />

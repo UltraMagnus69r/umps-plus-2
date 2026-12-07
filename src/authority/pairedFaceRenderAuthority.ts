@@ -25,3 +25,23 @@ export type TransformStyle = (typeof TRANSFORM_STYLES)[number]['id']
 export function normalizeTransformStyle(value: unknown): TransformStyle {
   return TRANSFORM_STYLES.find((style) => style.id === value)?.id ?? 'standard'
 }
+
+export function isTransformBadgeOnRight(style: TransformStyle, side: 'front' | 'reverse'): boolean {
+  return style === 'standard' && side === 'reverse'
+}
+
+export function getTransformBadgeSeat(
+  row: { x: number; y: number; width: number; height: number },
+  right: boolean,
+  front = false,
+) {
+  const size = Math.min(row.height * 1.02, row.width * 0.19)
+  const inset = front ? -size * 0.27 : Math.max(4, size * 0.04)
+  return {
+    x: right ? row.x + row.width - size - inset : row.x + inset,
+    y: row.y + (row.height - size) / 2,
+    size,
+    clearance: inset + size + Math.max(12, size * 0.13),
+    collar: size * 0.052,
+  }
+}

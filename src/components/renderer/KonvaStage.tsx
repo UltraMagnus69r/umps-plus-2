@@ -149,7 +149,6 @@ function KonvaStage({
   const staticTransformSide = useCardStore((s) => s.cardData.pairedFace?.kind === 'transform' ? s.cardData.pairedFace.side : null)
   const staticTransformStyle = useCardStore((s) => s.cardData.transformStyle)
   const staticTransform = staticTransformSide && (hiddenCloneChrome || layoutCaps.printOnlyStaticFrame)
-  const staticBadgeSize = 82
   const stageRef = useRef<Konva.Stage | null>(null)
 
   const { ref: containerRef, size } = useContainerSize<HTMLDivElement>()
@@ -325,6 +324,7 @@ function KonvaStage({
     )
   }, [])
 
+  const staticBadgeSize = Math.round(Math.min(w, h) * 0.075)
   const stageInner = (
     <Stage
       ref={stageRef}
