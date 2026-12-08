@@ -1,3 +1,5 @@
+import { GENERATED_ART_OPTIONS, getOpenAIArtSize } from '../src/authority/generatedArtSizes'
+
 interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> }
   ART_RATE_LIMIT: { limit(options: { key: string }): Promise<{ success: boolean }> }
@@ -84,10 +86,10 @@ export default {
     if (unlock) return json({ unlocked: true })
 
     const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : ''
-    const orientation = body.orientation
+    const artworkSize = GENERATED_ART_OPTIONS.find((option) => option.id === body.orientation)
     const reference = typeof body.referenceUrl === 'string' ? body.referenceUrl.trim() : ''
     if (!prompt || prompt.length > MAX_PROMPT) return error('Enter an art prompt of up to 4,000 characters.', 400)
-    if (orientation !== 'landscape' && orientation !== 'portrait') return error('Choose landscape or portrait.', 400)
+    if (!artworkSize) return error('Choose Portrait, Landscape, or B-Landscape.', 400)
     const imageUrl = reference.length <= MAX_REFERENCE_URL && reference ? parseReference(reference) : null
     if (reference && !imageUrl) return error('Enter a valid HTTPS reference image URL.', 400)
     if (!(await env.ART_RATE_LIMIT.limit({ key: 'generate' })).success) {
@@ -101,7 +103,7 @@ export default {
         body: JSON.stringify({
           model: MODEL,
           prompt,
-          size: orientation === 'landscape' ? '1536x1024' : '1024x1536',
+          size: getOpenAIArtSize(artworkSize),
           quality: 'medium',
           output_format: 'webp',
           n: 1,

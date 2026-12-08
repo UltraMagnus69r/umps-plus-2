@@ -1,3 +1,5 @@
+import type { ImageSize } from './generatedArtSizes'
+
 const ACCEPTED_INPUT_MIME_TYPES = new Set(['image/png', 'image/jpeg', 'image/jpg', 'image/webp'])
 const OUTPUT_MIME_TYPE = 'image/png'
 const MAX_WORKING_DIMENSION_PX = 8192
@@ -132,7 +134,7 @@ function normalizeSize(width: number, height: number): { width: number; height: 
   }
 }
 
-function normalizeFormat(image: HTMLImageElement, width: number, height: number): string {
+function normalizeFormat(image: HTMLImageElement, width: number, height: number, cover: boolean): string {
   const canvas = document.createElement('canvas')
   canvas.width = width
   canvas.height = height
@@ -141,11 +143,18 @@ function normalizeFormat(image: HTMLImageElement, width: number, height: number)
   ctx.imageSmoothingEnabled = true
   ctx.imageSmoothingQuality = 'high'
   ctx.clearRect(0, 0, width, height)
-  ctx.drawImage(image, 0, 0, width, height)
+  if (cover) {
+    const scale = Math.max(width / image.naturalWidth, height / image.naturalHeight)
+    const drawWidth = image.naturalWidth * scale
+    const drawHeight = image.naturalHeight * scale
+    ctx.drawImage(image, (width - drawWidth) / 2, (height - drawHeight) / 2, drawWidth, drawHeight)
+  } else {
+    ctx.drawImage(image, 0, 0, width, height)
+  }
   return canvas.toDataURL(OUTPUT_MIME_TYPE)
 }
 
-export async function processUploadedImage(file: File): Promise<ProcessedImageResult> {
+export async function processUploadedImage(file: File, fitSize?: ImageSize): Promise<ProcessedImageResult> {
   if (!(file instanceof File)) throw new Error('No file provided')
   const mimeType = String(file.type || '').toLowerCase()
   if (!isSupportedMimeType(mimeType)) {
@@ -153,8 +162,8 @@ export async function processUploadedImage(file: File): Promise<ProcessedImageRe
   }
   const sourceDataUrl = await readFileAsDataUrl(file)
   const decoded = await decodeImage(sourceDataUrl)
-  const targetSize = normalizeSize(decoded.intrinsicWidth, decoded.intrinsicHeight)
-  const normalizedDataUrl = normalizeFormat(decoded.image, targetSize.width, targetSize.height)
+  const targetSize = fitSize ?? normalizeSize(decoded.intrinsicWidth, decoded.intrinsicHeight)
+  const normalizedDataUrl = normalizeFormat(decoded.image, targetSize.width, targetSize.height, Boolean(fitSize))
   const baseResult: ProcessedImageResult = {
     normalizedDataUrl,
     intrinsicWidth: targetSize.width,

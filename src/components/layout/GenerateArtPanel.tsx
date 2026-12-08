@@ -1,4 +1,5 @@
 import { useId, useRef, useState, type FormEvent } from 'react'
+import { GENERATED_ART_OPTIONS } from '../../authority/generatedArtSizes'
 import { useCardStore } from '../../store/useCardStore'
 
 const FIELD = 'ui-focus-ring w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--surface)] px-3 py-2 text-sm'
@@ -45,6 +46,8 @@ export default function GenerateArtPanel() {
         setUnlocked(true)
         return
       }
+      const artworkSize = GENERATED_ART_OPTIONS.find((option) => option.id === orientation)
+      if (!artworkSize) throw new Error('Choose an artwork size.')
       const before = useCardStore.getState()
       const response = await requestArt('generate', { password: acceptedPassword.current, prompt, orientation, referenceUrl })
       const image = await response.blob()
@@ -55,7 +58,7 @@ export default function GenerateArtPanel() {
           current.cardData.artImage !== before.cardData.artImage) {
         throw new Error('The card or artwork changed during generation. The current artwork was kept.')
       }
-      await current.ingestArtUpload(new File([image], 'generated-art.webp', { type: image.type }))
+      await current.ingestArtUpload(new File([image], 'generated-art.webp', { type: image.type }), artworkSize)
       useCardStore.getState().commitState()
       setNotice('Generated art added to the card.')
     } catch (cause) {
@@ -101,11 +104,12 @@ export default function GenerateArtPanel() {
                 rows={3} required value={prompt} onChange={(event) => setPrompt(event.currentTarget.value)} />
             </label>
             <label className="block space-y-1 text-sm">
-              <span>Orientation</span>
+              <span>Artwork size</span>
               <select className={FIELD} required value={orientation} onChange={(event) => setOrientation(event.currentTarget.value)}>
-                <option value="" disabled>Choose orientation</option>
-                <option value="landscape">Landscape</option>
-                <option value="portrait">Portrait</option>
+                <option value="" disabled>Choose artwork size</option>
+                {GENERATED_ART_OPTIONS.map(({ id, label, fit, width, height }) => (
+                  <option key={id} value={id}>{label} · {fit} ({width} × {height})</option>
+                ))}
               </select>
             </label>
             <label className="block space-y-1 text-sm">

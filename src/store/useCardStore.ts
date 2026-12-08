@@ -79,6 +79,7 @@ import {
   type NameplateBoxShape,
 } from '../authority/nameplateShapeAuthority'
 import { processUploadedImage } from '../authority/imageProcessingAuthority'
+import type { ImageSize } from '../authority/generatedArtSizes'
 import {
   DEFAULT_PLANESWALKER_CARD_FIELDS,
   normalizePlaneswalkerAbilities,
@@ -1052,7 +1053,7 @@ setManualUseTwoColors: (enabled: boolean) => void
   /** Module 5.1 — merge creative typography for one face field (clamped, sanitized). */
   updateCardTypography: (key: CardTypographyKey, patch: Partial<CardFieldTypography>) => void
   setCardData: (partial: Partial<CardData>) => void
-  ingestArtUpload: (file: File) => Promise<void>
+  ingestArtUpload: (file: File, fitSize?: ImageSize) => Promise<void>
   setLayout: (layout: LayoutId) => void
   getActiveLayoutCapabilities: () => ReturnType<typeof getActiveLayoutCapabilitiesFromState>
   setManualArtPlacement: (partial: Pick<Partial<CardData>, 'artZoom' | 'artOffsetX' | 'artOffsetY'>) => void
@@ -2720,11 +2721,11 @@ colorBlendDirection: 'vertical',
         })
       },
 
-      ingestArtUpload: async (file) => {
+      ingestArtUpload: async (file, fitSize) => {
         const s0 = get()
         s0.setAsyncStatus('artUpload', 'loading', null)
         try {
-          const processed = await processUploadedImage(file)
+          const processed = await processUploadedImage(file, fitSize)
           set((state) => ({
             cardData: {
               ...state.cardData,
