@@ -1,3 +1,4 @@
+import GenerateArtPanel from './GenerateArtPanel'
 import LazyOuterBorderPicker from './LazyOuterBorderPicker'
 import CrownTextureInput from './CrownTextureInput'
 import {
@@ -1107,7 +1108,7 @@ export default function SidebarLeft({ inspectorSegment, flowStepId = null, creat
               <div className="space-y-1">
                 <label className={LABEL_CLASS}>Art Upload</label>
                 {!String(artImage ?? '').trim() && !String(clonedCardImage ?? '').trim() ? (
-                  <p className={UI_GUIDANCE_INLINE}>Upload art to begin.</p>
+                  <p className={UI_GUIDANCE_INLINE}>Upload or generate artwork.</p>
                 ) : null}
                 <input
                   type="file"
@@ -1131,6 +1132,7 @@ export default function SidebarLeft({ inspectorSegment, flowStepId = null, creat
                 {asyncArtUpload.status === 'error' && asyncArtUpload.message && (
                   <div className="text-xs text-red-600 dark:text-red-400">{asyncArtUpload.message}</div>
                 )}
+                <GenerateArtPanel />
               </div>
               )}
               {(!creatorArtGroup || creatorArtGroup === 'position') && <>
