@@ -15,14 +15,6 @@ applyAppearanceTheme(readStoredAppearanceTheme())
 // Session card-data restore is unchanged; only inspector flow UI is reset.
 if (!isPairedFaceRenderFrame) seedStudioFlowStartOnBoot()
 
-if (!isPairedFaceRenderFrame && import.meta.env.PROD && 'serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => {
-      // Keep installability wiring silent in production.
-    })
-  })
-}
-
 if (isPairedFaceRenderFrame) {
   void import('./components/renderer/PairedFaceRenderFrame').then(({ installPairedFaceRenderer }) => {
     installPairedFaceRenderer(document.getElementById('root')!)

@@ -73,39 +73,9 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,woff,woff2}'],
-        // Precache only the shell + critical defaults. On-demand art/fonts/print
-        // are runtime-cached on first use (see runtimeCaching below).
-        // PKMN frames are ~2.6–3.2 MB each — too large for default SW precache.
+        // Keep installation small. Artwork and fonts use the runtime caches below.
+        globPatterns: ['index.html', 'assets/*.{js,css}', 'favicon.ico', 'brand/pipmint_favicon_*.png'],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
-        globIgnores: [
-          '**/features/print/**',
-          '**/assets/print/**',
-          '**/card-parts/outer-border-texture/**',
-          '**/armor/**',
-          '**/land-panels/**',
-          '**/spell-panels/**',
-          '**/premodern-rules-textbox/**',
-          '**/assets/textures/**',
-          '**/mana-custom/**',
-          '**/mana-alt/**',
-          '**/assets/crowns/**',
-          '**/crown/**',
-          '**/watermarks/**',
-          '**/planeswalker-symbols/**',
-          // Large frame sheets — runtime-cached on first use (still shipped in packages).
-          '**/frames/pkmn/**',
-          // canvg (jsPDF SVG helper) — hashed as assets/index.es-*.js; not needed for editor open
-          '**/index.es*',
-          '**/PrintFeaturePage*',
-          '**/html2canvas*',
-          '**/jspdf*',
-          '**/purify*',
-          '**/scryfall*',
-          '**/font-picker*',
-          '**/style-advanced*',
-        ],
-        navigateFallback: '/index.html',
         cleanupOutdatedCaches: true,
         skipWaiting: true,
         clientsClaim: true,
@@ -172,8 +142,10 @@ export default defineConfig({
             urlPattern: ({ request }) => request.mode === 'navigate',
             handler: 'NetworkFirst',
             options: {
-              cacheName: 'umps-pages',
-              networkTimeoutSeconds: 3,
+              cacheName: 'pipmint-pages',
+              fetchOptions: { cache: 'no-store' },
+              cacheableResponse: { statuses: [200] },
+              precacheFallback: { fallbackURL: '/index.html' },
             },
           },
         ],

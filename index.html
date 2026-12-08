@@ -35,10 +35,27 @@
       html { font-family: "SF Pro Text", "Segoe UI Variable", "IBM Plex Sans", system-ui, sans-serif; }
       html, body { background: #f2f5f3; color: #1a2220; }
       html[data-theme="dark"], html[data-theme="dark"] body { background: #0a0c0e; color: #f2f4f5; }
+      #boot-status { margin: 2rem auto; padding: 0 1rem; max-width: 36rem; }
+      #root:not(:empty) + #boot-status { display: none; }
+      #boot-status a { color: inherit; }
     </style>
   </head>
   <body>
     <div id="root"></div>
+    <div id="boot-status" hidden role="status">
+      PipMint is taking longer to load. <a href="">Reload PipMint</a>
+    </div>
+    <script>
+      window.setTimeout(function () {
+        if (!document.getElementById('root').hasChildNodes()) {
+          document.getElementById('boot-status').hidden = false
+        }
+      }, 6000)
+      if (location.protocol === 'https:' && 'serviceWorker' in navigator &&
+          !new URLSearchParams(location.search).has('_pipmintFaceRender')) {
+        navigator.serviceWorker.register('/sw.js').catch(function () {})
+      }
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
