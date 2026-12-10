@@ -1,5 +1,5 @@
 import { memo, useMemo } from 'react'
-import { Group, Image, Layer, Rect, Text } from 'react-konva'
+import { Group, Image, Layer, Rect, Shape, Text } from 'react-konva'
 import { shallow } from 'zustand/shallow'
 import {
   getPreparedLeftRulesRect,
@@ -14,6 +14,8 @@ import {
 } from '../../../authority/typographyAuthority'
 import { useEffectiveTypographyFontKey } from '../../../hooks/useEffectiveTypographyFontKey'
 import { useKonvaPublicImage } from '../../../hooks/useKonvaPublicImage'
+import { BEVEL_INSET, getStandardLayoutGeometry } from '../../../authority/geometryAuthority'
+import { getLayoutContract, layoutRegionToStageRect } from '../../../authority/layoutRegistry'
 import { useCardStore } from '../../../store/useCardStore'
 import { fitRichTextItemsInBand, fitSingleLineFontSize, measureTextWidth, resolveChunks } from './textIconsShared'
 
@@ -68,10 +70,49 @@ function PanelCopy({ fit, rect, family, style, ink }: {
   )
 }
 
+function BookPage({ rect, right, transparent, cool }: {
+  rect: PreparedStageRect
+  right: boolean
+  transparent: boolean
+  cool: boolean
+}) {
+  return <Shape listening={false} sceneFunc={(context) => {
+    const ctx = context as unknown as CanvasRenderingContext2D
+    const { x, y, width, height } = rect
+    const spine = right ? x : x + width
+    const edge = right ? x + width : x
+    const direction = right ? 1 : -1
+    for (let sheet = transparent ? 0 : 2; sheet >= 0; sheet--) {
+      const bottom = y + height + sheet * 5
+      ctx.beginPath()
+      ctx.moveTo(spine, y + 14)
+      ctx.bezierCurveTo(spine + direction * width * 0.24, y - 11, edge - direction * 23, y - 6, edge - direction * 8, y + 2)
+      ctx.quadraticCurveTo(edge, y + 8, edge, y + 21)
+      ctx.lineTo(edge, bottom - 21)
+      ctx.quadraticCurveTo(edge, bottom, edge - direction * 16, bottom)
+      ctx.bezierCurveTo(edge - direction * width * 0.30, bottom - 5, spine + direction * 38, bottom - 17, spine, bottom)
+      ctx.closePath()
+      if (!transparent) {
+        const fill = ctx.createLinearGradient(spine, 0, edge, 0)
+        fill.addColorStop(0, cool ? '#8c9eae' : '#a39888')
+        fill.addColorStop(0.12, cool ? '#d7e2ea' : '#e0d4bd')
+        fill.addColorStop(0.40, cool ? '#e8eef1' : '#f7edd9')
+        fill.addColorStop(1, cool ? '#c5d2dc' : '#e3d5b9')
+        ctx.fillStyle = sheet ? '#bbb0a0' : fill
+        ctx.fill()
+      }
+      ctx.strokeStyle = sheet ? '#7b746d' : '#302e2d'
+      ctx.lineWidth = sheet ? 2 : 4
+      ctx.stroke()
+    }
+  }} />
+}
+
 function PreparedChromeLayer() {
-  const { adventure, cardText, flavorText, rules, flavor, spellName, spellCost, spellType, spellText } =
+  const { layout, transparent, cardText, flavorText, rules, flavor, spellName, spellCost, spellType, spellText } =
     useCardStore((s) => ({
-      adventure: (s.creatorLayoutPreview ?? s.cardData.layout).variant === 'adventure',
+      layout: s.creatorLayoutPreview ?? s.cardData.layout,
+      transparent: s.cardData.rulesPanelTransparent,
       cardText: s.cardData.cardText,
       flavorText: s.cardData.flavorText,
       rules: s.cardData.rulesTypography,
@@ -89,15 +130,22 @@ function PreparedChromeLayer() {
   const measure = (text: string, family: string, style: string, size: number) =>
     measureTextWidth(ctx, text, family, style, size)
 
+  const adventure = layout.variant === 'adventure'
+  const typePlate = layoutRegionToStageRect(getLayoutContract(layout).regions.typeLine)
+  const typeRight = typePlate.x + typePlate.width + BEVEL_INSET
+  const typeRadius = getStandardLayoutGeometry().barRadius
   const left = getPreparedLeftRulesRect()
   const right = getPreparedSpellColumnRect()
   const main = adventure ? right : left
   const spell = adventure ? left : { ...right, y: right.y + 5, height: right.height - 47 }
   const nameHeight = Math.round(spell.height * 0.17)
   const typeHeight = Math.round(spell.height * 0.12)
+  const headerWidth = adventure ? spell.width : typeRight - spell.x
+  const nameRadius = Math.min(typeRadius, nameHeight / 2)
+  const spellTypeRadius = Math.min(typeRadius, typeHeight / 2)
   const spellBodyY = spell.y + nameHeight + typeHeight
   const baseRulesSize = typographyPtToStagePx(rules.sizePt, TYPO_RULES_PT_REF_PX)
-  const rulesSize = Math.min(58, baseRulesSize)
+  const rulesSize = Math.min(61, baseRulesSize * 1.12)
   const flavorSize = Math.min(43, typographyPtToStagePx(flavor.sizePt, TYPO_FLAVOR_PT_REF_PX))
   const flavorHeight = flavorText.trim() ? Math.min(main.height * 0.34, Math.ceil(flavorSize * 2.7)) : 0
   const mainBody = { x: main.x + PAD, y: main.y + PAD, width: main.width - PAD * 2,
@@ -106,7 +154,7 @@ function PreparedChromeLayer() {
     height: spell.y + spell.height - spellBodyY - PAD * 2 }
   const cost = resolveChunks(spellCost)
   const manaSize = Math.min(nameHeight * 0.65, spell.width * 0.43 / Math.max(1, cost.length))
-  const nameWidth = spell.width - PAD * 2 - (spellCost.trim() ? manaSize * cost.length + 8 : 0)
+  const nameWidth = headerWidth - PAD * 2 - (spellCost.trim() ? manaSize * cost.length + 8 : 0)
   const rulesInk = rules.colorManual ? rules.color : BODY_INK
   const heading = spellName.trim()
   const headingSize = fitSingleLineFontSize(ctx, heading, HEADING_FONT, 'bold', nameHeight * 0.55, 15, nameWidth)
@@ -125,34 +173,34 @@ function PreparedChromeLayer() {
 
   return (
     <Layer listening={false}>
-      <Rect {...main} name="main-rules-panel" fill={adventure ? '#edf1ef' : '#f2efe8'}
-        stroke="#625950" strokeWidth={2} cornerRadius={5} />
+      <BookPage rect={main} right={adventure} transparent={transparent} cool={adventure} />
+      <BookPage rect={spell} right={!adventure} transparent={transparent} cool={adventure} />
       <PanelCopy fit={mainFit} rect={mainBody} family={rulesFace.fontStack} style={rulesFace.fontStyle} ink={rulesInk} />
       {flavorHeight > 0 && (
         <PanelCopy fit={flavorFit} rect={flavorBody} family={flavorFace.fontStack} style={flavorStyle}
           ink={flavor.colorManual ? flavor.color : BODY_INK} />
       )}
 
-      <Rect {...spell} name="inset-spell-panel" fill={adventure ? '#d7e5ee' : '#e8e4de'}
-        stroke="#625950" strokeWidth={3} cornerRadius={8} />
-      <Rect x={spell.x} y={spell.y} width={spell.width} height={nameHeight}
-        fill={adventure ? '#365d84' : '#504944'} stroke="#211e1a" strokeWidth={3}
-        cornerRadius={adventure ? [7, 7, 0, 0] : [6, 24, 24, 6]} />
+      <Rect x={spell.x} y={spell.y} width={headerWidth} height={nameHeight}
+        fillLinearGradientStartPoint={{ x: 0, y: 0 }} fillLinearGradientEndPoint={{ x: headerWidth, y: nameHeight }}
+        fillLinearGradientColorStops={adventure ? [0, '#7d8b9a', 0.65, '#485970', 1, '#28364b'] : [0, '#312925', 0.4, '#65554a', 1, '#42382e']}
+        stroke="#211e1a" strokeWidth={4}
+        cornerRadius={adventure ? [9, 17, 5, 0] : [4, nameRadius, nameRadius, 4]} />
       <Text text={heading} x={spell.x + PAD} y={spell.y} width={nameWidth} height={nameHeight}
         verticalAlign="middle" fontSize={headingSize} fontFamily={HEADING_FONT} fontStyle="bold"
         fill="#fff9ef" wrap="none" ellipsis />
       {cost.map((chunk, index) => {
-        const x = spell.x + spell.width - PAD - (cost.length - index) * manaSize
+        const x = spell.x + headerWidth - PAD - (adventure ? 0 : 7) - (cost.length - index) * manaSize
         const y = spell.y + (nameHeight - manaSize) / 2
         return chunk.kind === 'icon'
           ? <PanelSymbol key={index} src={chunk.dataUrl} x={x} y={y} size={manaSize} />
           : <Text key={index} text={chunk.value} x={x} y={y} width={manaSize} height={manaSize}
               verticalAlign="middle" fontSize={manaSize * 0.48} fill="#fff9ef" ellipsis wrap="none" />
       })}
-      <Rect x={spell.x} y={spell.y + nameHeight} width={spell.width} height={typeHeight}
+      <Rect x={spell.x} y={spell.y + nameHeight} width={headerWidth} height={typeHeight}
         fill={adventure ? '#254766' : '#39312e'} stroke="#211e1a" strokeWidth={3}
-        cornerRadius={adventure ? 0 : [6, 18, 18, 6]} />
-      <Text text={spellType} x={spell.x + PAD} y={spell.y + nameHeight} width={spell.width - PAD * 2}
+        cornerRadius={adventure ? [3, 12, 7, 0] : [4, spellTypeRadius, spellTypeRadius, 4]} />
+      <Text text={spellType} x={spell.x + PAD} y={spell.y + nameHeight} width={headerWidth - PAD * 2}
         height={typeHeight} verticalAlign="middle" fontSize={typeSize} fontFamily={HEADING_FONT}
         fontStyle="bold" fill="#fff9ef" wrap="none" ellipsis />
       <PanelCopy fit={spellFit} rect={insetBody} family={rulesFace.fontStack} style={rulesFace.fontStyle} ink={rulesInk} />

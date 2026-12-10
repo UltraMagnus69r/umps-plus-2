@@ -25,53 +25,25 @@ export function addPlaneswalkerModernV2RulesPanelPath(
   const bowLeft = x0 + br
   const bowRight = x1 - br
 
-  if (!reverse) {
-    ctx.moveTo(x0, y)
-    ctx.lineTo(x1, y)
-    ctx.lineTo(x1, y + hh - br)
-    if (br > 0) {
-      ctx.quadraticCurveTo(x1, y + hh, bowRight, y + hh)
-    } else {
-      ctx.lineTo(x1, y + hh)
-    }
-    ctx.bezierCurveTo(
-      bowLeft + bowSpan * 0.67,
-      y + hh + d,
-      bowLeft + bowSpan * 0.33,
-      y + hh + d,
-      bowLeft,
-      y + hh,
-    )
-    if (br > 0) {
-      ctx.quadraticCurveTo(x0, y + hh, x0, y + hh - br)
-    } else {
-      ctx.lineTo(x0, y + hh)
-    }
-    ctx.lineTo(x0, y)
-  } else {
-    ctx.moveTo(bowLeft, y + hh)
-    ctx.bezierCurveTo(
-      bowLeft + bowSpan * 0.33,
-      y + hh - d,
-      bowLeft + bowSpan * 0.67,
-      y + hh - d,
-      bowRight,
-      y + hh,
-    )
-    if (br > 0) {
-      ctx.quadraticCurveTo(x1, y + hh, x1, y + hh - br)
-    } else {
-      ctx.lineTo(x1, y + hh)
-    }
-    ctx.lineTo(x1, y)
-    ctx.lineTo(x0, y)
-    if (br > 0) {
-      ctx.lineTo(x0, y + hh - br)
-      ctx.quadraticCurveTo(x0, y + hh, bowLeft, y + hh)
-    } else {
-      ctx.lineTo(x0, y + hh)
-    }
-  }
+  const topRadius = Math.min(25, ww / 8, hh / 7)
+  const lowerLeftShoulder = Math.min(ww * 0.27, br * 3.2)
+  ctx.moveTo(x0 + topRadius, y)
+  ctx.lineTo(x1 - topRadius, y)
+  ctx.quadraticCurveTo(x1, y, x1, y + topRadius)
+  ctx.lineTo(x1, y + hh - br)
+  ctx.quadraticCurveTo(x1, y + hh, bowRight, y + hh)
+  ctx.bezierCurveTo(
+    bowLeft + bowSpan * 0.72,
+    y + hh + (reverse ? -d : d),
+    x0 + lowerLeftShoulder,
+    y + hh + (reverse ? -d : d) * 0.35,
+    x0 + br,
+    y + hh - br * 0.35,
+  )
+  ctx.quadraticCurveTo(x0, y + hh - br, x0, y + hh - br * 1.8)
+  ctx.lineTo(x0, y + topRadius)
+  ctx.quadraticCurveTo(x0, y, x0 + topRadius, y)
+
   ctx.closePath()
 }
 

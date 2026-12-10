@@ -1,5 +1,6 @@
 import { getTransformBadgeSeat, isTransformBadgeOnRight } from '../../../authority/pairedFaceRenderAuthority'
 import TransformBadge from './TransformBadge'
+import FoilStamp from './FoilStamp'
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Group, Image, Layer, Text, Ellipse, Rect, Shape, Circle, Wedge } from 'react-konva'
 import Konva from 'konva'
@@ -49,7 +50,7 @@ import {
 } from '../../../authority/typographyAuthority'
 import { normalizeMana } from '../../../utils/manaNormalization'
 import { resolveProceduralIdentity, useCardStore } from '../../../store/useCardStore'
-import { normalizeRarity, RARITY_COLORS } from '../../../../rarityAuthority'
+import { normalizeRarity } from '../../../../rarityAuthority'
 import {
   resolveChunks,
   fitRichTextItemsInBand,
@@ -145,6 +146,7 @@ function darkenHex(hex: string, amount: number): string {
  * Card name, mana cost, type line, rules text, flavor, P/T, set icon.
  */
 function TextIconsLayer() {
+  const rulesPanelTransparent = useCardStore((s) => s.cardData.rulesPanelTransparent)
   const importedSecurityStamp = useCardStore((s) => s.cardData.importedSecurityStamp)
   const colorIndicator = useCardStore((s) => s.cardData.colorIndicator)
   const transformStyle = useCardStore((s) => s.cardData.transformStyle)
@@ -474,8 +476,6 @@ function TextIconsLayer() {
     ],
   )
   const identityStroke = resolvedIdentity.stroke
-  const pinlineStroke = useMemo(() => darkenHex(identityStroke, 0.4), [identityStroke])
-  const pinlineInnerStroke = useMemo(() => darkenHex(identityStroke, 0.62), [identityStroke])
 
   const defaultWhiteInnerBorder = useMemo(
     () =>
@@ -1154,7 +1154,7 @@ function TextIconsLayer() {
     : recipeRulesMinFont != null
       ? Math.max(RULES_MIN_FONT, recipeRulesMinFont)
       : RULES_MIN_FONT
-  const rulesSizeReferencePx = recipeRulesSizePx ?? TYPO_RULES_PT_REF_PX
+  const rulesSizeReferencePx = activeLayout.variant === 'emblem' ? 62 : recipeRulesSizePx ?? TYPO_RULES_PT_REF_PX
 
   const rulesTargetStart = typographyPtToStagePx(rulesTypography.sizePt, rulesSizeReferencePx)
 
@@ -1498,7 +1498,14 @@ function TextIconsLayer() {
     }
     return items
   }, [effectiveRulesFontSize, rulesIconSize, rulesLineHeight, measureTextWidth, rulesStack, rulesRenderFontStyle])
-  const rulesRender = useMemo(() => renderRulesRegion(rulesFitBox, rulesChunks), [renderRulesRegion, rulesFitBox, rulesChunks])
+  const rulesRender = useMemo(() => {
+    const items = renderRulesRegion(rulesFitBox, rulesChunks)
+    if (activeLayout.variant !== 'emblem' || items.length === 0) return items
+    const bottom = items.reduce((edge, item) => Math.max(edge,
+      item.y + (item.kind === 'icon' ? item.size : effectiveRulesFontSize)), rulesFitBox.y)
+    const shift = Math.max(0, (rulesFitBox.y + rulesFitBox.height - rulesFitBox.padBottom - bottom) / 2)
+    return items.map((item) => ({ ...item, y: item.y + shift }))
+  }, [activeLayout.variant, effectiveRulesFontSize, renderRulesRegion, rulesFitBox, rulesChunks])
   const allRulesRender = alternateFitBox
     ? [...rulesRender, ...renderRulesRegion(alternateFitBox, alternateChunks)]
     : rulesRender
@@ -1813,7 +1820,7 @@ function TextIconsLayer() {
         )}
         {stationFitBox && (
           <Group listening={false}>
-            <Rect x={fullRulesFitBox.x} y={stationDividerY} width={fullRulesFitBox.width} height={stationFitBox.height} fill="#302c3c" opacity={0.12} />
+            <Rect x={fullRulesFitBox.x} y={stationDividerY} width={fullRulesFitBox.width} height={stationFitBox.height} fill="#302c3c" opacity={rulesPanelTransparent ? 0 : 0.12} />
             <Rect x={fullRulesFitBox.x} y={stationDividerY} width={fullRulesFitBox.width} height={4} fill={stationOutline} />
             {stationHasStats && (
               <>
@@ -2355,83 +2362,17 @@ function TextIconsLayer() {
       />
         </>
       ) : null}
-      {/* Module 3.7 – Authenticity & Security Mark */}
-      {showHologram && supportsHologramSeal && !classicLandPanel &&
-        (() => {
-          const baseColor = useModernPrintText || importedSecurityStamp === 'oval' || activeCapabilities.supportsPreparedChrome
-            ? '#c9c7bf' : RARITY_COLORS[printedRarity] ?? '#FFFFFF'
-          const battleHolo = battleLayout ? getBattleHologramRect() : null
-          const centerX = battleHolo
-            ? battleHolo.x + battleHolo.width / 2
-            : STAGE_WIDTH / 2
-          const centerY = battleHolo
-            ? battleHolo.y + battleHolo.height / 2
-            : rulesInnerY + rulesInnerH + hologramYAdjust
-          const outerRadiusX = battleHolo ? battleHolo.width / 2 : 60
-          const outerRadiusY = battleHolo ? battleHolo.height / 2 : 35
-          const innerRadiusX = outerRadiusX - 4
-          const innerRadiusY = outerRadiusY - 4
-
-          const highlightColor = (() => {
-            const hex = baseColor.replace('#', '')
-            if (hex.length !== 6) return '#FFFFFF'
-            const r = parseInt(hex.slice(0, 2), 16)
-            const g = parseInt(hex.slice(2, 4), 16)
-            const b = parseInt(hex.slice(4, 6), 16)
-            const mix = (c: number) => Math.min(255, Math.round(c + (255 - c) * 0.35))
-            return `#${mix(r).toString(16).padStart(2, '0')}${mix(g).toString(16).padStart(2, '0')}${mix(b).toString(16).padStart(2, '0')}`
-          })()
-
-          const shadowColor = (() => {
-            const hex = baseColor.replace('#', '')
-            if (hex.length !== 6) return baseColor
-            const r = Math.round(parseInt(hex.slice(0, 2), 16) * 0.8)
-            const g = Math.round(parseInt(hex.slice(2, 4), 16) * 0.8)
-            const b = Math.round(parseInt(hex.slice(4, 6), 16) * 0.8)
-            return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`
-          })()
-
-          if (activeCapabilities.supportsPreparedChrome && importedSecurityStamp === 'triangle') {
-            return <Shape x={centerX} y={centerY} fill={highlightColor} stroke="#262321" strokeWidth={5}
-              sceneFunc={(ctx, shape) => {
-                ctx.beginPath()
-                ctx.moveTo(-outerRadiusX, -outerRadiusY / 2)
-                ctx.lineTo(outerRadiusX, -outerRadiusY / 2)
-                ctx.lineTo(0, outerRadiusY)
-                ctx.closePath()
-                ctx.fillStrokeShape(shape)
-              }} />
-          }
-
-          return (
-            <Group listening={false}>
-              <Ellipse
-                x={centerX}
-                y={centerY}
-                radiusX={outerRadiusX}
-                radiusY={outerRadiusY}
-                stroke={pinlineStroke}
-                strokeWidth={2}
-                fillLinearGradientStartPoint={{ x: -outerRadiusX, y: -outerRadiusY }}
-                fillLinearGradientEndPoint={{ x: outerRadiusX, y: outerRadiusY }}
-                fillLinearGradientColorStops={[0, '#F3F3F3', 1, '#B3B3B3']}
-                listening={false}
-              />
-              <Ellipse
-                x={centerX}
-                y={centerY}
-                radiusX={innerRadiusX}
-                radiusY={innerRadiusY}
-                stroke={pinlineInnerStroke}
-                strokeWidth={1}
-                fillLinearGradientStartPoint={{ x: -innerRadiusX, y: -innerRadiusY }}
-                fillLinearGradientEndPoint={{ x: innerRadiusX, y: innerRadiusY }}
-                fillLinearGradientColorStops={[0, highlightColor, 0.4, baseColor, 0.6, baseColor, 1, shadowColor]}
-                listening={false}
-              />
-            </Group>
-          )
-        })()}
+      {showHologram && supportsHologramSeal && !classicLandPanel && (() => {
+        const battleSeat = battleLayout ? getBattleHologramRect() : null
+        const triangle = importedSecurityStamp === 'triangle' || activeLayout.variant === 'emblem'
+        return <FoilStamp
+          x={battleSeat ? battleSeat.x + battleSeat.width / 2 : STAGE_WIDTH / 2}
+          y={battleSeat ? battleSeat.y + battleSeat.height / 2 : rulesInnerY + rulesInnerH + hologramYAdjust}
+          width={battleSeat?.width ?? (triangle ? 124 : 112)}
+          height={battleSeat?.height ?? (triangle ? 78 : 56)}
+          triangle={triangle}
+        />
+      })()}
     </Layer>
   )
 }

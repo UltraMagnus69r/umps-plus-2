@@ -73,10 +73,11 @@ function ArtLayer() {
   const artR = modernV2Layout
     ? getPlaneswalkerModernV2ArtInnerRect()
     : getActiveLayoutArtRectFromState(frame)
+  const emblem = activeLayout.variant === 'emblem'
   const seatImportedArt = importedBorderlessPlaneswalkerArt &&
     activeLayout.family === 'planeswalker' && activeLayout.variant === 'borderless'
   const artImg = useKonvaPublicImage(artImage)
-  const available = seatImportedArt ? getActiveLayoutRegionsFromState(frame) : null
+  const available = seatImportedArt || emblem ? getActiveLayoutRegionsFromState(frame) : null
   const nameBar = available && layoutRegionToStageRect(available.nameBar)
   const typeY = available ? layoutRegionToStageRect(available.typeLine).y : 0
   const top = nameBar ? nameBar.y + nameBar.height : artR.y
@@ -87,6 +88,9 @@ function ArtLayer() {
   const artInnerW = artworkWidth
   const artInnerH = seatImportedArt && artImg ? artworkWidth * artImg.height / artImg.width : artR.height
   const artInnerY = seatImportedArt && artImg ? typeY - artInnerH : artR.y
+  const artCenterY = emblem && artImg
+    ? top + artR.width * artImg.height / artImg.width / 2
+    : artInnerY + artInnerH / 2
   const artEdgeColors = useMemo(() => {
     const fallback = ['#b6c3d0', '#9ba8b7']
     if (!seatImportedArt || !artImg) return fallback
@@ -174,7 +178,7 @@ function ArtLayer() {
   const dispW = (artImg?.width ?? 0) * scale
   const dispH = (artImg?.height ?? 0) * scale
   const artInnerCx = artInnerX + artInnerW / 2
-  const artInnerCy = artInnerY + artInnerH / 2
+  const artInnerCy = artCenterY
 
   const syncNodeFromOffsets = useCallback(
     (ox: number, oy: number, nextZoom?: number) => {
@@ -302,6 +306,11 @@ function ArtLayer() {
           fillLinearGradientEndPoint={{ x: 0, y: artR.height }}
           fillLinearGradientColorStops={[0, artEdgeColors[0], 0.55, artEdgeColors[1], 1, '#333841']}
         />
+      )}
+      {emblem && artImg && (
+        <Image image={artImg} {...artR} listening={false}
+          crop={{ x: 0, y: Math.round(artImg.height * 0.65), width: artImg.width,
+            height: Math.round(artImg.height * 0.35) }} />
       )}
       {artImg && (
         <Group

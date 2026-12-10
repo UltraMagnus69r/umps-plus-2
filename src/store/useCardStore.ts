@@ -308,6 +308,7 @@ export interface CardData {
   rulesTextBoxTexture: string
   rulesTextBoxTextureOpacity: number
   /** Rules text box panel fill (`#RRGGBB`); under texture when Surface FX texture is on, else FrameLayer. */
+  rulesPanelTransparent: boolean
   rulesTextBoxColor: string
   /** Name plate raised panel fill (`#RRGGBB`). */
   nameBoxColor: string
@@ -1248,6 +1249,7 @@ export const defaultCardData: CardData = {
   },
   rulesTextBoxTexture: '',
   rulesTextBoxTextureOpacity: 1.0,
+  rulesPanelTransparent: false,
   rulesTextBoxColor: DEFAULT_PANEL_BOX_HEX,
   nameBoxColor: DEFAULT_PANEL_BOX_HEX,
   typeLineBoxColor: DEFAULT_PANEL_BOX_HEX,
@@ -1413,6 +1415,7 @@ function normalizeSnapshot(s: Snapshot, allowPair = true): Snapshot {
       typeof anyS?.rulesTextBoxTextureOpacity === 'number' && Number.isFinite(anyS.rulesTextBoxTextureOpacity)
         ? anyS.rulesTextBoxTextureOpacity
         : defaultCardData.rulesTextBoxTextureOpacity,
+    rulesPanelTransparent: anyS?.rulesPanelTransparent === true,
     rulesTextBoxColor: sanitizePanelBackground(anyS?.rulesTextBoxColor, defaultCardData.rulesTextBoxColor),
     crownBackground: sanitizeCrownBackground(anyS?.crownBackground),
     crownProfile: anyS?.crownProfile === 'arch' || anyS?.crownProfile === 'scalloped' ? anyS.crownProfile : 'crest',
@@ -2317,6 +2320,7 @@ colorBlendDirection: 'vertical',
                 ...reverseData,
                 ...reverseSaga,
                 importedSecurityStamp: reverse.security_stamp,
+                iconScale: reverse.inferred_layout.family === 'planeswalker' ? 108 : reverseData.iconScale,
                 colorIndicator: normalizeColorIdentityPips(reverse.color_indicator ?? []),
                 transformStyle: cardData.transformStyle,
                 artIntrinsicWidth: reverseImage?.img.naturalWidth ?? 0,
@@ -2851,7 +2855,8 @@ colorBlendDirection: 'vertical',
             ...s.cardData,
             artIntrinsicWidth: dims.width,
             artIntrinsicHeight: dims.height,
-            artZoom: now.cardData.importedBorderlessPlaneswalkerArt && now.cardData.layout.variant === 'borderless' ? 1 : defaults.artZoom,
+            artZoom: (now.cardData.importedBorderlessPlaneswalkerArt && now.cardData.layout.variant === 'borderless') ||
+              now.cardData.layout.variant === 'emblem' ? 1 : defaults.artZoom,
             artOffsetX: clamped.artOffsetX,
             artOffsetY: clamped.artOffsetY,
             hasManualArtPlacement: false,

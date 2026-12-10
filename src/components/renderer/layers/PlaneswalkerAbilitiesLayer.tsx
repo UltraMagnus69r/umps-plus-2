@@ -1,5 +1,5 @@
 import { memo, useMemo, useRef } from 'react'
-import { Group, Image, Layer, Line, Rect, Text } from 'react-konva'
+import { Group, Image, Layer, Line, Rect, Shape, Text } from 'react-konva'
 import { shallow } from 'zustand/shallow'
 import {
   getActiveLayoutCapabilitiesFromState,
@@ -64,6 +64,7 @@ type AbilityRowModel = {
 }
 
 function PlaneswalkerAbilitiesLayer() {
+  const rulesPanelTransparent = useCardStore((s) => s.cardData.rulesPanelTransparent)
   const {
     planeswalkerStaticText,
     planeswalkerAbilityCount,
@@ -99,6 +100,10 @@ function PlaneswalkerAbilitiesLayer() {
   })
   const floatingTextTreatment = capabilities.supportsFloatingTextTreatment
   const modernV2Layout = capabilities.supportsPlaneswalkerModernV2Layout
+  const borderless = activeLayout.variant === 'borderless'
+  const shapedRules = modernV2Layout || borderless
+  const bow = modernV2Layout ? PW_MODERN_V2_RULES_BOX_BOTTOM_BOW_DEPTH_PX : 18
+  const lowerRadius = modernV2Layout ? PW_MODERN_V2_RULES_BOX_BOTTOM_CORNER_RADIUS_PX : 38
   const measureCtxRef = useRef<CanvasRenderingContext2D | null>(null)
   const activeRegions = getActiveLayoutRegionsFromState({
     currentLayout,
@@ -259,7 +264,7 @@ function PlaneswalkerAbilitiesLayer() {
       })
       y += rowHeight + ROW_GAP
     }
-    if (!modernV2Layout || y - ROW_GAP >= innerY + innerH) return out
+    if (!shapedRules || y - ROW_GAP >= innerY + innerH) return out
     const extraPerRow = (innerY + innerH - (y - ROW_GAP)) / Math.max(1, out.length)
     return out.map((row, index) => ({
       ...row,
@@ -282,6 +287,7 @@ function PlaneswalkerAbilitiesLayer() {
     badgeTargetH,
     staticTextBounds.textW,
     innerH,
+    shapedRules,
   ])
 
   if (!capabilities.supportsPlaneswalkerAbilities) return null
@@ -301,7 +307,7 @@ function PlaneswalkerAbilitiesLayer() {
   return (
     <Layer listening={false}>
       <Group
-        {...(modernV2Layout
+        {...(shapedRules
           ? {
               clipFunc: (ctx) => {
                 const c = ctx as unknown as CanvasRenderingContext2D
@@ -311,9 +317,9 @@ function PlaneswalkerAbilitiesLayer() {
                   rulesRect.y,
                   rulesRect.width,
                   rulesRect.height,
-                  PW_MODERN_V2_RULES_BOX_BOTTOM_BOW_DEPTH_PX,
+                  bow,
                   false,
-                  PW_MODERN_V2_RULES_BOX_BOTTOM_CORNER_RADIUS_PX,
+                  lowerRadius,
                 )
                 c.clip()
               },
@@ -342,7 +348,7 @@ function PlaneswalkerAbilitiesLayer() {
             />
           ) : (
             <Group key={`pw-ab-${idx}-${row.rowIndex}`} listening={false}>
-              {row.rowIndex % 2 === 1 ? (
+              {row.rowIndex % 2 === 1 && !rulesPanelTransparent ? (
                 <Rect
                   x={rulesRect.x}
                   y={row.y}
@@ -373,6 +379,19 @@ function PlaneswalkerAbilitiesLayer() {
           ),
         )}
       </Group>
+      {shapedRules && <Shape listening={false} sceneFunc={(context) => {
+        const ctx = context as unknown as CanvasRenderingContext2D
+        ctx.beginPath()
+        addPlaneswalkerModernV2RulesPanelPath(ctx, rulesRect.x, rulesRect.y, rulesRect.width,
+          rulesRect.height, bow, false, lowerRadius)
+        ctx.lineJoin = 'round'
+        ctx.lineWidth = 18
+        ctx.strokeStyle = '#a9a5a7'
+        ctx.stroke()
+        ctx.lineWidth = 8
+        ctx.strokeStyle = '#17161b'
+        ctx.stroke()
+      }} />}
       {rows.map((row, idx) =>
         row.kind === 'ability' ? (
           <PlaneswalkerAbilityRow

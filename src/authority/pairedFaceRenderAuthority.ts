@@ -41,7 +41,7 @@ export function getTransformBadgeSeat(
     x: right ? row.x + row.width - size - inset : row.x + inset,
     y: row.y + (row.height - size) / 2,
     size,
-    clearance: inset + size + Math.max(12, size * 0.13),
+    clearance: inset + size + Math.max(22, size * 0.24),
     collar: size * 0.052,
   }
 }

@@ -1,3 +1,4 @@
+import { addPlaneswalkerModernV2ArtInnerClipPath } from './planeswalkerModernV2ArtPath'
 import { memo, useMemo } from 'react'
 import { Layer, Rect, Shape } from 'react-konva'
 import { shallow } from 'zustand/shallow'
@@ -192,6 +193,8 @@ function FrameLayer() {
     currentLayout,
     cardData: { layout: activeLayout },
   })
+  const innerBorderEnabled = useCardStore((s) => s.cardData.innerBorderEnabled)
+  const rulesPanelTransparent = useCardStore((s) => s.cardData.rulesPanelTransparent)
   const useContractArtChrome = supportsModernDummyLayout || supportsPreModernFaceLayout || supportsSagaClassChrome
   const planeswalkerBorderless = activeLayout.family === 'planeswalker' && activeLayout.variant === 'borderless'
   const borderlessLike = isBorderlessArtTreatmentLayout(activeLayout)
@@ -289,7 +292,7 @@ function FrameLayer() {
       return { x: contractArtFrame.x, width: contractArtFrame.width }
     }
     const contractArt = layoutRegionToStageRect(contractRegions.art)
-    if (contractArt.width >= STAGE_WIDTH - 2) {
+    if (activeLayout.variant === 'emblem' || contractArt.width >= STAGE_WIDTH - 2) {
       return { x: artX, width: artW }
     }
     return {
@@ -526,6 +529,55 @@ function FrameLayer() {
           listening={false}
         />
       )}
+      {supportsPlaneswalkerModernV2Layout && innerBorderEnabled && (
+        <Shape listening={false} sceneFunc={(context) => {
+          if (!modernV2RulesOuter) return
+          const c = context as unknown as CanvasRenderingContext2D
+          const { x, y, width } = artAperture
+            ? { ...artAperture, y: artFrameY } : { x: artFrameX, y: artFrameY, width: artFrameW }
+          const bottom = modernV2RulesOuter.y + modernV2RulesOuter.height
+          const left = x - 16
+          const right = x + width + 16
+          const rail = c.createLinearGradient(left, 0, right, 0)
+          rail.addColorStop(0, '#69636a')
+          rail.addColorStop(0.55, '#a8a3a4')
+          rail.addColorStop(1, '#78747a')
+          c.beginPath()
+          c.moveTo(left + 26, y - 65)
+          c.quadraticCurveTo(left, y - 65, left, y - 36)
+          c.bezierCurveTo(left - 18, y + artFrameH * 0.35, left - 18, bottom - 250, left + 14, bottom - 46)
+          c.quadraticCurveTo(left + 22, bottom - 9, left + 110, bottom)
+          c.bezierCurveTo(left + width * 0.38, bottom + 31, right - 97, bottom + 25, right - 22, bottom - 12)
+          c.quadraticCurveTo(right, bottom - 24, right, bottom - 65)
+          c.bezierCurveTo(right + 18, bottom - 250, right + 18, y + artFrameH * 0.35, right, y - 36)
+          c.quadraticCurveTo(right, y - 65, right - 26, y - 65)
+          c.closePath()
+          c.strokeStyle = '#2b282c'
+          c.lineWidth = 21
+          c.stroke()
+          c.strokeStyle = rail
+          c.lineWidth = 12
+          c.stroke()
+        }} />
+      )}
+      {supportsPlaneswalkerModernV2Layout && (
+        <Shape listening={false} sceneFunc={(context) => {
+          const c = context as unknown as CanvasRenderingContext2D
+          c.beginPath()
+          addPlaneswalkerModernV2ArtInnerClipPath(c, artFrameX + BEVEL_INSET, artFrameY + BEVEL_INSET,
+            artFrameW - 2 * BEVEL_INSET, artFrameH - 2 * BEVEL_INSET)
+          c.lineJoin = 'round'
+          c.strokeStyle = '#35343a'
+          c.lineWidth = 32
+          c.stroke()
+          c.strokeStyle = '#9c9695'
+          c.lineWidth = 19
+          c.stroke()
+          c.strokeStyle = '#141316'
+          c.lineWidth = 8
+          c.stroke()
+        }} />
+      )}
       {/* Battle type plate is BattleTypePlateLayer (above rules parchment). */}
       {supportsTypeLineBox && !battleInnerBorderArt && (
         <Shape
@@ -556,13 +608,13 @@ function FrameLayer() {
           {...typePanelShadow}
         />
       )}
-      {supportsRulesTextBoxFrame && (
+      {supportsRulesTextBoxFrame && !planeswalkerBorderless && activeLayout.variant !== 'emblem' && (
         <Shape
           x={rulesBoxX}
           y={rulesBoxY}
           sceneFunc={(ctx, _shape) => {
             const c = ctx as unknown as CanvasRenderingContext2D
-            const inner = supportsRulesTextBoxTexture
+            const inner = supportsRulesTextBoxTexture || rulesPanelTransparent
               ? 'rgba(0,0,0,0)'
               : createBoxPanelInnerFillStyle(
                   c,
@@ -590,7 +642,7 @@ function FrameLayer() {
             const c = ctx as unknown as CanvasRenderingContext2D
             const panelW = modernV2RulesOuter.width - 2 * BEVEL_INSET
             const panelH = modernV2RulesOuter.height - 2 * BEVEL_INSET
-            const inner = supportsRulesTextBoxTexture
+            const inner = supportsRulesTextBoxTexture || rulesPanelTransparent
               ? 'rgba(0,0,0,0)'
               : createBoxPanelInnerFillStyle(
                   c,

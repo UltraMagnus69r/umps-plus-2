@@ -105,7 +105,7 @@ export const LAYOUT_FAMILY_LABELS: Record<LayoutFamily, string> = {
 
 export const LAYOUT_VARIANT_LABELS: Record<LayoutVariant, string> = {
   modern: 'Modern',
-  'modern-v2': 'Modern V2',
+  'modern-v2': 'Post-Modern',
   adventure: 'Adventure',
   'pre-modern': 'Pre-Modern',
   borderless: 'Borderless',

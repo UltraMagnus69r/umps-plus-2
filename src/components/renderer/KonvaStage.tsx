@@ -1,5 +1,6 @@
+import { addPlaneswalkerModernV2RulesPanelPath } from './layers/planeswalkerModernV2RulesPanelPath'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Ellipse, Group, Layer, Line, Rect, Stage, Text } from 'react-konva'
+import { Ellipse, Group, Layer, Line, Rect, Shape, Stage, Text } from 'react-konva'
 import type Konva from 'konva'
 import {
   BLEED_PX,
@@ -123,9 +124,12 @@ function KonvaStage({
     currentLayout,
     crownAssetId,
   })
-  const translucentRules = activeLayout.variant === 'borderless' &&
-    layoutCaps.supportsRulesTextBoxTexture && borderlessRulesBacking !== 'frame'
-  const translucentRulesRect = translucentRules
+  const rulesPanelTransparent = useCardStore((s) => s.cardData.rulesPanelTransparent)
+  const emblem = activeLayout.variant === 'emblem'
+  const borderlessPlaneswalker = activeLayout.family === 'planeswalker' && activeLayout.variant === 'borderless'
+  const translucentRules = !rulesPanelTransparent && activeLayout.variant === 'borderless' &&
+    layoutCaps.supportsRulesTextBoxTexture && (borderlessPlaneswalker || borderlessRulesBacking !== 'frame')
+  const translucentRulesRect = (translucentRules || emblem)
     ? layoutRegionToStageRect(getActiveLayoutRegionsFromState({
         currentLayout,
         cardData: { layout: activeLayout },
@@ -354,19 +358,28 @@ function KonvaStage({
                 {layoutCaps.supportsSagaClassChrome ? <SagaClassChromeLayer /> : null}
                 {showCrown ? <CrownLayer /> : null}
                 {layoutCaps.supportsNamePlateBox ? <NamePlateLayer /> : null}
-                {showRulesTexture && !translucentRules ? <RulesTextBoxTextureLayer /> : null}
-                {layoutCaps.supportsSpellTextBoxPanel ? <SpellTextBoxLayer /> : null}
-                {showBundledRulesPanel && !translucentRules && !usePrintRulesPanel ? <PreModernRulesTextBoxLayer /> : null}
+                {showRulesTexture && !translucentRules && !rulesPanelTransparent && !emblem ? <RulesTextBoxTextureLayer /> : null}
+                {layoutCaps.supportsSpellTextBoxPanel && !rulesPanelTransparent ? <SpellTextBoxLayer /> : null}
+                {showBundledRulesPanel && !translucentRules && !usePrintRulesPanel && !rulesPanelTransparent ? <PreModernRulesTextBoxLayer /> : null}
                 {translucentRulesRect && (
                   <Layer listening={false}>
-                    <Rect
+                    {borderlessPlaneswalker ? <Shape listening={false} sceneFunc={(context) => {
+                      const ctx = context as unknown as CanvasRenderingContext2D
+                      const { x, y, width, height } = translucentRulesRect
+                      ctx.beginPath()
+                      addPlaneswalkerModernV2RulesPanelPath(ctx, x, y, width, height, 18, false, 38)
+                      const opacity = borderlessRulesBacking === 'frame' ? 0.77 : borderlessRulesOpacity / 100
+                      ctx.fillStyle = borderlessRulesBacking === 'dark'
+                        ? `rgba(23,21,26,${opacity})` : `rgba(224,229,236,${opacity})`
+                      ctx.fill()
+                    }} /> : <Rect
                       {...translucentRulesRect}
-                      fill={borderlessRulesBacking === 'dark' ? '#17151a' : '#f3eee0'}
+                      fill={emblem ? (rulesPanelTransparent ? 'transparent' : 'rgba(225,230,237,0.77)') : borderlessRulesBacking === 'dark' ? '#17151a' : '#f3eee0'}
                       stroke={borderlessRulesBacking === 'dark' ? '#927a6c' : '#66564c'}
-                      opacity={borderlessRulesOpacity / 100}
+                      opacity={emblem ? 1 : borderlessRulesOpacity / 100}
                       strokeWidth={4}
-                      cornerRadius={8}
-                    />
+                      cornerRadius={emblem ? [12, 12, 0, 0] : 8}
+                    />}
                   </Layer>
                 )}
                 {helperRules && (
@@ -391,13 +404,13 @@ function KonvaStage({
                 )}
                 {/* Battle: type plate above rules parchment for clean MotM transition. */}
                 {layoutCaps.usesLandscapeStage ? <BattleTypePlateLayer /> : null}
-                {activeLayout.family === 'land' ? <LandSecondaryArtLayer /> : null}
+                {activeLayout.family === 'land' && !rulesPanelTransparent ? <LandSecondaryArtLayer /> : null}
                 {/* Rules bg (texture / parchment / plate) → watermark → rules text */}
                 <WatermarkLayer />
                 {layoutCaps.supportsPreparedChrome ? <PreparedChromeLayer /> : null}
                 {layoutCaps.useLandFullArtManaCircle ? <LandFullArtManaCircleLayer /> : null}
-                <TextIconsLayer />
                 {layoutCaps.supportsPlaneswalkerAbilities ? <PlaneswalkerAbilitiesLayer /> : null}
+                <TextIconsLayer />
                 <SetSymbolLayer />
                 <PowerToughnessOverlayLayer />
                 {layoutCaps.supportsStartingLoyaltyBox ? <StartingLoyaltyOverlayLayer /> : null}

@@ -72,6 +72,7 @@ function lightenHex(hex: string, amount: number): string {
 const SAGA_CHAPTER_AUTO_INK = '#1c1612'
 
 function SagaClassChromeLayer() {
+  const rulesPanelTransparent = useCardStore((s) => s.cardData.rulesPanelTransparent)
   const {
     currentLayout,
     activeLayout,
@@ -336,7 +337,7 @@ function SagaClassChromeLayer() {
             const c = ctx as unknown as CanvasRenderingContext2D
             c.beginPath()
             c.rect(reminderRect.x, reminderRect.y, reminderRect.width, reminderRect.height)
-            c.fillStyle = '#f4ebe0'
+            c.fillStyle = rulesPanelTransparent ? 'transparent' : '#f4ebe0'
             c.fill()
             c.strokeStyle = 'rgba(80,60,40,0.28)'
             c.lineWidth = 2
@@ -351,7 +352,7 @@ function SagaClassChromeLayer() {
           const c = ctx as unknown as CanvasRenderingContext2D
           c.beginPath()
           c.rect(parchment.x, parchment.y, parchment.width, parchment.height)
-          c.fillStyle = '#f4ebe0'
+          c.fillStyle = rulesPanelTransparent ? 'transparent' : '#f4ebe0'
           c.fill()
           c.strokeStyle = 'rgba(80,60,40,0.22)'
           c.lineWidth = 2

@@ -45,6 +45,7 @@ import type { LayoutFamily, LayoutId, LayoutVariant } from './layoutTaxonomy'
 import { PKMN_FRAME_OPTIONS } from '../data/pkmnFrameOptions'
 import {
   isBattleLayout,
+  getInnerBorderStageRect,
   layoutCompatibility,
   layoutFromLegacyMode,
   layoutToLegacyMode,
@@ -526,15 +527,19 @@ function buildPlayAidContract(
   const art = layoutRegionToStageRect(base.regions.art)
   const rules = layoutRegionToStageRect(base.regions.rulesText)
   const fullArt = variant === 'token-textless'
-  const short = variant === 'token-short' || variant === 'emblem'
+  const short = variant === 'token-short'
+  const emblem = variant === 'emblem'
+  const mat = getInnerBorderStageRect({ family: 'standard', variant }, getStandardLayoutGeometry())
   const helper = variant === 'helper-card'
-  const addedArtHeight = fullArt ? rules.height - 115 : short ? Math.round(rules.height * 0.48) : 0
+  const addedArtHeight = fullArt ? rules.height - 115 : short ? Math.round(rules.height * 0.48) : emblem ? Math.round(rules.height * 0.32) : 0
   return normalizeLayoutContract({
     ...base,
     id: { family: 'standard', variant },
     regions: {
       ...base.regions,
-      art: pxRectToNormalizedRect({ ...art, height: helper ? 1 : art.height + addedArtHeight }),
+      art: pxRectToNormalizedRect(emblem
+        ? { x: mat.innerX, y: mat.innerY, width: mat.innerW, height: mat.innerH }
+        : { ...art, height: helper ? 1 : art.height + addedArtHeight }),
       typeLine: pxRectToNormalizedRect({ ...type, y: type.y + addedArtHeight }),
       rulesText: helper
         ? pxRectToNormalizedRect({ ...rules, y: art.y + 240, height: rules.y + rules.height - art.y - 240 })
@@ -543,7 +548,7 @@ function buildPlayAidContract(
     capabilities: {
       ...base.capabilities,
       supportsPowerToughnessBox: variant === 'token' || fullArt || variant === 'token-short',
-      supportsHologramSeal: false,
+      supportsHologramSeal: emblem,
       supportsFlavorText: !fullArt && !helper,
       supportsTypeLineBox: !helper,
       supportsNamePlateBox: !helper,

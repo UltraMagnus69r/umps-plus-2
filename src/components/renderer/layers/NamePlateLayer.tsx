@@ -210,7 +210,7 @@ function NamePlateLayer() {
       }
     }
     const contractArt = layoutRegionToStageRect(contractRegions.art)
-    if (contractArt.width >= STAGE_WIDTH - 2) {
+    if (activeLayout.variant === 'emblem' || contractArt.width >= STAGE_WIDTH - 2) {
       return { x: artX, width: artW }
     }
     return {

@@ -42,7 +42,20 @@ async function drawHalf(ctx: CanvasRenderingContext2D, half: Half, width: number
   ctx.fillStyle = '#eee6d9'
   ctx.beginPath()
   ctx.roundRect(17, 17, width - 34, height - 34, 18)
-  ctx.fill()
+  if (half.rulesPanelTransparent) {
+    ctx.save()
+    ctx.beginPath()
+    ctx.rect(0, 0, width, height * 0.66)
+    ctx.clip()
+    ctx.beginPath()
+    ctx.roundRect(17, 17, width - 34, height - 34, 18)
+    ctx.fill()
+    ctx.restore()
+    ctx.beginPath()
+    ctx.roundRect(17, 17, width - 34, height - 34, 18)
+  } else {
+    ctx.fill()
+  }
   ctx.strokeStyle = '#19161a'
   ctx.lineWidth = 4
   ctx.stroke()
@@ -83,7 +96,7 @@ async function drawHalf(ctx: CanvasRenderingContext2D, half: Half, width: number
   ctx.fillText(typeLine, 34, height * 0.625, width - 68)
   ctx.textBaseline = 'top'
   const rulesFace = resolveTypographyFontFace(half.rulesTypography.fontKey, half.rulesTypography.weight)
-  ctx.fillStyle = resolveTypographyInkColor(half.rulesTypography, '#1c1717')
+  ctx.fillStyle = resolveTypographyInkColor(half.rulesTypography, half.rulesPanelTransparent ? '#fff9ec' : '#1c1717')
   ctx.font = `${rulesFace.fontStyle} ${rules.fontSize}px ${rulesFace.fontStack}`
   for (const item of rules.items) {
     if (item.kind === 'text') ctx.fillText(item.text, item.x, item.y)

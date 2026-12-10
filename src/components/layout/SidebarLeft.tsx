@@ -1,3 +1,4 @@
+import RulesTransparencyControl from './RulesTransparencyControl'
 import GenerateArtPanel from './GenerateArtPanel'
 import LazyOuterBorderPicker from './LazyOuterBorderPicker'
 import CrownTextureInput from './CrownTextureInput'
@@ -1227,6 +1228,7 @@ export default function SidebarLeft({ inspectorSegment, flowStepId = null, creat
               inline={sectionInline('text')}
             >
               {creatorTextGroup !== 'flavor' && <>
+              {!activeLayoutCapabilities.printOnlyStaticFrame && <RulesTransparencyControl />}
               {creatorSections && powerToughnessControls}
 
               {shouldShowPlaneswalkerCoreInputs(pdInput) ? (
