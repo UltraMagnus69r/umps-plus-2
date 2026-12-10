@@ -311,7 +311,9 @@ function mapRawCardToFields(card: ScryfallRawCard): ScryfallCardFields {
       : null
   return {
     id: card.id != null ? toStr(card.id) : null,
-    name: playAid === 'helper-card' ? '' : faceName ?? toStr(card.name),
+    name: playAid === 'helper-card' ? '' : playAid === 'emblem'
+      ? (faceName ?? card.name)?.replace(/\s+Emblem$/i, '') ?? null
+      : faceName ?? toStr(card.name),
     mana_cost:
       (face?.mana_cost != null ? toStr(face.mana_cost) : null) ??
       (card.mana_cost != null ? toStr(card.mana_cost) : null),

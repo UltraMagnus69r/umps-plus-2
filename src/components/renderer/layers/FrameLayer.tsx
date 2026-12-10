@@ -1,3 +1,4 @@
+import { DEFAULT_PANEL_BOX_HEX } from '../../../authority/boxColorUiAuthority'
 import { addPlaneswalkerModernV2ArtInnerClipPath } from './planeswalkerModernV2ArtPath'
 import { memo, useMemo } from 'react'
 import { Layer, Rect, Shape } from 'react-konva'
@@ -292,7 +293,8 @@ function FrameLayer() {
       return { x: contractArtFrame.x, width: contractArtFrame.width }
     }
     const contractArt = layoutRegionToStageRect(contractRegions.art)
-    if (activeLayout.variant === 'emblem' || contractArt.width >= STAGE_WIDTH - 2) {
+    if (activeLayout.variant === 'emblem') return null
+    if (contractArt.width >= STAGE_WIDTH - 2) {
       return { x: artX, width: artW }
     }
     return {
@@ -314,6 +316,7 @@ function FrameLayer() {
     artW,
   ])
 
+  const emblemType = activeLayout.variant === 'emblem' ? layoutRegionToStageRect(contractRegions.typeLine) : null
   const baseTypeOuterX = contractTypePlate?.x ?? typeX
   const baseTypeOuterY = contractTypePlate?.y ?? typeYEff
   const baseTypeOuterW = contractTypePlate?.w ?? typeW
@@ -499,7 +502,7 @@ function FrameLayer() {
           fill="#bfbfbf"
         />
       )}
-      {!borderlessLike && !staticPngFrame && !battleInnerBorderArt && activeLayout.variant !== 'helper-card' && (
+      {!borderlessLike && !staticPngFrame && !battleInnerBorderArt && activeLayout.variant !== 'helper-card' && activeLayout.variant !== 'emblem' && (
         <Shape
           x={artFrameX}
           y={artFrameY}
@@ -579,7 +582,12 @@ function FrameLayer() {
         }} />
       )}
       {/* Battle type plate is BattleTypePlateLayer (above rules parchment). */}
-      {supportsTypeLineBox && !battleInnerBorderArt && (
+      {supportsTypeLineBox && emblemType && (
+        <Rect {...emblemType} listening={false} cornerRadius={25}
+          fill={effectiveTypeLineBoxColor === DEFAULT_PANEL_BOX_HEX ? '#c4c8d6' : effectiveTypeLineBoxColor}
+          stroke="#2c2734" strokeWidth={10} />
+      )}
+      {supportsTypeLineBox && !battleInnerBorderArt && !emblemType && (
         <Shape
           x={typeOuterX}
           y={typeOuterY}
@@ -598,10 +606,10 @@ function FrameLayer() {
               panelFrostEnabled,
               panelFrostOpacity,
             )
-            drawBeveledFrameOnContext(c, typeOuterW, typeOuterH, plateBarRadius, inner, 'raised', outerStrokeColor, bevelColors, {
+            drawBeveledFrameOnContext(c, typeOuterW, typeOuterH, plateBarRadius, inner, 'raised', supportsPlaneswalkerModernV2Layout ? '#080808' : outerStrokeColor, bevelColors, {
               shape: effectiveTypeBarShape,
               reversePlateSpan: typeReversePlateSpan,
-              fillOnly: supportsPlaneswalkerModernV2Layout,
+              outerStrokeWidthPx: supportsPlaneswalkerModernV2Layout ? 10 : undefined,
             })
           }}
           listening={false}

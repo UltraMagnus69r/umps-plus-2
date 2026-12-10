@@ -531,6 +531,7 @@ function buildPlayAidContract(
   const emblem = variant === 'emblem'
   const mat = getInnerBorderStageRect({ family: 'standard', variant }, getStandardLayoutGeometry())
   const helper = variant === 'helper-card'
+  const emblemPanel = { x: mat.innerX + 44, width: mat.innerW - 88 }
   const addedArtHeight = fullArt ? rules.height - 115 : short ? Math.round(rules.height * 0.48) : emblem ? Math.round(rules.height * 0.32) : 0
   return normalizeLayoutContract({
     ...base,
@@ -540,10 +541,12 @@ function buildPlayAidContract(
       art: pxRectToNormalizedRect(emblem
         ? { x: mat.innerX, y: mat.innerY, width: mat.innerW, height: mat.innerH }
         : { ...art, height: helper ? 1 : art.height + addedArtHeight }),
-      typeLine: pxRectToNormalizedRect({ ...type, y: type.y + addedArtHeight }),
+      typeLine: pxRectToNormalizedRect({ ...type, y: type.y + addedArtHeight, ...(emblem ? emblemPanel : {}) }),
       rulesText: helper
         ? pxRectToNormalizedRect({ ...rules, y: art.y + 240, height: rules.y + rules.height - art.y - 240 })
-        : pxRectToNormalizedRect({ ...rules, y: rules.y + addedArtHeight, height: rules.height - addedArtHeight }),
+        : pxRectToNormalizedRect({ ...rules, y: rules.y + addedArtHeight, height: rules.height - addedArtHeight,
+            ...(emblem ? { ...emblemPanel, y: type.y + type.height + addedArtHeight + 12,
+              height: rules.y + rules.height - (type.y + type.height + addedArtHeight + 12) - 12 } : {}) }),
     },
     capabilities: {
       ...base.capabilities,

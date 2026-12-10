@@ -402,6 +402,7 @@ function PlaneswalkerAbilitiesLayer() {
             lineHeight={row.rowHeight}
             badgeTargetH={badgeTargetH}
             badgesOnly
+            uniformBadgeWidth={modernV2Layout}
           />
         ) : null,
       )}
@@ -416,6 +417,7 @@ function PlaneswalkerAbilityRow({
   lineHeight,
   badgeTargetH,
   badgesOnly = false,
+  uniformBadgeWidth = false,
   showSmokedBand = false,
   textX,
   textW,
@@ -435,6 +437,7 @@ function PlaneswalkerAbilityRow({
   lineHeight: number
   badgeTargetH: number
   badgesOnly?: boolean
+  uniformBadgeWidth?: boolean
   showSmokedBand?: boolean
   textX?: number
   textW?: number
@@ -454,7 +457,7 @@ function PlaneswalkerAbilityRow({
       row.costSign === '+' ? 'up' : row.costSign === '-' ? 'down' : 'neutral'
     ]
   const badgeScale = badgeTargetH / Math.max(1, intrinsic.height)
-  const badgeW = intrinsic.width * badgeScale
+  const badgeW = uniformBadgeWidth ? badgeTargetH * 1.51 : intrinsic.width * badgeScale
   const badgeH = badgeTargetH
   const badgeY = row.y + (lineHeight - badgeH) / 2
   const resolvedBadgeX =

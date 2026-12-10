@@ -307,10 +307,11 @@ function ArtLayer() {
           fillLinearGradientColorStops={[0, artEdgeColors[0], 0.55, artEdgeColors[1], 1, '#333841']}
         />
       )}
-      {emblem && artImg && (
-        <Image image={artImg} {...artR} listening={false}
-          crop={{ x: 0, y: Math.round(artImg.height * 0.65), width: artImg.width,
-            height: Math.round(artImg.height * 0.35) }} />
+      {emblem && (
+        <Rect {...artR} listening={false} cornerRadius={[24, 24, 14, 14]}
+          fillLinearGradientStartPoint={{ x: 0, y: 0 }}
+          fillLinearGradientEndPoint={{ x: artR.width, y: artR.height }}
+          fillLinearGradientColorStops={[0, '#292632', 0.72, '#6a6477', 1, '#383443']} />
       )}
       {artImg && (
         <Group
@@ -331,7 +332,14 @@ function ArtLayer() {
                     c.clip()
                   },
                 }
-              : {
+              : emblem ? {
+                  clipFunc: (context) => {
+                    const canvas = context as unknown as CanvasRenderingContext2D
+                    canvas.beginPath()
+                    canvas.roundRect(artInnerX, artInnerY, artInnerW, Math.max(1, typeY - artInnerY + 10), [22, 22, 54, 54])
+                    canvas.clip()
+                  },
+                } : {
                   clipX: artInnerX,
                   clipY: artInnerY,
                   clipWidth: artInnerW,

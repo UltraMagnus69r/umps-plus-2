@@ -1,3 +1,4 @@
+import { DEFAULT_PANEL_BOX_HEX } from '../../../authority/boxColorUiAuthority'
 import { getTransformBadgeSeat, isTransformBadgeOnRight } from '../../../authority/pairedFaceRenderAuthority'
 import TransformBadge from './TransformBadge'
 import FoilStamp from './FoilStamp'
@@ -754,7 +755,7 @@ function TextIconsLayer() {
   const nameInkOnPanel = useMemo(() => {
     const autoInk = spaceGothic ? '#17130f' : supportsNamePlateBox
       ? resolveReadableInkOnBoxPanel(
-          nameBoxColor,
+          activeLayout.variant === 'emblem' && nameBoxColor === DEFAULT_PANEL_BOX_HEX ? '#302e36' : nameBoxColor,
           undefined,
           nameBoxGradientEnabled,
           nameBoxGradientDirection,
@@ -764,6 +765,7 @@ function TextIconsLayer() {
     return resolveTypographyInkColor(nameTypography, autoInk)
   }, [
     supportsNamePlateBox,
+    activeLayout.variant,
     spaceGothic,
     innerBorderContrastHex,
     nameBoxColor,
@@ -1043,9 +1045,10 @@ function TextIconsLayer() {
     [supportsSpellTextBoxPanel, layout, spellArtOuterBottom, typeFontSize],
   )
 
-  const effectiveRulesInnerX = spellRulesInner?.x ?? rulesInnerX
+  const emblemRulesInset = activeLayout.variant === 'emblem' ? 28 : 0
+  const effectiveRulesInnerX = spellRulesInner?.x ?? rulesInnerX + emblemRulesInset
   const effectiveRulesInnerY = spellRulesInner?.y ?? rulesInnerY
-  const effectiveRulesInnerW = spellRulesInner?.width ?? rulesInnerW
+  const effectiveRulesInnerW = spellRulesInner?.width ?? rulesInnerW - 2 * emblemRulesInset
   const effectiveRulesInnerH = spellRulesInner?.height ?? rulesInnerH
   const rulesClipY = supportsSpellTextBoxPanel
     ? effectiveRulesInnerY - SPELL_PRE_MODERN_RULES_TEXT_SHIFT_UP_PX
@@ -1154,7 +1157,7 @@ function TextIconsLayer() {
     : recipeRulesMinFont != null
       ? Math.max(RULES_MIN_FONT, recipeRulesMinFont)
       : RULES_MIN_FONT
-  const rulesSizeReferencePx = activeLayout.variant === 'emblem' ? 62 : recipeRulesSizePx ?? TYPO_RULES_PT_REF_PX
+  const rulesSizeReferencePx = activeLayout.variant === 'emblem' ? 73 : recipeRulesSizePx ?? TYPO_RULES_PT_REF_PX
 
   const rulesTargetStart = typographyPtToStagePx(rulesTypography.sizePt, rulesSizeReferencePx)
 

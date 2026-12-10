@@ -1,3 +1,4 @@
+import { DEFAULT_PANEL_BOX_HEX } from '../../../authority/boxColorUiAuthority'
 import { getTransformBadgeSeat, isTransformBadgeOnRight } from '../../../authority/pairedFaceRenderAuthority'
 import { memo, useMemo } from 'react'
 import { Layer, Shape } from 'react-konva'
@@ -165,7 +166,7 @@ function NamePlateLayer() {
   })
 
   const contractNamePlate = useMemo(() => {
-    if (!supportsModernDummyLayout && !supportsSagaClassChrome) return null
+    if (!supportsModernDummyLayout && !supportsSagaClassChrome && !supportsPlaneswalkerModernV2Layout) return null
     const inner = layoutRegionToStageRect(contractRegions.nameBar)
     return {
       x: inner.x - BEVEL_INSET,
@@ -173,7 +174,7 @@ function NamePlateLayer() {
       w: inner.width + 2 * BEVEL_INSET,
       h: inner.height + 2 * BEVEL_INSET,
     }
-  }, [supportsModernDummyLayout, supportsSagaClassChrome, contractRegions.nameBar])
+  }, [supportsModernDummyLayout, supportsSagaClassChrome, supportsPlaneswalkerModernV2Layout, contractRegions.nameBar])
 
   const modernV2ArtOuter = useMemo(() => {
     if (!supportsPlaneswalkerModernV2Layout) return null
@@ -341,17 +342,19 @@ function NamePlateLayer() {
         y={nameOuterY}
         sceneFunc={(ctx, _shape) => {
           const c = ctx as unknown as CanvasRenderingContext2D
+          const emblem = activeLayout.variant === 'emblem'
+          const defaultEmblemFill = emblem && effectiveNameBoxColor === DEFAULT_PANEL_BOX_HEX
           const inner = createBoxPanelInnerFillStyle(
             c,
             nameOuterW,
             nameOuterH,
-            effectiveNameBoxColor,
+            defaultEmblemFill ? '#302e36' : effectiveNameBoxColor,
             nameBoxGradientEnabled,
             nameBoxGradientDirection,
             nameBoxGradientSaturation,
             nameBoxGradientReversed,
             nameBoxBgImage,
-            panelFrostEnabled,
+            panelFrostEnabled && !defaultEmblemFill,
             panelFrostOpacity,
           )
           const drawBadgeCollar = () => {
@@ -387,11 +390,18 @@ function NamePlateLayer() {
             c.closePath()
             c.clip()
           }
-          drawBeveledFrameOnContext(c, nameOuterW, nameOuterH, plateBarRadius, inner, 'raised', outerStrokeColor, bevelColors, {
+          drawBeveledFrameOnContext(c, nameOuterW, nameOuterH, plateBarRadius, inner, 'raised', supportsPlaneswalkerModernV2Layout ? '#080808' : outerStrokeColor, bevelColors, {
             shape: effectiveNameBarShape,
             reversePlateSpan: nameReversePlateSpan,
-            fillOnly: supportsPlaneswalkerModernV2Layout,
+            outerStrokeWidthPx: supportsPlaneswalkerModernV2Layout ? 10 : undefined,
           })
+          if (emblem) {
+            c.beginPath()
+            c.roundRect(9, 8, nameOuterW - 18, nameOuterH - 16, 22)
+            c.strokeStyle = '#c7c4cc'
+            c.lineWidth = 7
+            c.stroke()
+          }
           if (traceBadgeCutout) {
             c.restore()
             c.beginPath()

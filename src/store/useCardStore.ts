@@ -2316,6 +2316,18 @@ colorBlendDirection: 'vertical',
                 reverseData = applyPlaneswalkerStructuredSync({ ...reverseData, ...reversePlaneswalker })
               }
               const reverseSaga = buildScryfallSagaClassExtras(reverse)
+              if (reverseImage && reverse.inferred_layout.family === 'planeswalker' &&
+                reverse.inferred_layout.variant === 'modern-v2') {
+                const bounds = getActiveLayoutArtRectFromState({ cardData: { layout: reverse.inferred_layout } })
+                const { width, height } = reverseImage
+                const placement = computeDefaultArtPlacement({ imageWidth: width, imageHeight: height, bounds })
+                const displayHeight = bounds.width * placement.artZoom * height / width
+                reverseData = {
+                  ...reverseData,
+                  ...placement,
+                  artOffsetY: Math.max(0, (displayHeight - bounds.height) / 2),
+                }
+              }
               reverseData = normalizeSnapshot({
                 ...reverseData,
                 ...reverseSaga,

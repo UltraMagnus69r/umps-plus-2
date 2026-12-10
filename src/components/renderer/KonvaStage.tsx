@@ -374,11 +374,11 @@ function KonvaStage({
                       ctx.fill()
                     }} /> : <Rect
                       {...translucentRulesRect}
-                      fill={emblem ? (rulesPanelTransparent ? 'transparent' : 'rgba(225,230,237,0.77)') : borderlessRulesBacking === 'dark' ? '#17151a' : '#f3eee0'}
-                      stroke={borderlessRulesBacking === 'dark' ? '#927a6c' : '#66564c'}
+                      fill={emblem ? (rulesPanelTransparent ? 'transparent' : '#d1d2df') : borderlessRulesBacking === 'dark' ? '#17151a' : '#f3eee0'}
+                      stroke={emblem ? '#443e50' : borderlessRulesBacking === 'dark' ? '#927a6c' : '#66564c'}
                       opacity={emblem ? 1 : borderlessRulesOpacity / 100}
-                      strokeWidth={4}
-                      cornerRadius={emblem ? [12, 12, 0, 0] : 8}
+                      strokeWidth={emblem ? 8 : 4}
+                      cornerRadius={emblem ? [20, 20, 32, 32] : 8}
                     />}
                   </Layer>
                 )}

@@ -79,11 +79,12 @@ function StartingLoyaltyOverlayLayer() {
       const outer = getPreModernTextBoxOuterRect()
       rulesBottom = outer.y + outer.height + BEVEL_INSET
     }
+    const commanderScale = capabilities.supportsPlaneswalkerModernV2Layout ? 1.35 : 1
     const baseScale =
       Math.min(
         slot.width / STARTING_LOYALTY_SHIELD_INTRINSIC.width,
         slot.height / STARTING_LOYALTY_SHIELD_INTRINSIC.height,
-      ) * STARTING_LOYALTY_SHIELD_DISPLAY_SCALE
+      ) * STARTING_LOYALTY_SHIELD_DISPLAY_SCALE * commanderScale
     const shieldW = STARTING_LOYALTY_SHIELD_INTRINSIC.width * baseScale
     const shieldH = STARTING_LOYALTY_SHIELD_INTRINSIC.height * baseScale
     const v2NudgeX = capabilities.supportsPlaneswalkerModernV2Layout ? PW_MODERN_V2_STARTING_LOYALTY_NUDGE_X_PX : 0
@@ -93,7 +94,7 @@ function StartingLoyaltyOverlayLayer() {
       rulesBottom +
       STARTING_LOYALTY_SHIELD_TOP_OFFSET_PX +
       STARTING_LOYALTY_SHIELD_OFFSET_Y_PX +
-      v2NudgeY
+      v2NudgeY - (shieldH - shieldH / commanderScale) / 2
     const fontSize = Math.min(
       typographyPtToStagePx(ptTypography.sizePt, TYPO_PT_BOX_REF_PX) * STARTING_LOYALTY_SHIELD_DISPLAY_SCALE,
       Math.max(16, shieldH * 0.44),

@@ -30,10 +30,10 @@ export const PW_MODERN_V2_RULES_EXTRA_WIDTH_LEFT_PX = 200
 export const PW_MODERN_V2_ABILITY_BADGE_SCALE = 1.15
 
 /** Outward bow depth on art top/bottom edges (stage px). */
-export const PW_MODERN_V2_ART_BOW_DEPTH_PX = 20
+export const PW_MODERN_V2_ART_BOW_DEPTH_PX = 34
 
 /** Outward bow depth on the rules text box bottom edge (stage px) — 2× art bow. */
-export const PW_MODERN_V2_RULES_BOX_BOTTOM_BOW_DEPTH_PX = PW_MODERN_V2_ART_BOW_DEPTH_PX * 2
+export const PW_MODERN_V2_RULES_BOX_BOTTOM_BOW_DEPTH_PX = 40
 
 /** Bottom corner radius on the bowed rules text box (stage px). */
 export const PW_MODERN_V2_RULES_BOX_BOTTOM_CORNER_RADIUS_PX = 40
@@ -42,12 +42,12 @@ export const PW_MODERN_V2_RULES_BOX_BOTTOM_CORNER_RADIUS_PX = 40
 export const PW_MODERN_V2_RULES_BOX_CORNER_RADIUS_PX = PW_MODERN_V2_RULES_BOX_BOTTOM_CORNER_RADIUS_PX
 
 /** Corner radius on the bowed art outer frame (stage px). */
-export const PW_MODERN_V2_ART_FRAME_CORNER_RADIUS_PX = 30
+export const PW_MODERN_V2_ART_FRAME_CORNER_RADIUS_PX = 49
 
 /** Extra width added to the art box (stage px); expands symmetrically from center. */
 export const PW_MODERN_V2_ART_EXTRA_WIDTH_PX = 20
 
-const PLANESWALKER_TYPE_LINE_LIFT_PX = 128
+const PLANESWALKER_TYPE_LINE_LIFT_PX = 76
 
 /** Name / type plate corner radius multiplier vs standard barRadius. */
 export const PW_MODERN_V2_PLATE_RADIUS_MULTIPLIER = 1.2
