@@ -11,7 +11,7 @@ import {
 
 export type PlaneswalkerAbility = {
   costSign: PlaneswalkerCostSign
-  costValue: number
+  costValue: number | 'X'
   text: string
 }
 
@@ -31,7 +31,9 @@ export function normalizePlaneswalkerAbility(raw: unknown): PlaneswalkerAbility 
     const costValue =
       costSign === '0'
         ? 0
-        : Math.max(0, Math.min(99, Math.round(Number(o.costValue) || 0)))
+        : String(o.costValue).toUpperCase() === 'X'
+          ? 'X'
+          : Math.max(0, Math.min(99, Math.round(Number(o.costValue) || 0)))
     return {
       costSign,
       costValue,
@@ -56,10 +58,10 @@ export function normalizePlaneswalkerAbilities(
   return out
 }
 
-export function formatAbilityCostLabel(sign: PlaneswalkerCostSign, value: number): string {
+export function formatAbilityCostLabel(sign: PlaneswalkerCostSign, value: number | 'X'): string {
   if (sign === '0') return '0'
   const glyph = sign === '-' ? '−' : sign
-  return `${glyph}${Math.max(0, Math.round(value) || 0)}`
+  return `${glyph}${value === 'X' ? value : Math.max(0, Math.round(value) || 0)}`
 }
 
 /** Rebuild hidden `cardText` from structured planeswalker fields (export / debug / legacy readers). */
@@ -84,22 +86,22 @@ export function rebuildPlaneswalkerCardText(input: {
 }
 
 const ABILITY_LINE_BRACKETED_RE =
-  /^\[(?<sign>\+|−|-|\u2212|0)(?<value>\d*)\]:\s*(?<text>.*)$/u
+  /^\[(?<sign>\+|−|-|\u2212|0)(?<value>\d+|[Xx])?\]:\s*(?<text>.*)$/u
 /** Scryfall bare oracle lines: `+1:`, `−4:`, `-9:`, `0:` (no brackets). */
 const ABILITY_LINE_BARE_RE =
-  /^(?<sign>\+|(?:\u2212|−|-))(?<value>\d*):\s*(?<text>.*)$/u
+  /^(?<sign>\+|(?:\u2212|−|-))(?<value>\d+|[Xx]):\s*(?<text>.*)$/u
 const ABILITY_LINE_BARE_ZERO_RE = /^0:\s*(?<text>.*)$/u
 
 function parseAbilityLine(trimmed: string): PlaneswalkerAbility | null {
   let sign: PlaneswalkerCostSign | null = null
-  let costValue = 0
+  let costValue: number | 'X' = 0
   let text = ''
 
   const bracketed = trimmed.match(ABILITY_LINE_BRACKETED_RE)
   if (bracketed?.groups) {
     const signRaw = bracketed.groups.sign
     sign = signRaw === '0' ? '0' : signRaw.startsWith('+') ? '+' : '-'
-    costValue = sign === '0' ? 0 : Math.max(0, parseInt(bracketed.groups.value || '0', 10) || 0)
+    costValue = sign === '0' ? 0 : bracketed.groups.value?.toUpperCase() === 'X' ? 'X' : Number(bracketed.groups.value || 0)
     text = String(bracketed.groups.text ?? '').trim()
   } else {
     const bareZero = trimmed.match(ABILITY_LINE_BARE_ZERO_RE)
@@ -111,7 +113,7 @@ function parseAbilityLine(trimmed: string): PlaneswalkerAbility | null {
       const bare = trimmed.match(ABILITY_LINE_BARE_RE)
       if (!bare?.groups) return null
       sign = bare.groups.sign.startsWith('+') ? '+' : '-'
-      costValue = Math.max(0, parseInt(bare.groups.value || '0', 10) || 0)
+      costValue = bare.groups.value?.toUpperCase() === 'X' ? 'X' : Number(bare.groups.value || 0)
       text = String(bare.groups.text ?? '').trim()
     }
   }

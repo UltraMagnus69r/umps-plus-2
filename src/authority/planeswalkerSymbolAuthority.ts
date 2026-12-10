@@ -161,11 +161,11 @@ function measureBadgeTextInk(label: string, fontSize: number): MeasuredBadgeText
  */
 export function layoutPlaneswalkerBadgeCostOnShield(
   costSign: PlaneswalkerCostSign,
-  costValue: number,
+  costValue: number | 'X',
   fontSize: number,
   badgeRect: { x: number; y: number; width: number; height: number },
 ): PlaneswalkerBadgeCostLayout {
-  const value = Math.max(0, Math.round(costValue) || 0)
+  const value = costValue === 'X' ? costValue : Math.max(0, Math.round(costValue) || 0)
   const digitText = costSign === '0' ? '0' : String(value)
   const digitInk = measureBadgeTextInk(digitText, fontSize)
   const verticalOffsetY = digitInk.offsetY

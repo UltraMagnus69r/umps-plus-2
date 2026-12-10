@@ -394,6 +394,9 @@ export interface CardData {
    * Flip preview still shows the default illustration back unless this is set later.
    */
   printBackImage?: string
+  colorIndicator: ColorIdentityPip[]
+  importedSecurityStamp?: string | null
+  importedBorderlessPlaneswalkerArt: boolean
   transformStyle: TransformStyle
   pairedFace?: {
     kind: PairedCardKind
@@ -710,7 +713,12 @@ function buildScryfallImportMappedUpdate(
   data: ScryfallCardFields,
   mapped: SystemCardDataUpdate,
 ): SystemCardDataUpdate {
-  const out = { ...mapped }
+  const out: SystemCardDataUpdate = {
+    manaCost: '', cardText: '', flavorText: '', artImage: '', colorIdentity: [],
+    battleDefense: '', watermarkPath: 'none',
+    set: '', collector_number: '', artist: '', language: 'EN', rarity: 'common',
+    ...mapped,
+  }
   const pwExtras = buildScryfallPlaneswalkerExtras(data)
   const isBattle = normalizeLayout(data.inferred_layout).family === 'battle'
   const hasBackFacePT =
@@ -1284,6 +1292,8 @@ export const defaultCardData: CardData = {
   referenceOffsetY: 0,
   clonedCardImage: '',
   printBackImage: undefined,
+  colorIndicator: [],
+  importedBorderlessPlaneswalkerArt: false,
   transformStyle: 'standard',
   secondaryNameTypography: defaultSecondaryNameTypography(),
   nameTypography: defaultNameTypography(),
@@ -1382,6 +1392,8 @@ function normalizeSnapshot(s: Snapshot, allowPair = true): Snapshot {
       selection: selectedTexture,
       opacity: textureOpacity,
     },
+    importedBorderlessPlaneswalkerArt: anyS?.importedBorderlessPlaneswalkerArt === true,
+    colorIndicator: normalizeColorIdentityPips(anyS?.colorIndicator ?? []),
     transformStyle: normalizeTransformStyle(anyS?.transformStyle),
     pairedFace: allowPair && isPairedCardKind(anyS?.pairedFace?.kind)
       && anyS.pairedFace.other && typeof anyS.pairedFace.other === 'object'
@@ -1960,6 +1972,7 @@ colorBlendDirection: 'vertical',
           }
           if (key === 'artImage') {
             next.artImage = String(value ?? '')
+            next.importedBorderlessPlaneswalkerArt = false
             next.artIntrinsicWidth = 0
             next.artIntrinsicHeight = 0
             next.artZoom = 1
@@ -2199,6 +2212,21 @@ colorBlendDirection: 'vertical',
               layout: normalizedLayout,
               // Fresh Custom Proxy wins over any prior full-card overlay.
               clonedCardImage: '',
+              pairedFace: undefined,
+              importedSecurityStamp: data.security_stamp,
+              importedBorderlessPlaneswalkerArt: normalizedLayout.family === 'planeswalker' && normalizedLayout.variant === 'borderless',
+              colorIndicator: normalizeColorIdentityPips(data.color_indicator ?? []),
+              transformStyle: pairedPrint?.kind === 'transform'
+                ? data.frame_effects.includes('sunmoondfc') ? 'day-night'
+                  : data.frame_effects.includes('originpwdfc') || data.frame_effects.includes('sparkdfc')
+                    ? 'mtg' : 'standard'
+                : 'standard',
+              setIconImage: '',
+              customWatermarkDataUrl: '',
+              preparedSpellName: '',
+              preparedSpellManaCost: '',
+              preparedSpellType: '',
+              preparedSpellText: '',
               // Battle defense badge uses the P/T overlay at Zendikar BR.
               ...(normalizedLayout.family === 'battle'
                 ? { showPowerToughness: true }
@@ -2207,8 +2235,8 @@ colorBlendDirection: 'vertical',
                   : null),
             }
 
-            if (data.adventure_spell) {
-              const spell = data.adventure_spell
+            if (data.inset_spell) {
+              const spell = data.inset_spell
               cardData = {
                 ...cardData,
                 preparedSpellName: spell.name,
@@ -2288,6 +2316,9 @@ colorBlendDirection: 'vertical',
               reverseData = normalizeSnapshot({
                 ...reverseData,
                 ...reverseSaga,
+                importedSecurityStamp: reverse.security_stamp,
+                colorIndicator: normalizeColorIdentityPips(reverse.color_indicator ?? []),
+                transformStyle: cardData.transformStyle,
                 artIntrinsicWidth: reverseImage?.img.naturalWidth ?? 0,
                 artIntrinsicHeight: reverseImage?.img.naturalHeight ?? 0,
               }, false)
@@ -2820,7 +2851,7 @@ colorBlendDirection: 'vertical',
             ...s.cardData,
             artIntrinsicWidth: dims.width,
             artIntrinsicHeight: dims.height,
-            artZoom: defaults.artZoom,
+            artZoom: now.cardData.importedBorderlessPlaneswalkerArt && now.cardData.layout.variant === 'borderless' ? 1 : defaults.artZoom,
             artOffsetX: clamped.artOffsetX,
             artOffsetY: clamped.artOffsetY,
             hasManualArtPlacement: false,

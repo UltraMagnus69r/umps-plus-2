@@ -46,49 +46,9 @@ export function getPreparedSpellColumnRect(): PreparedStageRect {
   return { x, y: full.y, width: full.x + full.width - x, height: full.height }
 }
 
-/** Mini-spell name + mana bar (top of right column). */
-export function getPreparedSpellNameBarRect(): PreparedStageRect {
-  const col = getPreparedSpellColumnRect()
-  return {
-    x: col.x,
-    y: col.y,
-    width: col.width,
-    height: Math.round(col.height * 0.18),
-  }
-}
-
-/** Mini-spell type bar (e.g. Sorcery). */
-export function getPreparedSpellTypeBarRect(): PreparedStageRect {
-  const col = getPreparedSpellColumnRect()
-  const nameH = Math.round(col.height * 0.18)
-  return {
-    x: col.x,
-    y: col.y + nameH,
-    width: col.width,
-    height: Math.round(col.height * 0.12),
-  }
-}
-
-/** Mini-spell effect text area. */
-export function getPreparedSpellTextRect(): PreparedStageRect {
-  const col = getPreparedSpellColumnRect()
-  const nameH = Math.round(col.height * 0.18)
-  const typeH = Math.round(col.height * 0.12)
-  const y = col.y + nameH + typeH
-  return {
-    x: col.x,
-    y,
-    width: col.width,
-    height: col.y + col.height - y,
-  }
-}
-
 export function layoutUsesPreparedChrome(layout: Partial<LayoutId> | null | undefined): boolean {
   return isPreparedLayout(layout)
 }
-
-export const PREPARED_DEFAULT_REMINDER =
-  "This creature enters prepared. (While it's prepared, you may cast a copy of its spell. Doing so unprepares it.)"
 
 export function normalizePreparedSpellName(value: unknown): string {
   return String(value ?? '').trim()

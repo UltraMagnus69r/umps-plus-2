@@ -1,7 +1,7 @@
 import { getTransformBadgeSeat, isTransformBadgeOnRight } from '../../../authority/pairedFaceRenderAuthority'
 import TransformBadge from './TransformBadge'
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Group, Image, Layer, Text, Ellipse, Rect, Shape } from 'react-konva'
+import { Group, Image, Layer, Text, Ellipse, Rect, Shape, Circle, Wedge } from 'react-konva'
 import Konva from 'konva'
 import { shallow } from 'zustand/shallow'
 import { getStandardLayoutGeometry, METADATA_FONT_SIZE, SPELL_PRE_MODERN_NAME_STRIP_PADDING_PX, SPELL_PRE_MODERN_RULES_TEXT_SHIFT_UP_PX, SPELL_PRE_MODERN_RULES_TOP_PADDING_PX, SPELL_PRE_MODERN_SET_SYMBOL_SCALE, SPELL_PRE_MODERN_TYPE_LINE_STRIP_PADDING_PX, STAGE_WIDTH, BEVEL_INSET } from '../../../authority/geometryAuthority'
@@ -145,6 +145,8 @@ function darkenHex(hex: string, amount: number): string {
  * Card name, mana cost, type line, rules text, flavor, P/T, set icon.
  */
 function TextIconsLayer() {
+  const importedSecurityStamp = useCardStore((s) => s.cardData.importedSecurityStamp)
+  const colorIndicator = useCardStore((s) => s.cardData.colorIndicator)
   const transformStyle = useCardStore((s) => s.cardData.transformStyle)
   const pairedFace = useCardStore((s) => s.cardData.pairedFace)
   const prototypeCost = useCardStore((s) => s.cardData.prototypeCost)
@@ -316,7 +318,9 @@ function TextIconsLayer() {
     (activeLayout.family === 'standard' || activeLayout.family === 'spell')
   const printedRarity = normalizeRarity(rarity)
   const supportsHologramSeal = activeCapabilities.supportsHologramSeal &&
-    (!useModernPrintText || printedRarity === 'rare' || printedRarity === 'mythic')
+    (activeCapabilities.supportsPreparedChrome && importedSecurityStamp
+      ? importedSecurityStamp === 'oval' || importedSecurityStamp === 'triangle'
+      : !(useModernPrintText || activeCapabilities.supportsPreparedChrome) || printedRarity === 'rare' || printedRarity === 'mythic')
   const supportsPreModernFooterLayout = activeCapabilities.supportsPreModernFooterLayout
   const supportsNamePlateBox = activeCapabilities.supportsNamePlateBox
   const supportsTypeLineBox = activeCapabilities.supportsTypeLineBox
@@ -427,10 +431,12 @@ function TextIconsLayer() {
   const hasCustomSetIcon = Boolean(String(setIconImage ?? '').trim())
   const hasScryfallSetSlot = !hasCustomSetIcon && Boolean(String(set ?? '').trim())
   const reserveTypeLineForSetSymbol = hasCustomSetIcon || hasScryfallSetSlot
+  const indicatorRadius = Math.max(4, typeInnerH * 0.19)
+  const indicatorGap = colorIndicator.length ? indicatorRadius * 2 + 10 : 0
   const typeLineMaxWidth = Math.max(
     TYPE_MIN_FONT * 3,
     (preModernFaceText ? artRect.width : typeInnerW) -
-      typeLineLeftPad * 2 -
+      typeLineLeftPad * 2 - indicatorGap -
       (reserveTypeLineForSetSymbol ? iconBoxS + setIconPad + typeLineIconGap : 0),
   )
 
@@ -1218,7 +1224,7 @@ function TextIconsLayer() {
   const flavorLayout = useMemo(() => {
     const raw = String(flavorText ?? '').trim()
     const empty = { lines: [], fontSize: targetFlavorFontSize, lineHeight: 1 }
-    if (!raw || !activeCapabilities.supportsFlavorText || activeCapabilities.printOnlyStaticFrame ||
+    if (!raw || activeCapabilities.supportsPreparedChrome || !activeCapabilities.supportsFlavorText || activeCapabilities.printOnlyStaticFrame ||
       (supportsPlaneswalkerAbilities && !showFlavorTextOnCard)) return empty
 
     const wrapLines = (fontSize: number) => {
@@ -1294,6 +1300,7 @@ function TextIconsLayer() {
     stationEnabled,
     flavorOverArt,
     activeCapabilities.printOnlyStaticFrame,
+    activeCapabilities.supportsPreparedChrome,
     activeCapabilities.supportsFlavorText,
     targetFlavorFontSize,
     normalizedRulesText,
@@ -1745,10 +1752,25 @@ function TextIconsLayer() {
         </Group>
       )}
 
+      {!suppressTypeLineTextRendering && colorIndicator.length > 0 && (
+        <Group
+          x={(preModernFaceText ? artRect.x : typeInnerX) + typeLineLeftPad + indicatorRadius}
+          y={typeInnerY + typeInnerH / 2}
+        >
+          {colorIndicator.map((color, index) => {
+            const fill = ({ W: '#f6edcb', U: '#0e68ab', B: '#191617', R: '#d03230', G: '#217345' } as Record<string, string>)[color]
+            return colorIndicator.length === 1
+              ? <Circle key={color} radius={indicatorRadius} fill={fill} />
+              : <Wedge key={color} radius={indicatorRadius} fill={fill}
+                  angle={360 / colorIndicator.length} rotation={index * 360 / colorIndicator.length - 90} />
+          })}
+          <Circle radius={indicatorRadius} stroke="#514d46" strokeWidth={2} />
+        </Group>
+      )}
       {!suppressTypeLineTextRendering && (
       <Text
         text={cardTypeLine}
-        x={preModernFaceText ? artRect.x + typeLineLeftPad : typeInnerX + typeLineLeftPad}
+        x={(preModernFaceText ? artRect.x : typeInnerX) + typeLineLeftPad + indicatorGap}
         y={floorToHalfPx(
           supportsPreModernFaceLayout
             ? spellPreModernTypeTextY
@@ -2336,7 +2358,8 @@ function TextIconsLayer() {
       {/* Module 3.7 – Authenticity & Security Mark */}
       {showHologram && supportsHologramSeal && !classicLandPanel &&
         (() => {
-          const baseColor = useModernPrintText ? '#c9c7bf' : RARITY_COLORS[printedRarity] ?? '#FFFFFF'
+          const baseColor = useModernPrintText || importedSecurityStamp === 'oval' || activeCapabilities.supportsPreparedChrome
+            ? '#c9c7bf' : RARITY_COLORS[printedRarity] ?? '#FFFFFF'
           const battleHolo = battleLayout ? getBattleHologramRect() : null
           const centerX = battleHolo
             ? battleHolo.x + battleHolo.width / 2
@@ -2367,6 +2390,18 @@ function TextIconsLayer() {
             const b = Math.round(parseInt(hex.slice(4, 6), 16) * 0.8)
             return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`
           })()
+
+          if (activeCapabilities.supportsPreparedChrome && importedSecurityStamp === 'triangle') {
+            return <Shape x={centerX} y={centerY} fill={highlightColor} stroke="#262321" strokeWidth={5}
+              sceneFunc={(ctx, shape) => {
+                ctx.beginPath()
+                ctx.moveTo(-outerRadiusX, -outerRadiusY / 2)
+                ctx.lineTo(outerRadiusX, -outerRadiusY / 2)
+                ctx.lineTo(0, outerRadiusY)
+                ctx.closePath()
+                ctx.fillStrokeShape(shape)
+              }} />
+          }
 
           return (
             <Group listening={false}>

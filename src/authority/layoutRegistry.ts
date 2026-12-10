@@ -526,7 +526,7 @@ function buildPlayAidContract(
   const art = layoutRegionToStageRect(base.regions.art)
   const rules = layoutRegionToStageRect(base.regions.rulesText)
   const fullArt = variant === 'token-textless'
-  const short = variant === 'token-short'
+  const short = variant === 'token-short' || variant === 'emblem'
   const helper = variant === 'helper-card'
   const addedArtHeight = fullArt ? rules.height - 115 : short ? Math.round(rules.height * 0.48) : 0
   return normalizeLayoutContract({
@@ -542,7 +542,7 @@ function buildPlayAidContract(
     },
     capabilities: {
       ...base.capabilities,
-      supportsPowerToughnessBox: variant === 'token' || fullArt || short,
+      supportsPowerToughnessBox: variant === 'token' || fullArt || variant === 'token-short',
       supportsHologramSeal: false,
       supportsFlavorText: !fullArt && !helper,
       supportsTypeLineBox: !helper,
@@ -699,11 +699,17 @@ function buildPlaneswalkerModernV2Contract(): LayoutContract {
 /** Planeswalker / Borderless — Modern chrome with full-bleed art; starting loyalty + ability rows. */
 function buildPlaneswalkerBorderlessContract(): LayoutContract {
   const modern = buildPlaneswalkerModernContract()
+  const stage = buildPlaneswalkerModernV2StageRects()
+  const rules = layoutRegionToStageRect(modern.regions.rulesText)
   return normalizeLayoutContract({
     ...modern,
     id: { family: 'planeswalker', variant: 'borderless' },
     regions: {
       ...modern.regions,
+      typeLine: pxRectToNormalizedRect(stage.typeLine),
+      rulesText: pxRectToNormalizedRect({ ...rules, y: stage.rulesText.y,
+        height: rules.y + rules.height - stage.rulesText.y }),
+
       art: pxRectToNormalizedRect({
         x: 0,
         y: 0,
@@ -714,6 +720,7 @@ function buildPlaneswalkerBorderlessContract(): LayoutContract {
     capabilities: {
       ...modern.capabilities,
       supportsEdgeToBleedArt: true,
+      supportsPreModernTextBoxFrame: false,
     },
     bleedBehavior: 'edge-to-bleed',
   })

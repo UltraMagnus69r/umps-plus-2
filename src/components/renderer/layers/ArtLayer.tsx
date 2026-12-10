@@ -1,11 +1,14 @@
-import { memo, useCallback, useEffect, useRef } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef } from 'react'
 import { Group, Image, Layer, Rect } from 'react-konva'
 import type Konva from 'konva'
 import { shallow } from 'zustand/shallow'
+import { BLEED_PX } from '../../../authority/geometryAuthority'
 import { clampArtPlacementOffsets } from '../../../authority/artPlacementAuthority'
 import {
   getActiveLayoutCapabilitiesFromState,
   getActiveLayoutArtRectFromState,
+  getActiveLayoutRegionsFromState,
+  layoutRegionToStageRect,
 } from '../../../authority/layoutRegistry'
 import { getPlaneswalkerModernV2ArtInnerRect } from '../../../authority/planeswalkerModernV2LayoutAuthority'
 import { useKonvaPublicImage } from '../../../hooks/useKonvaPublicImage'
@@ -44,6 +47,7 @@ function ArtLayer() {
     currentLayout,
     activeLayout,
     artImage,
+    importedBorderlessPlaneswalkerArt,
     artZoom,
     artOffsetX,
     artOffsetY,
@@ -52,6 +56,7 @@ function ArtLayer() {
       currentLayout: s.currentLayout,
       activeLayout: (s.creatorLayoutPreview ?? s.cardData.layout) as LayoutId,
       artImage: s.cardData.artImage,
+      importedBorderlessPlaneswalkerArt: s.cardData.importedBorderlessPlaneswalkerArt,
       artZoom: s.cardData.artZoom,
       artOffsetX: s.cardData.artOffsetX,
       artOffsetY: s.cardData.artOffsetY,
@@ -64,18 +69,47 @@ function ArtLayer() {
   })
   const modernV2Layout = capabilities.supportsPlaneswalkerModernV2Layout
   const battleLayout = isBattleLayout(activeLayout)
+  const frame = { currentLayout, cardData: { layout: activeLayout } }
   const artR = modernV2Layout
     ? getPlaneswalkerModernV2ArtInnerRect()
-    : getActiveLayoutArtRectFromState({
-        currentLayout,
-        cardData: { layout: activeLayout },
-      })
-  const artInnerX = artR.x
-  const artInnerY = artR.y
-  const artInnerW = artR.width
-  const artInnerH = artR.height
-
+    : getActiveLayoutArtRectFromState(frame)
+  const seatImportedArt = importedBorderlessPlaneswalkerArt &&
+    activeLayout.family === 'planeswalker' && activeLayout.variant === 'borderless'
   const artImg = useKonvaPublicImage(artImage)
+  const available = seatImportedArt ? getActiveLayoutRegionsFromState(frame) : null
+  const nameBar = available && layoutRegionToStageRect(available.nameBar)
+  const typeY = available ? layoutRegionToStageRect(available.typeLine).y : 0
+  const top = nameBar ? nameBar.y + nameBar.height : artR.y
+  const artworkWidth = seatImportedArt && artImg
+    ? Math.min(artR.width - BLEED_PX * 2, Math.max(1, typeY - top) * artImg.width / artImg.height)
+    : artR.width
+  const artInnerX = artR.x + (artR.width - artworkWidth) / 2
+  const artInnerW = artworkWidth
+  const artInnerH = seatImportedArt && artImg ? artworkWidth * artImg.height / artImg.width : artR.height
+  const artInnerY = seatImportedArt && artImg ? typeY - artInnerH : artR.y
+  const artEdgeColors = useMemo(() => {
+    const fallback = ['#b6c3d0', '#9ba8b7']
+    if (!seatImportedArt || !artImg) return fallback
+    const tile = document.createElement('canvas')
+    tile.width = 16
+    tile.height = 2
+    const ctx = tile.getContext('2d')
+    if (!ctx) return fallback
+    try {
+      const edge = (y: number) => {
+        ctx.drawImage(artImg, 0, y, artImg.width, 1, 0, 0, 16, 1)
+        const rgba = ctx.getImageData(0, 0, 16, 1).data
+        const corners = [0, 1, 2, 13, 14, 15]
+        const rgb = [0, 1, 2].map((channel) => Math.round(
+          corners.reduce((sum, column) => sum + rgba[column * 4 + channel], 0) / corners.length,
+        ))
+        return `rgb(${rgb.join(',')})`
+      }
+      return [edge(0), edge(artImg.height - 1)]
+    } catch {
+      return fallback
+    }
+  }, [seatImportedArt, artImg])
   const layerRef = useRef<Konva.Layer>(null)
   const artNodeRef = useRef<Konva.Image | null>(null)
   const artDragRef = useRef<ArtDragSession | null>(null)
@@ -261,6 +295,14 @@ function ArtLayer() {
           shadowOpacity={0.8}
         />
       ) : null}
+      {seatImportedArt && artImg && (
+        <Rect
+          x={artR.x} y={artR.y} width={artR.width} height={artR.height} listening={false}
+          fillLinearGradientStartPoint={{ x: 0, y: 0 }}
+          fillLinearGradientEndPoint={{ x: 0, y: artR.height }}
+          fillLinearGradientColorStops={[0, artEdgeColors[0], 0.55, artEdgeColors[1], 1, '#333841']}
+        />
+      )}
       {artImg && (
         <Group
           {...(modernV2Layout

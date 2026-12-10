@@ -130,6 +130,7 @@ export function inferScryfallLayoutId(hints: ScryfallLayoutHints): LayoutId {
   const typeLine = hints.type_line
   const scryLayout = hints.layout
   const treatment = inferScryfallPrintTreatmentVariant(hints)
+  if (scryLayout === 'prepare' || scryLayout === 'prepared') return { family: 'prepared', variant: 'modern' }
   if (scryLayout === 'adventure') return { family: 'prepared', variant: 'adventure' }
 
   // Battle (Siege) — layout `battle`, or DFC (`transform` / modal) with Battle on a face.
@@ -146,7 +147,7 @@ export function inferScryfallLayoutId(hints: ScryfallLayoutHints): LayoutId {
   if (scryfallTypeLineIsPlaneswalker(typeLine)) {
     return {
       family: 'planeswalker',
-      variant: withCompatibleTreatment('planeswalker', 'modern', treatment),
+      variant: treatment === 'modern' ? 'modern-v2' : withCompatibleTreatment('planeswalker', 'modern', treatment),
     }
   }
 

@@ -47,14 +47,11 @@ export function shouldShowRulesTextAndFlavorBlock(input: ProgressiveDisclosureSi
   if (input.layoutFamily === 'battle') {
     return true
   }
+  if (input.capabilities.supportsPreparedChrome) return true
   if (input.capabilities.suppressRulesTextRendering) return false
   if (input.capabilities.supportsPlaneswalkerAbilities) return false
   /** Spell Saga/Class use structured stage editors instead of one rules blob. */
   if (input.capabilities.supportsSagaClassChrome && input.layoutFamily === 'spell') return false
-  /** Prepared still edits left-side rules via cardText; flavor is off. */
-  if (input.capabilities.supportsPreparedChrome) {
-    return shouldShowExpandedCoreCardInputs(input.capabilities)
-  }
   return (
     shouldShowExpandedCoreCardInputs(input.capabilities) &&
     !input.capabilities.supportsLandSecondaryArtInRulesRegion

@@ -114,15 +114,15 @@ function PlaneswalkerCoreInputs({
               </FieldRow>
               <FieldRow label="Cost" layout="stacked">
                 <input
-                  type="number"
-                  min={0}
-                  max={99}
+                  type="text"
+                  maxLength={2}
                   value={row.costSign === '0' ? 0 : row.costValue}
                   disabled={row.costSign === '0'}
                   onChange={(e) => {
-                    patchAbility(index, {
-                      costValue: Math.max(0, Math.min(99, Number(e.target.value) || 0)),
-                    })
+                    const value = e.target.value.toUpperCase()
+                    if (/^(X|\d{0,2})$/.test(value)) {
+                      patchAbility(index, { costValue: value === 'X' ? value : Number(value) })
+                    }
                   }}
                   onBlur={commitState}
                   className={INPUT_CLASS}

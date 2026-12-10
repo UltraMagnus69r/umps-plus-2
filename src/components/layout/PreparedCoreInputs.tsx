@@ -1,6 +1,7 @@
 import { memo } from 'react'
 import type { CardData } from '../../store/useCardStore'
 import FieldRow from '../ui/FieldRow'
+import { normalizeStoreManaCost } from '../../utils/manaCanonical'
 
 const INPUT_CLASS =
   'w-full h-10 rounded-xl border border-neutral-200 bg-white px-3 ui-text-control outline-none ui-focus-ring-control dark:border-[var(--sb-border)] dark:bg-[var(--sb-surface-soft)]'
@@ -30,7 +31,7 @@ function PreparedCoreInputs({
   return (
     <div className="space-y-3 py-1">
       <div className="text-[11px] font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
-        {adventure ? 'Adventure spell' : 'Spell ability'}
+        {adventure ? 'Adventure spell' : 'Prepared spell'}
       </div>
       <FieldRow label="Spell name" layout="stacked">
         <input
@@ -47,7 +48,10 @@ function PreparedCoreInputs({
           <input
             value={preparedSpellManaCost}
             onChange={(e) => setField('preparedSpellManaCost', e.target.value)}
-            onBlur={commitState}
+            onBlur={() => {
+              setField('preparedSpellManaCost', normalizeStoreManaCost(preparedSpellManaCost))
+              commitState()
+            }}
             className={INPUT_CLASS}
             placeholder="e.g., {B}"
             aria-label={adventure ? 'Adventure spell mana cost' : 'Prepared spell mana cost'}

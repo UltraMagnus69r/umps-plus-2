@@ -193,6 +193,7 @@ function FrameLayer() {
     cardData: { layout: activeLayout },
   })
   const useContractArtChrome = supportsModernDummyLayout || supportsPreModernFaceLayout || supportsSagaClassChrome
+  const planeswalkerBorderless = activeLayout.family === 'planeswalker' && activeLayout.variant === 'borderless'
   const borderlessLike = isBorderlessArtTreatmentLayout(activeLayout)
   const staticPngFrame = isStaticPngFrameLayout(activeLayout)
   /** Space Gothic: full-card art under chrome — no inset grey Modern art window. */
@@ -225,9 +226,11 @@ function FrameLayer() {
   )
 
   const contractTypePlate = useMemo(() => {
-    if (!supportsModernDummyLayout && !supportsSagaClassChrome) return null
+    if (!supportsModernDummyLayout && !supportsSagaClassChrome &&
+      !supportsPlaneswalkerModernV2Layout && !planeswalkerBorderless) return null
     return plateOuterFromInner(layoutRegionToStageRect(contractRegions.typeLine))
-  }, [supportsModernDummyLayout, supportsSagaClassChrome, contractRegions.typeLine, plateOuterFromInner])
+  }, [supportsModernDummyLayout, supportsSagaClassChrome, supportsPlaneswalkerModernV2Layout,
+    planeswalkerBorderless, contractRegions.typeLine, plateOuterFromInner])
 
   const contractArtFrame = useMemo(() => {
     if (!useContractArtChrome) return null
@@ -248,9 +251,9 @@ function FrameLayer() {
   }, [supportsPlaneswalkerModernV2Layout])
 
   const artFrameX = modernV2ArtOuter?.x ?? contractArtFrame?.x ?? artX
-  const artFrameY = contractArtFrame?.y ?? artYEff
+  const artFrameY = modernV2ArtOuter?.y ?? contractArtFrame?.y ?? artYEff
   const artFrameW = modernV2ArtOuter?.width ?? contractArtFrame?.width ?? artW
-  const artFrameH = contractArtFrame?.height ?? artH
+  const artFrameH = modernV2ArtOuter?.height ?? contractArtFrame?.height ?? artH
   const artFrameOuterStrokePx =
     supportsPreModernFaceLayout || supportsModernDummyLayout || supportsSagaClassChrome
       ? FRAME_BOX_OUTER_STROKE_PX * 2
@@ -339,9 +342,9 @@ function FrameLayer() {
 
   /** Saga Creature (and any saga-chrome layout with a rules frame) seats from the contract. */
   const contractRulesBox = useMemo(() => {
-    if (!supportsRulesTextBoxFrame || !supportsSagaClassChrome) return null
+    if (!supportsRulesTextBoxFrame || !(supportsSagaClassChrome || planeswalkerBorderless)) return null
     return layoutRegionToStageRect(contractRegions.rulesText)
-  }, [supportsRulesTextBoxFrame, supportsSagaClassChrome, contractRegions.rulesText])
+  }, [supportsRulesTextBoxFrame, supportsSagaClassChrome, planeswalkerBorderless, contractRegions.rulesText])
 
   const rulesBoxX = contractRulesBox?.x ?? rulesX
   const rulesBoxY = contractRulesBox?.y ?? rulesYEff

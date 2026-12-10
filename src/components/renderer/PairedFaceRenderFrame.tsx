@@ -5,6 +5,7 @@ import { generateHighResExport } from '../../services/exportService'
 import type { PairedFaceRenderInput } from '../../services/pairedFaceExportService'
 import { useCardStore } from '../../store/useCardStore'
 import { loadSharedImage } from '../../utils/sharedImageLoadCache'
+import { loadExpansionSymbol, setSymbolFillFromRarity } from '../../utils/setSymbolSvg'
 import KonvaStage from './KonvaStage'
 
 export function installPairedFaceRenderer(host: HTMLElement) {
@@ -19,7 +20,7 @@ export function installPairedFaceRenderer(host: HTMLElement) {
         card.flavorTypography.fontKey, card.secondaryNameTypography.fontKey,
       ]),
       card.artImage ? loadSharedImage(card.artImage) : undefined,
-      card.setIconImage ? loadSharedImage(card.setIconImage) : undefined,
+      card.setIconImage ? loadSharedImage(card.setIconImage) : loadExpansionSymbol(card.set, setSymbolFillFromRarity(card.rarity)),
     ])
     flushSync(() => {
       useCardStore.getState().hydrateFromDesign(design)

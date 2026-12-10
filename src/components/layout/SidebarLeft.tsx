@@ -313,6 +313,7 @@ export default function SidebarLeft({ inspectorSegment, flowStepId = null, creat
   const secondaryNamePlate = useCardStore((s) => s.cardData.secondaryNamePlate)
   const secondaryNameLightText = useCardStore((s) => s.cardData.secondaryNameLightText)
   const typeLine = useCardStore((s) => s.cardData.typeLine)
+  const colorIndicator = useCardStore((s) => s.cardData.colorIndicator)
   const manaCost = useCardStore((s) => s.cardData.manaCost)
   const cardText = useCardStore((s) => s.cardData.cardText)
   const flavorText = useCardStore((s) => s.cardData.flavorText)
@@ -1033,6 +1034,29 @@ export default function SidebarLeft({ inspectorSegment, flowStepId = null, creat
                 </div>
               </FieldRow>
 
+              <fieldset className="space-y-2 py-2">
+                <legend className={LABEL_CLASS}>Color indicator</legend>
+                <div className="flex flex-wrap gap-2">
+                  {(['W', 'U', 'B', 'R', 'G'] as const).map((color) => (
+                    <button
+                      type="button"
+                      key={color}
+                      className={INPUT_CLASS + ' !w-10 !px-0'}
+                      aria-label={`Color indicator ${color}`}
+                      aria-pressed={colorIndicator.includes(color)}
+                      onClick={() => {
+                        setField('colorIndicator', colorIndicator.includes(color)
+                          ? colorIndicator.filter((entry) => entry !== color)
+                          : [...colorIndicator, color])
+                        commitState()
+                      }}
+                    >
+                      {colorIndicator.includes(color) ? '✓' : ''}{color}
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
+
               <div className="space-y-2 pt-2">
                 <div className={LABEL_CLASS}>Expansion Symbol Upload</div>
                 <input
@@ -1353,7 +1377,7 @@ export default function SidebarLeft({ inspectorSegment, flowStepId = null, creat
                   <div className="flex flex-wrap items-center gap-2">
                     <label className={LABEL_CLASS}>
                       {shouldShowPreparedCoreInputs(pdInput)
-                        ? 'Prepared rules'
+                        ? 'Main card rules'
                         : shouldShowBattleDefenseControls(pdInput)
                           ? 'Battle rules'
                           : 'Rules Text'}
@@ -1363,6 +1387,7 @@ export default function SidebarLeft({ inspectorSegment, flowStepId = null, creat
                   <div className="min-w-0 space-y-2">
                     <textarea
                       {...rulesField}
+                      aria-label={shouldShowPreparedCoreInputs(pdInput) ? 'Main card rules' : 'Rules text'}
                       ref={(node) => {
                         rulesTextRef.current = node
                         rulesField.ref.current = node

@@ -1,280 +1,161 @@
-/**
- * Prepared Creatures — split rules box: left prepared rules + right nested mini-spell.
- */
-import Konva from 'konva'
-import { memo, useEffect, useMemo, useState } from 'react'
-import { Image, Layer, Shape, Text } from 'react-konva'
+import { memo, useMemo } from 'react'
+import { Group, Image, Layer, Rect, Text } from 'react-konva'
 import { shallow } from 'zustand/shallow'
 import {
   getPreparedLeftRulesRect,
   getPreparedSpellColumnRect,
-  getPreparedSpellNameBarRect,
-  getPreparedSpellTextRect,
-  getPreparedSpellTypeBarRect,
-  layoutUsesPreparedChrome,
-  PREPARED_DEFAULT_REMINDER,
+  type PreparedStageRect,
 } from '../../../authority/preparedLayoutAuthority'
-import { getActiveLayoutCapabilitiesFromState } from '../../../authority/layoutRegistry'
-import type { LayoutId } from '../../../authority/layoutTaxonomy'
-import { getSymbolDataUrl } from '../../../authority/symbolAuthority'
+import {
+  resolveTypographyFontFace,
+  typographyPtToStagePx,
+  TYPO_FLAVOR_PT_REF_PX,
+  TYPO_RULES_PT_REF_PX,
+} from '../../../authority/typographyAuthority'
+import { useEffectiveTypographyFontKey } from '../../../hooks/useEffectiveTypographyFontKey'
+import { useKonvaPublicImage } from '../../../hooks/useKonvaPublicImage'
 import { useCardStore } from '../../../store/useCardStore'
+import { fitRichTextItemsInBand, fitSingleLineFontSize, measureTextWidth, resolveChunks } from './textIconsShared'
 
-const BODY_FONT = 'Plantin, Georgia, serif'
+const PAD = 14
+const HEADING_FONT = 'Beleren, Georgia, serif'
+const BODY_INK = '#1a1612'
 
-function fitText(text: string, width: number, height: number, preferredSize: number) {
-  const measure = new Konva.Text({ text, width, fontFamily: BODY_FONT, wrap: 'word' })
-  let fontSize = preferredSize
-  for (; fontSize >= 15; fontSize--) {
-    measure.fontSize(fontSize)
-    if (measure.height() <= height) break
-  }
-  measure.destroy()
-  return Math.max(fontSize, 15)
+function PanelSymbol({ src, x, y, size }: { src: string; x: number; y: number; size: number }) {
+  const image = useKonvaPublicImage(src)
+  return image ? <Image image={image} x={x} y={y} width={size} height={size} /> : null
+}
+
+type Measure = (text: string, family: string, style: string, size: number) => number
+
+function fitPanelCopy(text: string, rect: PreparedStageRect, measure: Measure,
+  family: string, style: string, size: number, reminder: boolean) {
+  const chunks = reminder
+    ? text.split(/(\([^()]+\))/g).flatMap((part) => resolveChunks(part).map((chunk) =>
+        chunk.kind === 'text' && part.startsWith('(') && part.endsWith(')')
+          ? { ...chunk, italic: true }
+          : chunk))
+    : resolveChunks(text)
+  return fitRichTextItemsInBand({
+    chunks,
+    originX: rect.x,
+    originY: rect.y,
+    maxWidth: rect.width,
+    maxHeight: rect.height,
+    maxFontSize: size,
+    minFontSize: 14,
+    fontFamily: family,
+    fontStyle: style,
+    measure,
+    lineHeightRatio: 1.14,
+  })
+}
+
+function PanelCopy({ fit, rect, family, style, ink }: {
+  fit: ReturnType<typeof fitPanelCopy>
+  rect: PreparedStageRect
+  family: string
+  style: string
+  ink: string
+}) {
+  return (
+    <Group clipX={rect.x} clipY={rect.y} clipWidth={rect.width} clipHeight={rect.height}>
+      {fit.items.map((item, index) => item.kind === 'icon'
+        ? <PanelSymbol key={index} src={item.dataUrl} x={item.x} y={item.y} size={item.size} />
+        : <Text key={index} text={item.text} x={item.x} y={item.y} fontFamily={family}
+            fontSize={fit.fontSize} fontStyle={item.fontStyle ?? style} fill={ink} />)}
+    </Group>
+  )
 }
 
 function PreparedChromeLayer() {
-  const {
-    currentLayout,
-    activeLayout,
-    cardText,
-    preparedSpellName,
-    preparedSpellManaCost,
-    preparedSpellType,
-    preparedSpellText,
-  } = useCardStore(
-    (s) => ({
-      currentLayout: s.currentLayout,
-      activeLayout: (s.creatorLayoutPreview ?? s.cardData.layout) as LayoutId,
+  const { adventure, cardText, flavorText, rules, flavor, spellName, spellCost, spellType, spellText } =
+    useCardStore((s) => ({
+      adventure: (s.creatorLayoutPreview ?? s.cardData.layout).variant === 'adventure',
       cardText: s.cardData.cardText,
-      preparedSpellName: s.cardData.preparedSpellName,
-      preparedSpellManaCost: s.cardData.preparedSpellManaCost,
-      preparedSpellType: s.cardData.preparedSpellType,
-      preparedSpellText: s.cardData.preparedSpellText,
-    }),
-    shallow,
-  )
+      flavorText: s.cardData.flavorText,
+      rules: s.cardData.rulesTypography,
+      flavor: s.cardData.flavorTypography,
+      spellName: s.cardData.preparedSpellName,
+      spellCost: s.cardData.preparedSpellManaCost,
+      spellType: s.cardData.preparedSpellType,
+      spellText: s.cardData.preparedSpellText,
+    }), shallow)
+  const rulesKey = useEffectiveTypographyFontKey('rulesTypography', rules.fontKey)
+  const flavorKey = useEffectiveTypographyFontKey('flavorTypography', flavor.fontKey)
+  const rulesFace = resolveTypographyFontFace(rulesKey, rules.weight)
+  const flavorFace = resolveTypographyFontFace(flavorKey, flavor.weight)
+  const ctx = useMemo(() => document.createElement('canvas').getContext('2d'), [])
+  const measure = (text: string, family: string, style: string, size: number) =>
+    measureTextWidth(ctx, text, family, style, size)
 
-  const caps = getActiveLayoutCapabilitiesFromState({
-    currentLayout,
-    cardData: { layout: activeLayout },
-  })
-  const enabled = caps.supportsPreparedChrome === true && layoutUsesPreparedChrome(activeLayout)
-
-  const adventure = activeLayout.variant === 'adventure'
   const left = getPreparedLeftRulesRect()
   const right = getPreparedSpellColumnRect()
-  const creatureRect = adventure ? right : left
-  const spellColumn = adventure ? left : right
-  const positionSpell = <T extends { x: number; width: number },>(rect: T): T =>
-    ({ ...rect, x: spellColumn.x, width: spellColumn.width })
-  const nameBar = positionSpell(getPreparedSpellNameBarRect())
-  const typeBar = positionSpell(getPreparedSpellTypeBarRect())
-  const spellTextR = positionSpell(getPreparedSpellTextRect())
+  const main = adventure ? right : left
+  const spell = adventure ? left : { ...right, y: right.y + 5, height: right.height - 47 }
+  const nameHeight = Math.round(spell.height * 0.17)
+  const typeHeight = Math.round(spell.height * 0.12)
+  const spellBodyY = spell.y + nameHeight + typeHeight
+  const baseRulesSize = typographyPtToStagePx(rules.sizePt, TYPO_RULES_PT_REF_PX)
+  const rulesSize = Math.min(58, baseRulesSize)
+  const flavorSize = Math.min(43, typographyPtToStagePx(flavor.sizePt, TYPO_FLAVOR_PT_REF_PX))
+  const flavorHeight = flavorText.trim() ? Math.min(main.height * 0.34, Math.ceil(flavorSize * 2.7)) : 0
+  const mainBody = { x: main.x + PAD, y: main.y + PAD, width: main.width - PAD * 2,
+    height: main.height - PAD * 2 - flavorHeight - (adventure ? 15 : 0) }
+  const insetBody = { x: spell.x + PAD, y: spellBodyY + PAD, width: spell.width - PAD * 2,
+    height: spell.y + spell.height - spellBodyY - PAD * 2 }
+  const cost = resolveChunks(spellCost)
+  const manaSize = Math.min(nameHeight * 0.65, spell.width * 0.43 / Math.max(1, cost.length))
+  const nameWidth = spell.width - PAD * 2 - (spellCost.trim() ? manaSize * cost.length + 8 : 0)
+  const rulesInk = rules.colorManual ? rules.color : BODY_INK
+  const heading = spellName.trim()
+  const headingSize = fitSingleLineFontSize(ctx, heading, HEADING_FONT, 'bold', nameHeight * 0.55, 15, nameWidth)
+  const typeSize = fitSingleLineFontSize(ctx, spellType, HEADING_FONT, 'bold', typeHeight * 0.64, 13, spell.width - PAD * 2)
+  const flavorStyle = flavorFace.fontStyle.includes('italic') ? flavorFace.fontStyle
+    : flavorFace.fontStyle === 'bold' ? 'italic bold' : 'italic'
 
-  const preparedBody = String(cardText ?? '').trim() || (adventure ? '' : PREPARED_DEFAULT_REMINDER)
-  const spellName = String(preparedSpellName ?? '').trim() || (adventure ? 'Adventure' : 'Spell Ability')
-  const spellMana = String(preparedSpellManaCost ?? '').trim()
-  const spellType = String(preparedSpellType ?? '').trim() || (adventure ? 'Sorcery — Adventure' : 'Sorcery')
-  const spellBody = String(preparedSpellText ?? '').trim()
-
-  const manaTokens = useMemo(() => adventure
-    ? Array.from(spellMana.matchAll(/\{([^}]+)\}/g), (match) => match[1].toLowerCase().replaceAll('/', ''))
-    : [], [adventure, spellMana])
-  const [manaImages, setManaImages] = useState<HTMLImageElement[]>([])
-  useEffect(() => {
-    let active = true
-    setManaImages([])
-    Promise.all(manaTokens.map(async (token) => {
-      const url = getSymbolDataUrl(token)
-      if (!url) return null
-      const image = new window.Image()
-      image.src = url
-      try {
-        await image.decode()
-        return image
-      } catch {
-        return null
-      }
-    })).then((images) => {
-      if (active && images.every((image): image is HTMLImageElement => image !== null)) setManaImages(images)
-    })
-    return () => { active = false }
-  }, [manaTokens])
-
-  if (!enabled) return null
-
-  const pad = 14
-  const barPadX = 12
-  const manaSize = manaImages.length > 0
-    ? Math.min(nameBar.height * 0.58, nameBar.width * 0.46 / manaImages.length)
-    : 0
-  const nameWidth = adventure
-    ? nameBar.width - barPadX * 2 - (manaSize * manaImages.length || (spellMana ? nameBar.width * 0.3 : 0))
-    : nameBar.width * 0.62 - barPadX
+  const mainFit = fitPanelCopy(cardText, mainBody, measure, rulesFace.fontStack, rulesFace.fontStyle, rulesSize, true)
+  const inkBottom = mainFit.items.reduce((bottom, item) =>
+    Math.max(bottom, item.y + (item.kind === 'icon' ? item.size : mainFit.fontSize)), mainBody.y)
+  const flavorY = inkBottom + (cardText.trim() ? Math.round(flavorSize * 0.42) : 0)
+  const flavorBody = { ...mainBody, y: flavorY,
+    height: Math.max(1, mainBody.y + mainBody.height + flavorHeight - flavorY) }
+  const flavorFit = fitPanelCopy(flavorText, flavorBody, measure, flavorFace.fontStack, flavorStyle, flavorSize, false)
+  const spellFit = fitPanelCopy(spellText, insetBody, measure, rulesFace.fontStack, rulesFace.fontStyle, rulesSize, true)
 
   return (
     <Layer listening={false}>
-      {/* Left prepared parchment */}
-      <Shape
-        listening={false}
-        sceneFunc={(ctx) => {
-          const c = ctx as unknown as CanvasRenderingContext2D
-          const r = 10
-          c.beginPath()
-          c.moveTo(creatureRect.x + r, creatureRect.y)
-          c.arcTo(creatureRect.x + creatureRect.width, creatureRect.y, creatureRect.x + creatureRect.width, creatureRect.y + creatureRect.height, r)
-          c.arcTo(creatureRect.x + creatureRect.width, creatureRect.y + creatureRect.height, creatureRect.x, creatureRect.y + creatureRect.height, r)
-          c.arcTo(creatureRect.x, creatureRect.y + creatureRect.height, creatureRect.x, creatureRect.y, r)
-          c.arcTo(creatureRect.x, creatureRect.y, creatureRect.x + creatureRect.width, creatureRect.y, r)
-          c.closePath()
-          c.fillStyle = adventure ? '#dfebf5' : '#f2efe8'
-          c.fill()
-          c.strokeStyle = 'rgba(60,50,40,0.22)'
-          c.lineWidth = 1.5
-          c.stroke()
-        }}
-      />
-      <Text
-        listening={false}
-        x={creatureRect.x + pad}
-        y={creatureRect.y + pad}
-        width={creatureRect.width - pad * 2}
-        height={creatureRect.height - pad * 2}
-        text={preparedBody}
-        fontFamily="Plantin, Georgia, serif"
-        fontSize={adventure ? fitText(preparedBody, creatureRect.width - pad * 2, creatureRect.height - pad * 2, 52) : 30}
-        fill="#1a1612"
-        align="left"
-        verticalAlign="top"
-        wrap="word"
-      />
-
-      {/* Right mini-spell column outline */}
-      <Shape
-        listening={false}
-        sceneFunc={(ctx) => {
-          const c = ctx as unknown as CanvasRenderingContext2D
-          const x = nameBar.x
-          const y = nameBar.y
-          const w = nameBar.width
-          const h = typeBar.y + typeBar.height + spellTextR.height - nameBar.y
-          const r = 8
-          c.beginPath()
-          c.moveTo(x + r, y)
-          c.arcTo(x + w, y, x + w, y + h, r)
-          c.arcTo(x + w, y + h, x, y + h, r)
-          c.arcTo(x, y + h, x, y, r)
-          c.arcTo(x, y, x + w, y, r)
-          c.closePath()
-          c.fillStyle = '#d8d4cf'
-          c.fill()
-          c.strokeStyle = 'rgba(20,18,16,0.55)'
-          c.lineWidth = 2
-          c.stroke()
-        }}
-      />
-
-      {/* Spell name bar */}
-      <Shape
-        listening={false}
-        sceneFunc={(ctx) => {
-          const c = ctx as unknown as CanvasRenderingContext2D
-          c.fillStyle = adventure ? '#365d84' : '#3a3836'
-          c.fillRect(nameBar.x + 2, nameBar.y + 2, nameBar.width - 4, nameBar.height - 2)
-        }}
-      />
-      <Text
-        listening={false}
-        x={nameBar.x + barPadX}
-        y={nameBar.y}
-        width={nameWidth}
-        height={nameBar.height}
-        text={spellName}
-        fontFamily="Beleren, Georgia, serif"
-        fontStyle="bold"
-        fontSize={adventure ? 40 : 26}
-        fill="#f4f0ea"
-        align="left"
-        verticalAlign="middle"
-        wrap="none"
-        ellipsis
-      />
-      {manaImages.length ? manaImages.map((image, index) => (
-        <Image
-          key={index}
-          image={image}
-          x={nameBar.x + nameBar.width - barPadX - (manaImages.length - index) * manaSize}
-          y={nameBar.y + (nameBar.height - manaSize) / 2}
-          width={manaSize}
-          height={manaSize}
-        />
-      )) : (
-      <Text
-        listening={false}
-        x={nameBar.x + nameBar.width * 0.58}
-        y={nameBar.y}
-        width={nameBar.width * 0.42 - barPadX}
-        height={nameBar.height}
-        text={spellMana || (adventure ? '' : '{0}')}
-        fontFamily="Plantin, Georgia, serif"
-        fontSize={24}
-        fill="#f4f0ea"
-        align="right"
-        verticalAlign="middle"
-        wrap="none"
-      />
-
+      <Rect {...main} name="main-rules-panel" fill={adventure ? '#edf1ef' : '#f2efe8'}
+        stroke="#625950" strokeWidth={2} cornerRadius={5} />
+      <PanelCopy fit={mainFit} rect={mainBody} family={rulesFace.fontStack} style={rulesFace.fontStyle} ink={rulesInk} />
+      {flavorHeight > 0 && (
+        <PanelCopy fit={flavorFit} rect={flavorBody} family={flavorFace.fontStack} style={flavorStyle}
+          ink={flavor.colorManual ? flavor.color : BODY_INK} />
       )}
 
-      {/* Spell type bar */}
-      <Shape
-        listening={false}
-        sceneFunc={(ctx) => {
-          const c = ctx as unknown as CanvasRenderingContext2D
-          c.fillStyle = adventure ? '#254766' : '#4a4744'
-          c.fillRect(typeBar.x + 2, typeBar.y, typeBar.width - 4, typeBar.height)
-        }}
-      />
-      <Text
-        listening={false}
-        x={typeBar.x + barPadX}
-        y={typeBar.y}
-        width={typeBar.width - barPadX * 2}
-        height={typeBar.height}
-        text={spellType}
-        fontFamily="Beleren, Georgia, serif"
-        fontStyle="bold"
-        fontSize={adventure ? 34 : 22}
-        fill="#f0ebe4"
-        align="left"
-        verticalAlign="middle"
-        wrap="none"
-        ellipsis
-      />
-
-      {/* Spell effect text */}
-      <Shape
-        listening={false}
-        sceneFunc={(ctx) => {
-          const c = ctx as unknown as CanvasRenderingContext2D
-          c.fillStyle = adventure ? '#c7dbea' : '#e8e4de'
-          c.fillRect(spellTextR.x + 2, spellTextR.y, spellTextR.width - 4, spellTextR.height - 2)
-        }}
-      />
-      <Text
-        listening={false}
-        x={spellTextR.x + pad}
-        y={spellTextR.y + 10}
-        width={spellTextR.width - pad * 2}
-        height={spellTextR.height - 20}
-        text={spellBody || (adventure ? '' : 'Spell effect…')}
-        fontFamily="Plantin, Georgia, serif"
-        fontSize={adventure ? fitText(spellBody, spellTextR.width - pad * 2, spellTextR.height - 20, 48) : 28}
-        fill="#1a1612"
-        align="left"
-        verticalAlign="top"
-        wrap="word"
-      />
+      <Rect {...spell} name="inset-spell-panel" fill={adventure ? '#d7e5ee' : '#e8e4de'}
+        stroke="#625950" strokeWidth={3} cornerRadius={8} />
+      <Rect x={spell.x} y={spell.y} width={spell.width} height={nameHeight}
+        fill={adventure ? '#365d84' : '#504944'} stroke="#211e1a" strokeWidth={3}
+        cornerRadius={adventure ? [7, 7, 0, 0] : [6, 24, 24, 6]} />
+      <Text text={heading} x={spell.x + PAD} y={spell.y} width={nameWidth} height={nameHeight}
+        verticalAlign="middle" fontSize={headingSize} fontFamily={HEADING_FONT} fontStyle="bold"
+        fill="#fff9ef" wrap="none" ellipsis />
+      {cost.map((chunk, index) => {
+        const x = spell.x + spell.width - PAD - (cost.length - index) * manaSize
+        const y = spell.y + (nameHeight - manaSize) / 2
+        return chunk.kind === 'icon'
+          ? <PanelSymbol key={index} src={chunk.dataUrl} x={x} y={y} size={manaSize} />
+          : <Text key={index} text={chunk.value} x={x} y={y} width={manaSize} height={manaSize}
+              verticalAlign="middle" fontSize={manaSize * 0.48} fill="#fff9ef" ellipsis wrap="none" />
+      })}
+      <Rect x={spell.x} y={spell.y + nameHeight} width={spell.width} height={typeHeight}
+        fill={adventure ? '#254766' : '#39312e'} stroke="#211e1a" strokeWidth={3}
+        cornerRadius={adventure ? 0 : [6, 18, 18, 6]} />
+      <Text text={spellType} x={spell.x + PAD} y={spell.y + nameHeight} width={spell.width - PAD * 2}
+        height={typeHeight} verticalAlign="middle" fontSize={typeSize} fontFamily={HEADING_FONT}
+        fontStyle="bold" fill="#fff9ef" wrap="none" ellipsis />
+      <PanelCopy fit={spellFit} rect={insetBody} family={rulesFace.fontStack} style={rulesFace.fontStyle} ink={rulesInk} />
     </Layer>
   )
 }

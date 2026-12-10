@@ -47,6 +47,8 @@ export const PW_MODERN_V2_ART_FRAME_CORNER_RADIUS_PX = 30
 /** Extra width added to the art box (stage px); expands symmetrically from center. */
 export const PW_MODERN_V2_ART_EXTRA_WIDTH_PX = 20
 
+const PLANESWALKER_TYPE_LINE_LIFT_PX = 128
+
 /** Name / type plate corner radius multiplier vs standard barRadius. */
 export const PW_MODERN_V2_PLATE_RADIUS_MULTIPLIER = 1.2
 
@@ -103,7 +105,7 @@ export function getPlaneswalkerModernV2UnifiedChromeOuterRect(): PlaneswalkerMod
   const rects: PlaneswalkerModernV2ChromeOuterRect[] = [
     outerRectFromInner({ x: g.nameInnerX, y: g.nameInnerY, width: g.nameInnerW, height: g.nameInnerH }),
     getPlaneswalkerModernV2ArtOuterRect(),
-    outerRectFromInner({ x: g.typeInnerX, y: g.typeInnerY, width: g.typeInnerW, height: g.typeInnerH }),
+    outerRectFromInner({ x: g.typeInnerX, y: g.typeInnerY - PLANESWALKER_TYPE_LINE_LIFT_PX, width: g.typeInnerW, height: g.typeInnerH }),
     { x: rules.x, y: rules.y, width: rules.width, height: rules.height },
   ]
   const left = Math.min(...rects.map((r) => r.x))
@@ -123,7 +125,7 @@ function resolvePlaneswalkerModernV2ArtInnerRect(): ModernDummyStageRect {
     x: g.artInnerX + shift,
     y: g.artInnerY,
     width: g.artInnerW + PW_MODERN_V2_ART_EXTRA_WIDTH_PX,
-    height: g.artInnerH,
+    height: g.artInnerH - PLANESWALKER_TYPE_LINE_LIFT_PX,
   }
 }
 
@@ -150,9 +152,9 @@ function resolvePlaneswalkerModernV2RulesOuterRect(): ModernDummyStageRect {
     PW_MODERN_V2_RULES_EXTRA_WIDTH_LEFT_PX
   return {
     x,
-    y: g.rulesY,
+    y: g.rulesY - PLANESWALKER_TYPE_LINE_LIFT_PX,
     width,
-    height: g.rulesH + MODERN_DUMMY_RULES_TEXT_BOX_EXTRA_HEIGHT_PX,
+    height: g.rulesH + MODERN_DUMMY_RULES_TEXT_BOX_EXTRA_HEIGHT_PX + PLANESWALKER_TYPE_LINE_LIFT_PX,
   }
 }
 
@@ -196,7 +198,7 @@ export function buildPlaneswalkerModernV2StageRects(): ModernDummyStageRects {
 
   const typeLine: ModernDummyStageRect = {
     x: g.typeInnerX,
-    y: g.typeInnerY,
+    y: g.typeInnerY - PLANESWALKER_TYPE_LINE_LIFT_PX,
     width: g.typeInnerW,
     height: g.typeInnerH,
   }

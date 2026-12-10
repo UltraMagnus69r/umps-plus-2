@@ -15,11 +15,11 @@ import { normalizeManaTokenInner } from '../../../utils/manaCanonical'
 const TOKEN_RE = /\{([^{}]+)\}/g
 
 export type RichChunk =
-  | { kind: 'text'; value: string }
+  | { kind: 'text'; value: string; italic?: boolean }
   | { kind: 'icon'; token: string; key: string; dataUrl: string; symbolSet: ManaSymbolSetId }
 
 export type RichItem =
-  | { kind: 'text'; text: string; x: number; y: number; width: number }
+  | { kind: 'text'; text: string; x: number; y: number; width: number; fontStyle?: string }
   | { kind: 'icon'; key: string; dataUrl: string; rawToken: string; x: number; y: number; size: number }
 
 function normalizeManaLookupKeyFromCore(coreInner: string): string {
@@ -165,7 +165,10 @@ export function layoutRichTextItemsDetailed(opts: {
           newLine()
           continue
         }
-        const wTok = opts.measure(t, opts.fontFamily, opts.fontStyle, opts.fontSize)
+        const fontStyle = c.italic && !opts.fontStyle.includes('italic')
+          ? opts.fontStyle === 'normal' ? 'italic' : `italic ${opts.fontStyle}`
+          : opts.fontStyle
+        const wTok = opts.measure(t, opts.fontFamily, fontStyle, opts.fontSize)
         const isSpace = /^\s+$/.test(t)
         if (!isSpace && x + wTok > maxX) newLine()
         if (y + lineH > maxY) {
@@ -173,7 +176,7 @@ export function layoutRichTextItemsDetailed(opts: {
           break outer
         }
         if (isSpace && x === opts.originX) continue
-        items.push({ kind: 'text', text: t, x, y: lineTopForText(), width: wTok })
+        items.push({ kind: 'text', text: t, x, y: lineTopForText(), width: wTok, fontStyle })
         x += wTok
       }
     } else {

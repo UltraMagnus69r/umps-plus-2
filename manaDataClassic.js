@@ -4,7 +4,7 @@
  */
 const manaMapClassic = {
   // Mono colors + colorless
-  w: '/mana/classic/mana_white_w.png',
+  w: '/mana/classic/mana_white_w.svg',
   u: '/mana/classic/mana_blue_u.png',
   b: '/mana/classic/mana_black_b.png',
   r: '/mana/classic/mana_red_r.png',

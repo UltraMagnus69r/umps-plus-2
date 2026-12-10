@@ -1,5 +1,5 @@
 import { memo, useMemo, useRef } from 'react'
-import { Group, Image, Layer, Rect, Text } from 'react-konva'
+import { Group, Image, Layer, Line, Rect, Text } from 'react-konva'
 import { shallow } from 'zustand/shallow'
 import {
   getActiveLayoutCapabilitiesFromState,
@@ -37,7 +37,6 @@ import {
 import { resolveReadableInkOnBoxPanel } from '../../../authority/boxPanelFillAuthority'
 import { RULES_LINE_HEIGHT_RATIO, RULES_MAX_FONT, RULES_MIN_FONT, RULES_PADDING, measureWrappedTextHeight } from './textIconsShared'
 import type { LayoutId } from '../../../authority/layoutTaxonomy'
-import { isPlaneswalkerModernAbilityBoxLayout } from '../../../authority/layoutTaxonomy'
 import { useCardStore } from '../../../store/useCardStore'
 import { useKonvaPublicImage } from '../../../hooks/useKonvaPublicImage'
 
@@ -57,7 +56,7 @@ type AbilityRowModel = {
   kind: 'ability'
   rowIndex: number
   costSign: PlaneswalkerCostSign
-  costValue: number
+  costValue: number | 'X'
   text: string
   y: number
   rowHeight: number
@@ -100,7 +99,6 @@ function PlaneswalkerAbilitiesLayer() {
   })
   const floatingTextTreatment = capabilities.supportsFloatingTextTreatment
   const modernV2Layout = capabilities.supportsPlaneswalkerModernV2Layout
-  const expandableAbilityRows = isPlaneswalkerModernAbilityBoxLayout(activeLayout)
   const measureCtxRef = useRef<CanvasRenderingContext2D | null>(null)
   const activeRegions = getActiveLayoutRegionsFromState({
     currentLayout,
@@ -164,18 +162,24 @@ function PlaneswalkerAbilitiesLayer() {
 
   const fontSize = useMemo(() => {
     const base = typographyPtToStagePx(rulesTypography.sizePt, TYPO_RULES_PT_REF_PX)
-    const rowBudget = Math.max(1, (innerH - ROW_GAP * Math.max(0, rowCount - 1)) / Math.max(1, rowCount))
-    const scaled = Math.min(base, rowBudget * 0.58, RULES_MAX_FONT)
-    if (!modernV2Layout) return Math.max(RULES_MIN_FONT, Math.floor(scaled * 2) / 2)
     measureCtxRef.current ??= document.createElement('canvas').getContext('2d')
-    const textX = Math.max(innerX, getPlaneswalkerModernV2BadgeRightEdgeX() + BADGE_TEXT_GAP)
-    const textWidth = Math.max(1, innerX + innerW - textX)
-    const lines = [...(staticText ? [staticText] : []), ...abilities.map((ability) => ability.text)]
+    const inset = Math.max(0, getPlaneswalkerModernV2BadgeRightEdgeX() + BADGE_TEXT_GAP - innerX)
     for (let candidate = Math.min(base, RULES_MAX_FONT); candidate > RULES_MIN_FONT; candidate -= 1) {
       const spacing = Math.max(candidate + 2, candidate * RULES_LINE_HEIGHT_RATIO)
-      const total = lines.reduce((height, text) => height + measureWrappedTextHeight(
-        measureCtxRef.current, text, textWidth, rulesStack, rulesFontStyleEffective, candidate, spacing,
-      ), ROW_GAP * Math.max(0, rowCount - 1))
+      const badgeHeight = Math.min(spacing * 0.95, innerH / Math.max(1, rowCount) * 0.9) *
+        ABILITY_BADGE_DISPLAY_SCALE * (modernV2Layout ? PW_MODERN_V2_ABILITY_BADGE_SCALE : 1)
+      const measure = (text: string, width: number) => measureWrappedTextHeight(
+        measureCtxRef.current, text, Math.max(1, width), rulesStack, rulesFontStyleEffective, candidate, spacing,
+      )
+      let total = (staticText ? measure(staticText, innerW - (modernV2Layout ? inset : 0)) : 0) +
+        ROW_GAP * Math.max(0, rowCount - 1)
+      for (const ability of abilities) {
+        const intrinsic = PLANESWALKER_LOYALTY_BADGE_INTRINSIC[
+          ability.costSign === '+' ? 'up' : ability.costSign === '-' ? 'down' : 'neutral'
+        ]
+        const gutter = modernV2Layout ? inset : badgeHeight * intrinsic.width / intrinsic.height + BADGE_TEXT_GAP
+        total += Math.max(badgeHeight, spacing, measure(ability.text, innerW - gutter))
+      }
       if (total <= innerH) return candidate
     }
     return RULES_MIN_FONT
@@ -224,17 +228,16 @@ function PlaneswalkerAbilitiesLayer() {
     const out: Array<{ kind: 'static'; text: string; y: number; rowHeight: number } | AbilityRowModel> = []
     let y = innerY
     if (staticText) {
-      const rowHeight = modernV2Layout ? measureWrappedTextHeight(
+      const rowHeight = measureWrappedTextHeight(
         measureCtx, staticText, staticTextBounds.textW, rulesStack, rulesFontStyleEffective, fontSize, lineHeight,
-      ) : lineHeight
+      )
       out.push({ kind: 'static', text: staticText, y, rowHeight })
       y += rowHeight + ROW_GAP
     }
     for (let i = 0; i < count; i++) {
       const ab = abilities[i]
       const { textW } = resolveAbilityRowTextBounds(ab.costSign)
-      const measuredTextHeight = expandableAbilityRows
-        ? measureWrappedTextHeight(
+      const measuredTextHeight = measureWrappedTextHeight(
             measureCtx,
             String(ab.text ?? ''),
             textW,
@@ -243,7 +246,6 @@ function PlaneswalkerAbilitiesLayer() {
             fontSize,
             lineHeight,
           )
-        : lineHeight
       const rowHeight = Math.max(abilityRowHeight, measuredTextHeight)
       out.push({
         kind: 'ability',
@@ -271,7 +273,6 @@ function PlaneswalkerAbilitiesLayer() {
     innerY,
     lineHeight,
     abilityRowHeight,
-    expandableAbilityRows,
     fontSize,
     rulesStack,
     rulesFontStyleEffective,
@@ -363,7 +364,7 @@ function PlaneswalkerAbilitiesLayer() {
                     height={row.rowHeight}
                     {...sharedTextProps}
                     wrap="word"
-                    verticalAlign={expandableAbilityRows ? 'middle' : 'top'}
+                    verticalAlign="middle"
                     listening={false}
                   />
                 )
@@ -476,7 +477,19 @@ function PlaneswalkerAbilityRow({
           height={badgeH}
           listening={false}
         />
-      ) : null}
+      ) : (
+        <Line
+          x={resolvedBadgeX}
+          y={badgeY}
+          points={[0, badgeH * 0.2, badgeW * 0.5, 0, badgeW, badgeH * 0.2,
+            badgeW * 0.89, badgeH * 0.8, badgeW * 0.5, badgeH, badgeW * 0.11, badgeH * 0.8]}
+          closed
+          fill="#1e1d1d"
+          stroke="#eee"
+          strokeWidth={2}
+          listening={false}
+        />
+      )}
       {costLayout.sign ? (
         <Text
           text={costLayout.sign.text}

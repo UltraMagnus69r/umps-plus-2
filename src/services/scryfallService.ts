@@ -26,6 +26,7 @@ function scryfallFetch(url: string, init?: RequestInit): Promise<Response> {
 /** Minimal card JSON shape from Scryfall (normal cards + optional faces). */
 type ScryfallImageUris = ScryfallImageUriSet & { small?: string }
 type ScryfallCardFace = {
+  color_indicator?: string[]
   colors?: string[]
   name?: string | null
   mana_cost?: string | null
@@ -65,6 +66,7 @@ type ScryfallRawCard = {
   lang?: string | null
   /** Guild / promo watermark id when present. */
   watermark?: string | null
+  color_indicator?: string[]
   card_faces?: ScryfallCardFace[]
   /** Official color identity, e.g. ["W","U"]. */
   color_identity?: string[] | null
@@ -78,6 +80,7 @@ type ScryfallRawCard = {
   full_art?: boolean
   frame_effects?: string[] | null
   oracle_id?: string | null
+  security_stamp?: string | null
   promo?: boolean
 }
 
@@ -219,7 +222,9 @@ export type ScryfallCardFields = {
   border_color: string | null
   frame_effects: readonly string[]
   paired_print?: { kind: 'transform' | 'modal' | 'split' | 'aftermath'; reverse: ScryfallCardFields }
-  adventure_spell?: { name: string; manaCost: string; typeLine: string; rules: string }
+  color_indicator?: string[]
+  security_stamp?: string | null
+  inset_spell?: { name: string; manaCost: string; typeLine: string; rules: string }
   inferred_layout: LayoutId
 }
 
@@ -266,14 +271,14 @@ function mapRawCardToFields(card: ScryfallRawCard): ScryfallCardFields {
   const setNormalized = setRaw != null ? setRaw.trim().toLowerCase() : null
   const layoutHints = readScryfallLayoutHints(card)
   const inferredLayout = inferScryfallLayoutId(layoutHints)
-  const adventure = card.layout === 'adventure' ? card.card_faces?.[1] : undefined
+  const insetSpell = inferredLayout.family === 'prepared' ? card.card_faces?.[1] : undefined
   const combined = card.layout === 'split'
   const pairedKind = combined ? (/\bAftermath\b/i.test(card.card_faces?.[1]?.oracle_text ?? '') ? 'aftermath' : 'split')
     : card.layout === 'modal_dfc' ? 'modal'
     : card.layout === 'transform' || card.layout === 'battle' ? 'transform'
     : null
   const reverseFace = pairedKind ? card.card_faces?.[1] : undefined
-  const face = adventure || reverseFace ? card.card_faces?.[0] ?? null : pickImportFace(card, inferredLayout)
+  const face = insetSpell || reverseFace ? card.card_faces?.[0] ?? null : pickImportFace(card, inferredLayout)
   const faceName = face?.name != null ? toStr(face.name) : null
   const typeLine =
     (face?.type_line != null ? toStr(face.type_line) : null) ??
@@ -344,11 +349,13 @@ function mapRawCardToFields(card: ScryfallRawCard): ScryfallCardFields {
     full_art: faceHints.full_art,
     border_color: faceHints.border_color,
     frame_effects: faceHints.frame_effects,
+    color_indicator: face?.color_indicator ?? card.color_indicator ?? [],
+    security_stamp: card.security_stamp ?? null,
     paired_print: pairedKind && reverseFace ? {
       kind: pairedKind,
       reverse: mapRawCardToFields({
         id: card.id, set: card.set, collector_number: card.collector_number, rarity: card.rarity,
-        lang: card.lang, frame: card.frame, border_color: card.border_color,
+        lang: card.lang, security_stamp: card.security_stamp, frame: card.frame, border_color: card.border_color,
         ...reverseFace, name: reverseFace.name ?? undefined,
         color_identity: reverseFace.colors?.length ? reverseFace.colors : Array.from(
           (reverseFace.oracle_text ?? '').matchAll(/(?:Add\s+)\{([WUBRG])\}/g), (match) => match[1],
@@ -356,11 +363,11 @@ function mapRawCardToFields(card: ScryfallRawCard): ScryfallCardFields {
         layout: 'normal',
       }),
     } : undefined,
-    adventure_spell: adventure ? {
-      name: adventure.name ?? '',
-      manaCost: adventure.mana_cost ?? '',
-      typeLine: adventure.type_line ?? '',
-      rules: adventure.oracle_text ?? '',
+    inset_spell: insetSpell ? {
+      name: insetSpell.name ?? '',
+      manaCost: insetSpell.mana_cost ?? '',
+      typeLine: insetSpell.type_line ?? '',
+      rules: insetSpell.printed_text ?? insetSpell.oracle_text ?? '',
     } : undefined,
     inferred_layout: faceInferred,
   }
