@@ -53,7 +53,13 @@
       }, 6000)
       if (location.protocol === 'https:' && 'serviceWorker' in navigator &&
           !new URLSearchParams(location.search).has('_pipmintFaceRender')) {
-        navigator.serviceWorker.register('/sw.js').catch(function () {})
+        if (location.hostname === 'pipmint.geektechnow.com') {
+          navigator.serviceWorker.getRegistration('/').then(function (registration) {
+            return registration && registration.update()
+          }).catch(function () {})
+        } else {
+          navigator.serviceWorker.register('/sw.js').catch(function () {})
+        }
       }
     </script>
     <script type="module" src="/src/main.tsx"></script>
