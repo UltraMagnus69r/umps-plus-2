@@ -1,3 +1,4 @@
+import RulesBackgroundControl from './RulesBackgroundControl'
 import RulesTransparencyControl from './RulesTransparencyControl'
 import GenerateArtPanel from './GenerateArtPanel'
 import LazyOuterBorderPicker from './LazyOuterBorderPicker'
@@ -1229,6 +1230,14 @@ export default function SidebarLeft({ inspectorSegment, flowStepId = null, creat
             >
               {creatorTextGroup !== 'flavor' && <>
               {!activeLayoutCapabilities.printOnlyStaticFrame && <RulesTransparencyControl />}
+              <RulesBackgroundControl />
+              {!activeLayoutCapabilities.printOnlyStaticFrame &&
+                (!activeLayoutCapabilities.suppressRulesTextRendering || activeLayoutCapabilities.supportsPreparedChrome || activeLayoutCapabilities.supportsPlaneswalkerAbilities) &&
+                (!activeLayoutCapabilities.supportsSagaClassChrome || shouldShowRulesTextEditor(pdInput)) && (
+                  <Suspense fallback={null}>
+                    <FontMenu typographyKey="rulesTypography" legend="Rules text typography" compact />
+                  </Suspense>
+                )}
               {creatorSections && powerToughnessControls}
 
               {shouldShowPlaneswalkerCoreInputs(pdInput) ? (
@@ -1241,9 +1250,6 @@ export default function SidebarLeft({ inspectorSegment, flowStepId = null, creat
                   setField={setField}
                   commitState={commitState}
                 />
-                <Suspense fallback={null}>
-                  <FontMenu typographyKey="rulesTypography" legend="Rules text typography" compact />
-                </Suspense>
                 </>
               ) : null}
 
@@ -1423,10 +1429,6 @@ export default function SidebarLeft({ inspectorSegment, flowStepId = null, creat
                       className={`${TEXTAREA_CLASS} h-28`}
                       placeholder="Card rules text..."
                     />
-                    <Suspense fallback={null}>
-                      <FontMenu typographyKey="rulesTypography" legend="Rules text typography" compact />
-                      <p className={UI_GUIDANCE_INLINE}>Rules text can shrink below this size to fit above flavor text.</p>
-                    </Suspense>
                   </div>
                 </div>
               ) : (

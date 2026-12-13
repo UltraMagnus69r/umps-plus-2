@@ -147,7 +147,7 @@ function darkenHex(hex: string, amount: number): string {
  * Card name, mana cost, type line, rules text, flavor, P/T, set icon.
  */
 function TextIconsLayer() {
-  const rulesPanelTransparent = useCardStore((s) => s.cardData.rulesPanelTransparent)
+  const rulesOpacity = useCardStore((s) => s.cardData.rulesPanelTransparent ? s.cardData.rulesPanelOpacity / 100 : 1)
   const importedSecurityStamp = useCardStore((s) => s.cardData.importedSecurityStamp)
   const colorIndicator = useCardStore((s) => s.cardData.colorIndicator)
   const transformStyle = useCardStore((s) => s.cardData.transformStyle)
@@ -208,6 +208,7 @@ function TextIconsLayer() {
     classicBasicLand,
     landFullArtManaCircleKey,
     rulesTextBoxColor,
+    rulesPanelMaterial,
     nameBoxColor,
     typeLineBoxColor,
     nameBoxGradientEnabled,
@@ -270,6 +271,7 @@ function TextIconsLayer() {
       classicBasicLand: s.cardData.classicBasicLand,
       landFullArtManaCircleKey: s.cardData.landFullArtManaCircleKey,
       rulesTextBoxColor: s.cardData.rulesTextBoxColor,
+      rulesPanelMaterial: s.cardData.rulesPanelMaterial,
       nameBoxColor: s.cardData.nameBoxColor,
       typeLineBoxColor: s.cardData.typeLineBoxColor,
       nameBoxGradientEnabled: s.cardData.nameBoxGradientEnabled,
@@ -525,12 +527,13 @@ function TextIconsLayer() {
   )
 
   const preModernRulesPanelContrastHex = useMemo(
-    () => resolvePreModernRulesTextBoxContrastReferenceHex(preModernRulesTextBoxId),
-    [preModernRulesTextBoxId],
+    () => resolvePreModernRulesTextBoxContrastReferenceHex(rulesPanelMaterial || preModernRulesTextBoxId),
+    [preModernRulesTextBoxId, rulesPanelMaterial],
   )
 
   const rulesPanelAutoInk = useCallback(() => {
     if (spaceGothic) return gothicFloatingRules ? '#fff' : '#17130f'
+    if (rulesPanelMaterial) return resolveReadableInkOnPanel(preModernRulesPanelContrastHex)
     if (supportsSpellTextBoxPanel) {
       return resolveReadableInkOnPanel(spellRulesPanelContrastHex)
     }
@@ -545,6 +548,7 @@ function TextIconsLayer() {
       rulesTextBoxGradientSaturation,
     )
   }, [
+    rulesPanelMaterial,
     supportsSpellTextBoxPanel,
     supportsPreModernTextBoxFrame,
     spellRulesPanelContrastHex,
@@ -1823,7 +1827,7 @@ function TextIconsLayer() {
         )}
         {stationFitBox && (
           <Group listening={false}>
-            <Rect x={fullRulesFitBox.x} y={stationDividerY} width={fullRulesFitBox.width} height={stationFitBox.height} fill="#302c3c" opacity={rulesPanelTransparent ? 0 : 0.12} />
+            <Rect x={fullRulesFitBox.x} y={stationDividerY} width={fullRulesFitBox.width} height={stationFitBox.height} fill="#302c3c" opacity={rulesOpacity * 0.12} />
             <Rect x={fullRulesFitBox.x} y={stationDividerY} width={fullRulesFitBox.width} height={4} fill={stationOutline} />
             {stationHasStats && (
               <>

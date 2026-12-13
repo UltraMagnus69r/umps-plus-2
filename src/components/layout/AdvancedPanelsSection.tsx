@@ -1,3 +1,4 @@
+import RulesBackgroundControl from './RulesBackgroundControl'
 import RulesTransparencyControl from './RulesTransparencyControl'
 /**
  * Advanced Style → Panels section (lazy-loaded off the main editor chunk).
@@ -203,6 +204,7 @@ export default function AdvancedPanelsSection({ creatorGroup }: { creatorGroup?:
 <div className="space-y-3">
       {(!creatorGroup || creatorGroup === 'fills') && <>
       {!activeLayoutCapabilities.printOnlyStaticFrame && <RulesTransparencyControl />}
+      <RulesBackgroundControl />
       <p className={`${UI_TEXT_HELP_COMPACT} leading-snug`}>
         Base colors and optional per-panel gradients for name, type, rules, and P/T (preview and export). Typography ink uses your font color when contrast allows.
       </p>

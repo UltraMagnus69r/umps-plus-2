@@ -35,6 +35,7 @@ export function drawBeveledFrameOnContext(
     bowedHorizontal?: { cornerR: number; bowDepth: number; bowVertical?: boolean }
     /** Fill interior only — no bevel ring or outer pinline (Modern V2 panel bodies). */
     fillOnly?: boolean
+    fillOpacity?: number
   },
 ) {
   const shape = opts?.shape ?? 'rounded'
@@ -86,8 +87,11 @@ export function drawBeveledFrameOnContext(
 
   ctx.beginPath()
   addInnerContour(x + BEVEL_INSET, y + BEVEL_INSET, width - 2 * BEVEL_INSET, height - 2 * BEVEL_INSET, ri, false)
+  ctx.save()
+  ctx.globalAlpha *= opts?.fillOpacity ?? 1
   ctx.fillStyle = innerFill
   ctx.fill()
+  ctx.restore()
   if (fillOnly) return
   ctx.beginPath()
   addInnerContour(

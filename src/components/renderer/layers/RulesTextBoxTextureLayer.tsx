@@ -26,7 +26,7 @@ const RULES_TEXTURE_NOISE_AMOUNT = 0.08
  * Surface FX — rules panel texture overlay (opacity). Base fill lives in FrameLayer.
  * Modern V2: bowed clip matches the rules panel silhouette; FrameLayer owns the base color.
  */
-function RulesTextBoxTextureLayer() {
+function RulesTextBoxTextureLayer({ opacity = 1 }: { opacity?: number }) {
   const modernPrintText = useCardStore((s) => s.cardData.modernPrintText)
   const {
     currentLayout,
@@ -186,7 +186,7 @@ function RulesTextBoxTextureLayer() {
     if (!textureImg || !modernV2Panel) return null
     const { x, y, panelW, panelH, bowDepth, bottomCornerR } = modernV2Panel
     return (
-      <Layer listening={false}>
+      <Layer opacity={opacity} listening={false}>
         <Shape
           x={x}
           y={y}
@@ -219,7 +219,7 @@ function RulesTextBoxTextureLayer() {
   }
 
   return (
-    <Layer listening={false}>
+    <Layer opacity={opacity} listening={false}>
       <Group x={rulesRect.x} y={rulesRect.y} clipX={0} clipY={0} clipWidth={rw} clipHeight={rh} listening={false}>
         <Rect x={0} y={0} width={rw} height={rh} {...rulesBaseFillProps} listening={false} />
         {textureImg && textureCover ? (

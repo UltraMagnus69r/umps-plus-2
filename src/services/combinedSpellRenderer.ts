@@ -1,3 +1,4 @@
+import { resolvePreModernRulesTextBoxPublicUrl } from '../data/preModernRulesTextBoxOptions'
 import { BLEED_PX, TRIM_HEIGHT, TRIM_WIDTH } from '../authority/geometryAuthority'
 import { resolveTypographyFontFace, resolveTypographyInkColor } from '../authority/typographyAuthority'
 import { fitRichTextItemsInBand, resolveChunks } from '../components/renderer/layers/textIconsShared'
@@ -28,8 +29,11 @@ async function drawHalf(ctx: CanvasRenderingContext2D, half: Half, width: number
       return ctx.measureText(text).width
     },
   })
-  const [art, icons] = await Promise.all([
+  const materialUrl = half.rulesPanelMaterial ? resolvePreModernRulesTextBoxPublicUrl(half.rulesPanelMaterial) : null
+  const rulesOpacity = half.rulesPanelTransparent ? half.rulesPanelOpacity / 100 : 1
+  const [art, material, icons] = await Promise.all([
     artImage ? loadSharedImage(artImage) : null,
+    materialUrl ? loadSharedImage(materialUrl) : null,
     Promise.all([...new Set([
       ...glyphs.map((chunk) => chunk.dataUrl),
       ...rules.items.flatMap((item) => item.kind === 'icon' ? [item.dataUrl] : []),
@@ -42,20 +46,18 @@ async function drawHalf(ctx: CanvasRenderingContext2D, half: Half, width: number
   ctx.fillStyle = '#eee6d9'
   ctx.beginPath()
   ctx.roundRect(17, 17, width - 34, height - 34, 18)
-  if (half.rulesPanelTransparent) {
-    ctx.save()
-    ctx.beginPath()
-    ctx.rect(0, 0, width, height * 0.66)
-    ctx.clip()
-    ctx.beginPath()
-    ctx.roundRect(17, 17, width - 34, height - 34, 18)
-    ctx.fill()
-    ctx.restore()
-    ctx.beginPath()
-    ctx.roundRect(17, 17, width - 34, height - 34, 18)
+  ctx.save()
+  ctx.clip()
+  const rulesY = height * 0.66
+  ctx.fillRect(0, 0, width, rulesY)
+  ctx.globalAlpha *= rulesOpacity
+  if (material) {
+    ctx.drawImage(material.img, 17, rulesY, width - 34, height - rulesY - 17)
   } else {
-    ctx.fill()
+    if (half.rulesPanelMaterial === 'none') ctx.fillStyle = '#ffffff'
+    ctx.fillRect(0, rulesY, width, height - rulesY)
   }
+  ctx.restore()
   ctx.strokeStyle = '#19161a'
   ctx.lineWidth = 4
   ctx.stroke()
@@ -96,7 +98,7 @@ async function drawHalf(ctx: CanvasRenderingContext2D, half: Half, width: number
   ctx.fillText(typeLine, 34, height * 0.625, width - 68)
   ctx.textBaseline = 'top'
   const rulesFace = resolveTypographyFontFace(half.rulesTypography.fontKey, half.rulesTypography.weight)
-  ctx.fillStyle = resolveTypographyInkColor(half.rulesTypography, half.rulesPanelTransparent ? '#fff9ec' : '#1c1717')
+  ctx.fillStyle = resolveTypographyInkColor(half.rulesTypography, rulesOpacity < 0.5 ? '#fff9ec' : '#1c1717')
   ctx.font = `${rulesFace.fontStyle} ${rules.fontSize}px ${rulesFace.fontStack}`
   for (const item of rules.items) {
     if (item.kind === 'text') ctx.fillText(item.text, item.x, item.y)

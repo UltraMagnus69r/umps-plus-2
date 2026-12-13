@@ -22,7 +22,7 @@ import { TYPE_MIN_FONT } from './textIconsShared'
  * Spell / Pre-Modern — parchment panel anchored 22 px below rendered type-line text.
  * Rules and flavor text render above this layer in TextIconsLayer.
  */
-function SpellTextBoxLayer() {
+function SpellTextBoxLayer({ opacity = 1 }: { opacity?: number }) {
   const { currentLayout, activeLayout, panelId, typeLine, typeTypography, set, setIconImage, iconScale } =
     useCardStore(
       (s) => ({
@@ -108,7 +108,7 @@ function SpellTextBoxLayer() {
   if (!caps.supportsSpellTextBoxPanel || !url || !img) return null
 
   return (
-    <Layer listening={false}>
+    <Layer opacity={opacity} listening={false}>
       <Image
         image={img}
         x={parchmentOuter.x}

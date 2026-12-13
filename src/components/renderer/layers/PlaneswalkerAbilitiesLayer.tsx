@@ -64,7 +64,7 @@ type AbilityRowModel = {
 }
 
 function PlaneswalkerAbilitiesLayer() {
-  const rulesPanelTransparent = useCardStore((s) => s.cardData.rulesPanelTransparent)
+  const rulesOpacity = useCardStore((s) => s.cardData.rulesPanelTransparent ? s.cardData.rulesPanelOpacity / 100 : 1)
   const {
     planeswalkerStaticText,
     planeswalkerAbilityCount,
@@ -348,13 +348,14 @@ function PlaneswalkerAbilitiesLayer() {
             />
           ) : (
             <Group key={`pw-ab-${idx}-${row.rowIndex}`} listening={false}>
-              {row.rowIndex % 2 === 1 && !rulesPanelTransparent ? (
+              {row.rowIndex % 2 === 1 && rulesOpacity > 0 ? (
                 <Rect
                   x={rulesRect.x}
                   y={row.y}
                   width={rulesRect.width}
                   height={row.rowHeight}
                   fill={ABILITY_ROW_SMOKED_FILL}
+                  opacity={rulesOpacity}
                   cornerRadius={ABILITY_ROW_SMOKED_CORNER_RADIUS}
                   listening={false}
                 />

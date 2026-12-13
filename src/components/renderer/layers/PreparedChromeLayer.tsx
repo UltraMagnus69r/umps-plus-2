@@ -1,3 +1,5 @@
+import { resolvePreModernRulesTextBoxContrastReferenceHex, resolvePreModernRulesTextBoxPublicUrl } from '../../../data/preModernRulesTextBoxOptions'
+import { resolveReadableInkOnPanel } from '../../../utils/rulesPanelColor'
 import { memo, useMemo } from 'react'
 import { Group, Image, Layer, Line, Rect, Shape, Text } from 'react-konva'
 import { shallow } from 'zustand/shallow'
@@ -71,10 +73,12 @@ function PanelCopy({ fit, rect, family, style, ink }: {
   )
 }
 
-function BookPage({ rect, right, transparent, cool, green }: {
+function BookPage({ rect, right, opacity, cool, green, materialImage, plain }: {
   rect: PreparedStageRect
   right: boolean
-  transparent: boolean
+  opacity: number
+  materialImage: HTMLImageElement | null
+  plain: boolean
   cool: boolean
   green: boolean
 }) {
@@ -84,7 +88,7 @@ function BookPage({ rect, right, transparent, cool, green }: {
     const spine = right ? x : x + width
     const edge = right ? x + width : x
     const direction = right ? 1 : -1
-    for (let sheet = transparent ? 0 : 2; sheet >= 0; sheet--) {
+    for (let sheet = opacity === 1 ? 2 : 0; sheet >= 0; sheet--) {
       const bottom = y + height + sheet * 5
       ctx.beginPath()
       ctx.moveTo(spine, y + 14)
@@ -94,14 +98,22 @@ function BookPage({ rect, right, transparent, cool, green }: {
       ctx.quadraticCurveTo(edge, bottom, edge - direction * 16, bottom)
       ctx.bezierCurveTo(edge - direction * width * 0.30, bottom - 5, spine + direction * 38, bottom - 8, spine, bottom)
       ctx.closePath()
-      if (!transparent) {
+      if (opacity > 0) {
         const fill = ctx.createLinearGradient(spine, 0, edge, 0)
         fill.addColorStop(0, green ? '#769482' : cool ? '#8c9eae' : '#a39888')
         fill.addColorStop(0.12, green ? '#c7dacf' : cool ? '#d7e2ea' : '#e0d4bd')
         fill.addColorStop(0.40, green ? '#e0ede5' : cool ? '#e8eef1' : '#f7edd9')
         fill.addColorStop(1, green ? '#c3dacb' : cool ? '#c5d2dc' : '#e3d5b9')
-        ctx.fillStyle = sheet ? '#bbb0a0' : fill
-        ctx.fill()
+        ctx.save()
+        ctx.globalAlpha *= opacity
+        if (!sheet && materialImage) {
+          ctx.clip()
+          ctx.drawImage(materialImage, x, y - 10, width, height + 10)
+        } else {
+          ctx.fillStyle = sheet ? '#bbb0a0' : plain ? '#ffffff' : fill
+          ctx.fill()
+        }
+        ctx.restore()
       }
       ctx.strokeStyle = sheet ? '#7b746d' : '#302e2d'
       ctx.lineWidth = sheet ? 2 : 4
@@ -111,10 +123,11 @@ function BookPage({ rect, right, transparent, cool, green }: {
 }
 
 function PreparedChromeLayer() {
-  const { layout, transparent, cardText, flavorText, rules, flavor, spellName, spellCost, spellType, spellText } =
+  const { layout, opacity, material, cardText, flavorText, rules, flavor, spellName, spellCost, spellType, spellText } =
     useCardStore((s) => ({
       layout: s.creatorLayoutPreview ?? s.cardData.layout,
-      transparent: s.cardData.rulesPanelTransparent,
+      opacity: s.cardData.rulesPanelTransparent ? s.cardData.rulesPanelOpacity / 100 : 1,
+      material: s.cardData.rulesPanelMaterial,
       cardText: s.cardData.cardText,
       flavorText: s.cardData.flavorText,
       rules: s.cardData.rulesTypography,
@@ -124,6 +137,7 @@ function PreparedChromeLayer() {
       spellType: s.cardData.preparedSpellType,
       spellText: s.cardData.preparedSpellText,
     }), shallow)
+  const materialImage = useKonvaPublicImage(material ? resolvePreModernRulesTextBoxPublicUrl(material) : null)
   const rulesKey = useEffectiveTypographyFontKey('rulesTypography', rules.fontKey)
   const flavorKey = useEffectiveTypographyFontKey('flavorTypography', flavor.fontKey)
   const rulesFace = resolveTypographyFontFace(rulesKey, rules.weight)
@@ -164,7 +178,8 @@ function PreparedChromeLayer() {
   const cost = resolveChunks(spellCost)
   const manaSize = Math.min(nameHeight * 0.65, spell.width * 0.43 / Math.max(1, cost.length))
   const nameWidth = headerWidth - PAD * 2 - (spellCost.trim() ? manaSize * cost.length + 8 : 0)
-  const rulesInk = rules.colorManual ? rules.color : BODY_INK
+  const materialInk = material && opacity > 0.5 ? resolveReadableInkOnPanel(resolvePreModernRulesTextBoxContrastReferenceHex(material)) : BODY_INK
+  const rulesInk = rules.colorManual ? rules.color : materialInk
   const heading = spellName.trim()
   const headingSize = fitSingleLineFontSize(ctx, { text: heading, fontFamily: HEADING_FONT, fontStyle: 'bold', startSize: nameHeight * 0.64, minSize: 15, maxWidth: nameWidth })
   const typeSize = fitSingleLineFontSize(ctx, { text: spellType, fontFamily: HEADING_FONT, fontStyle: 'bold', startSize: typeHeight * 0.74, minSize: 13, maxWidth: headerWidth - PAD * 2 })
@@ -190,8 +205,8 @@ function PreparedChromeLayer() {
 
   return (
     <Layer listening={false}>
-      <BookPage rect={main} right={adventure} transparent={transparent} cool={adventure} green={greenSpell} />
-      <BookPage rect={spell} right={!adventure} transparent={transparent} cool={adventure} green={greenSpell} />
+      <BookPage rect={main} right={adventure} opacity={opacity} materialImage={materialImage} plain={material === 'none'} cool={adventure} green={greenSpell} />
+      <BookPage rect={spell} right={!adventure} opacity={opacity} materialImage={materialImage} plain={material === 'none'} cool={adventure} green={greenSpell} />
       <PanelCopy fit={mainFit} rect={mainBody} family={rulesFace.fontStack} style={rulesFace.fontStyle} ink={rulesInk} />
       {dividerSpace > 0 && (
         <Line points={[flavorBody.x, flavorY - 15, flavorBody.x + flavorBody.width * 0.72, flavorY - 15]}
@@ -199,7 +214,7 @@ function PreparedChromeLayer() {
       )}
       {hasFlavor && (
         <PanelCopy fit={flavorFit} rect={flavorBody} family={flavorFace.fontStack} style={flavorStyle}
-          ink={flavor.colorManual ? flavor.color : BODY_INK} />
+          ink={flavor.colorManual ? flavor.color : materialInk} />
       )}
 
       <Rect x={spell.x} y={spell.y} width={headerWidth} height={nameHeight}

@@ -15,7 +15,7 @@ import { useCardStore } from '../../../store/useCardStore'
  * Land / Standard + Land / Borderless — fills the rules-text region with a bundled panel image.
  * Preview/export: same Konva stage stack as primary art; export uses full stage snapshot.
  */
-function LandSecondaryArtLayer() {
+function LandSecondaryArtLayer({ opacity = 1 }: { opacity?: number }) {
   const { currentLayout, activeLayout, panelId, classicBasicLand, typeLine } = useCardStore(
     (s) => ({
       currentLayout: s.currentLayout,
@@ -74,7 +74,7 @@ function LandSecondaryArtLayer() {
     const radius = plate.height * 0.62
     const fontSize = plate.height * 0.47
     return (
-      <Layer listening={false}>
+      <Layer opacity={opacity} listening={false}>
         <Text text={type} x={plate.x + 16} y={plate.y} width={plate.width * 0.45} height={plate.height} verticalAlign="middle" fontFamily="Beleren, Georgia, serif" fontStyle="bold" fontSize={fontSize} fill="#161416" />
         {subtype && <Text text={subtype} x={cx + radius + 14} y={plate.y} width={plate.width * 0.37} height={plate.height} verticalAlign="middle" fontFamily="Beleren, Georgia, serif" fontStyle="bold" fontSize={fontSize} fill="#161416" />}
         {classic && img && (
@@ -93,7 +93,7 @@ function LandSecondaryArtLayer() {
     const width = img.naturalWidth * scale
     const height = img.naturalHeight * scale
     return (
-      <Layer listening={false}>
+      <Layer opacity={opacity} listening={false}>
         <Rect {...rulesRect} fill={classic.color} />
         <Image image={img} x={rx + (rum - width) / 2} y={ry + (ruh - height) * 0.43} width={width} height={height} shadowColor="#24322c" shadowBlur={4} shadowOpacity={0.4} shadowOffsetY={5} />
       </Layer>
@@ -109,7 +109,7 @@ function LandSecondaryArtLayer() {
   const dy = ry + (ruh - dh) / 2
 
   return (
-    <Layer listening={false}>
+    <Layer opacity={opacity} listening={false}>
       <Group clipX={rx} clipY={ry} clipWidth={rum} clipHeight={ruh} listening={false}>
         <Image image={img} x={dx} y={dy} width={dw} height={dh} listening={false} />
       </Group>

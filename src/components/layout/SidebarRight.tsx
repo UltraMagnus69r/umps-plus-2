@@ -49,7 +49,7 @@ import {
   shouldShowSpellTextBoxSelector,
 } from '../../authority/progressiveDisclosureAuthority'
 import { SPELL_PANEL_OPTIONS } from '../../data/spellPanelOptions'
-import { PRE_MODERN_RULES_TEXT_BOX_OPTIONS } from '../../data/preModernRulesTextBoxOptions'
+import RulesBackgroundControl from './RulesBackgroundControl'
 import { CROWN_OPTIONS } from '../../data/crownOptions'
 import { CONSTRAINT_COPY } from '../../authority/constraintFeedbackAuthority'
 import CollapsibleSection from './CollapsibleSection'
@@ -263,7 +263,6 @@ const activeLayoutCapabilities = useMemo(
     innerBorderBackground !== 'identity' && outerBorderPngUrl(innerBorderBackground) != null
   const bezierPlateEnabled = useCardStore((s) => s.cardData.bezierPlateEnabled)
   const spellTextBoxId = useCardStore((s) => s.cardData.spellTextBoxId)
-  const preModernRulesTextBoxId = useCardStore((s) => s.cardData.preModernRulesTextBoxId)
   const crownProfile = useCardStore((s) => s.cardData.crownProfile)
   const crownAssetId = useCardStore((s) => s.cardData.crownAssetId)
   const pdColorInput = useMemo(
@@ -995,15 +994,7 @@ const activeLayoutCapabilities = useMemo(
         </FieldRow>
       ) : null}
       {shouldShowPreModernTextBoxSelector({ layoutFamily: activeLayout.family, layout: activeLayout }) ? (
-        <FieldRow label="Rules Text Box" layout="stacked">
-          <StyleOptionPicker creator={!!creatorSections} name="Rules text box background"
-            value={preModernRulesTextBoxId} options={PRE_MODERN_RULES_TEXT_BOX_OPTIONS} preview={(id) => ({ preModernRulesTextBoxId: id })}
-            onSelect={(id) => {
-            setField('preModernRulesTextBoxId', id)
-            commitState()
-          }}
-          />
-        </FieldRow>
+        <RulesBackgroundControl />
       ) : null}
       {shouldShowPlateGeometry(activeLayoutCapabilities) ? (
         <SwitchRow

@@ -195,7 +195,7 @@ function FrameLayer() {
     cardData: { layout: activeLayout },
   })
   const innerBorderEnabled = useCardStore((s) => s.cardData.innerBorderEnabled)
-  const rulesPanelTransparent = useCardStore((s) => s.cardData.rulesPanelTransparent)
+  const rulesOpacity = useCardStore((s) => s.cardData.rulesPanelTransparent ? s.cardData.rulesPanelOpacity / 100 : 1)
   const useContractArtChrome = supportsModernDummyLayout || supportsPreModernFaceLayout || supportsSagaClassChrome
   const planeswalkerBorderless = activeLayout.family === 'planeswalker' && activeLayout.variant === 'borderless'
   const borderlessLike = isBorderlessArtTreatmentLayout(activeLayout)
@@ -622,7 +622,7 @@ function FrameLayer() {
           y={rulesBoxY}
           sceneFunc={(ctx, _shape) => {
             const c = ctx as unknown as CanvasRenderingContext2D
-            const inner = supportsRulesTextBoxTexture || rulesPanelTransparent
+            const inner = supportsRulesTextBoxTexture || rulesOpacity === 0
               ? 'rgba(0,0,0,0)'
               : createBoxPanelInnerFillStyle(
                   c,
@@ -637,7 +637,7 @@ function FrameLayer() {
                   panelFrostEnabled,
                   panelFrostOpacity,
                 )
-            drawBeveledFrameOnContext(c, rulesBoxW, rulesBoxH, 0, inner, 'recessed', outerStrokeColor, bevelColors)
+            drawBeveledFrameOnContext(c, rulesBoxW, rulesBoxH, 0, inner, 'recessed', outerStrokeColor, bevelColors, { fillOpacity: rulesOpacity })
           }}
           listening={false}
         />
@@ -650,7 +650,7 @@ function FrameLayer() {
             const c = ctx as unknown as CanvasRenderingContext2D
             const panelW = modernV2RulesOuter.width - 2 * BEVEL_INSET
             const panelH = modernV2RulesOuter.height - 2 * BEVEL_INSET
-            const inner = supportsRulesTextBoxTexture || rulesPanelTransparent
+            const inner = supportsRulesTextBoxTexture || rulesOpacity === 0
               ? 'rgba(0,0,0,0)'
               : createBoxPanelInnerFillStyle(
                   c,
@@ -676,8 +676,11 @@ function FrameLayer() {
               false,
               PW_MODERN_V2_RULES_BOX_BOTTOM_CORNER_RADIUS_PX,
             )
+            c.save()
+            c.globalAlpha *= rulesOpacity
             c.fillStyle = inner
             c.fill()
+            c.restore()
           }}
           listening={false}
         />

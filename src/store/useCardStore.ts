@@ -309,6 +309,8 @@ export interface CardData {
   rulesTextBoxTextureOpacity: number
   /** Rules text box panel fill (`#RRGGBB`); under texture when Surface FX texture is on, else FrameLayer. */
   rulesPanelTransparent: boolean
+  rulesPanelOpacity: number
+  rulesPanelMaterial: string
   rulesTextBoxColor: string
   /** Name plate raised panel fill (`#RRGGBB`). */
   nameBoxColor: string
@@ -1250,6 +1252,8 @@ export const defaultCardData: CardData = {
   rulesTextBoxTexture: '',
   rulesTextBoxTextureOpacity: 1.0,
   rulesPanelTransparent: false,
+  rulesPanelOpacity: 0,
+  rulesPanelMaterial: '',
   rulesTextBoxColor: DEFAULT_PANEL_BOX_HEX,
   nameBoxColor: DEFAULT_PANEL_BOX_HEX,
   typeLineBoxColor: DEFAULT_PANEL_BOX_HEX,
@@ -1416,6 +1420,9 @@ function normalizeSnapshot(s: Snapshot, allowPair = true): Snapshot {
         ? anyS.rulesTextBoxTextureOpacity
         : defaultCardData.rulesTextBoxTextureOpacity,
     rulesPanelTransparent: anyS?.rulesPanelTransparent === true,
+    rulesPanelOpacity: typeof anyS?.rulesPanelOpacity === 'number' && Number.isFinite(anyS.rulesPanelOpacity)
+      ? Math.max(0, Math.min(100, anyS.rulesPanelOpacity)) : 0,
+    rulesPanelMaterial: anyS?.rulesPanelMaterial ? normalizePreModernRulesTextBoxId(anyS.rulesPanelMaterial) : '',
     rulesTextBoxColor: sanitizePanelBackground(anyS?.rulesTextBoxColor, defaultCardData.rulesTextBoxColor),
     crownBackground: sanitizeCrownBackground(anyS?.crownBackground),
     crownProfile: anyS?.crownProfile === 'arch' || anyS?.crownProfile === 'scalloped' ? anyS.crownProfile : 'crest',

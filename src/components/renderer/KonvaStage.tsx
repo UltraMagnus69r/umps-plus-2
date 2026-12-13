@@ -124,12 +124,15 @@ function KonvaStage({
     currentLayout,
     crownAssetId,
   })
-  const rulesPanelTransparent = useCardStore((s) => s.cardData.rulesPanelTransparent)
+  const rulesOpacity = useCardStore((s) => s.cardData.rulesPanelTransparent ? s.cardData.rulesPanelOpacity / 100 : 1)
+  const material = useCardStore((s) => s.cardData.rulesPanelMaterial)
+  const useMaterial = Boolean(material) && !layoutCaps.supportsPreparedChrome &&
+    (layoutCaps.supportsRulesTextBoxTexture || layoutCaps.supportsPreModernTextBoxFrame || layoutCaps.supportsPlaneswalkerModernV2Layout)
   const emblem = activeLayout.variant === 'emblem'
   const borderlessPlaneswalker = activeLayout.family === 'planeswalker' && activeLayout.variant === 'borderless'
-  const translucentRules = !rulesPanelTransparent && activeLayout.variant === 'borderless' &&
+  const translucentRules = !useMaterial && activeLayout.variant === 'borderless' &&
     layoutCaps.supportsRulesTextBoxTexture && (borderlessPlaneswalker || borderlessRulesBacking !== 'frame')
-  const translucentRulesRect = (translucentRules || emblem)
+  const translucentRulesRect = (translucentRules || (emblem && !useMaterial))
     ? layoutRegionToStageRect(getActiveLayoutRegionsFromState({
         currentLayout,
         cardData: { layout: activeLayout },
@@ -358,9 +361,9 @@ function KonvaStage({
                 {layoutCaps.supportsSagaClassChrome ? <SagaClassChromeLayer /> : null}
                 {showCrown ? <CrownLayer /> : null}
                 {layoutCaps.supportsNamePlateBox ? <NamePlateLayer /> : null}
-                {showRulesTexture && !translucentRules && !rulesPanelTransparent && !emblem ? <RulesTextBoxTextureLayer /> : null}
-                {layoutCaps.supportsSpellTextBoxPanel && !rulesPanelTransparent ? <SpellTextBoxLayer /> : null}
-                {showBundledRulesPanel && !translucentRules && !usePrintRulesPanel && !rulesPanelTransparent ? <PreModernRulesTextBoxLayer /> : null}
+                {showRulesTexture && !translucentRules && !useMaterial && !emblem && rulesOpacity > 0 ? <RulesTextBoxTextureLayer opacity={rulesOpacity} /> : null}
+                {layoutCaps.supportsSpellTextBoxPanel && !useMaterial && rulesOpacity > 0 ? <SpellTextBoxLayer opacity={rulesOpacity} /> : null}
+                {(useMaterial || (showBundledRulesPanel && !translucentRules && !usePrintRulesPanel)) && rulesOpacity > 0 ? <PreModernRulesTextBoxLayer opacity={rulesOpacity} material={useMaterial ? material : undefined} /> : null}
                 {translucentRulesRect && (
                   <Layer listening={false}>
                     {borderlessPlaneswalker ? <Shape listening={false} sceneFunc={(context) => {
@@ -368,13 +371,13 @@ function KonvaStage({
                       const { x, y, width, height } = translucentRulesRect
                       ctx.beginPath()
                       addPlaneswalkerModernV2RulesPanelPath(ctx, x, y, width, height, 18, false, 38)
-                      const opacity = borderlessRulesBacking === 'frame' ? 0.77 : borderlessRulesOpacity / 100
+                      const opacity = (borderlessRulesBacking === 'frame' ? 0.77 : borderlessRulesOpacity / 100) * rulesOpacity
                       ctx.fillStyle = borderlessRulesBacking === 'dark'
                         ? `rgba(23,21,26,${opacity})` : `rgba(224,229,236,${opacity})`
                       ctx.fill()
                     }} /> : <Rect
                       {...translucentRulesRect}
-                      fill={emblem ? (rulesPanelTransparent ? 'transparent' : '#d1d2df') : borderlessRulesBacking === 'dark' ? '#17151a' : '#f3eee0'}
+                      fill={emblem ? `rgba(209,210,223,${rulesOpacity})` : borderlessRulesBacking === 'dark' ? `rgba(23,21,26,${rulesOpacity})` : `rgba(243,238,224,${rulesOpacity})`}
                       stroke={emblem ? '#443e50' : borderlessRulesBacking === 'dark' ? '#927a6c' : '#66564c'}
                       opacity={emblem ? 1 : borderlessRulesOpacity / 100}
                       strokeWidth={emblem ? 8 : 4}
@@ -404,7 +407,7 @@ function KonvaStage({
                 )}
                 {/* Battle: type plate above rules parchment for clean MotM transition. */}
                 {layoutCaps.usesLandscapeStage ? <BattleTypePlateLayer /> : null}
-                {activeLayout.family === 'land' && !rulesPanelTransparent ? <LandSecondaryArtLayer /> : null}
+                {activeLayout.family === 'land' && !useMaterial && rulesOpacity > 0 ? <LandSecondaryArtLayer opacity={rulesOpacity} /> : null}
                 {/* Rules bg (texture / parchment / plate) → watermark → rules text */}
                 <WatermarkLayer />
                 {layoutCaps.supportsPreparedChrome ? <PreparedChromeLayer /> : null}

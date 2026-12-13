@@ -11,7 +11,7 @@ import {
   PW_MODERN_V2_RULES_BOX_BOTTOM_BOW_DEPTH_PX,
   PW_MODERN_V2_RULES_BOX_BOTTOM_CORNER_RADIUS_PX,
 } from '../../../authority/planeswalkerModernV2LayoutAuthority'
-import { getActiveLayoutCapabilitiesFromState } from '../../../authority/layoutRegistry'
+import { getActiveLayoutCapabilitiesFromState, getActiveLayoutRegionsFromState, layoutRegionToStageRect } from '../../../authority/layoutRegistry'
 import type { LayoutId } from '../../../authority/layoutTaxonomy'
 import {
   isNonePreModernRulesTextBoxId,
@@ -31,7 +31,7 @@ const NONE_RULES_BOX_FILL = '#ffffff'
  * Modern V2 fills the bowed rules panel silhouette (flat top/sides, bowed bottom).
  * `none` draws a plain white plate (no parchment chrome asset).
  */
-function PreModernRulesTextBoxLayer() {
+function PreModernRulesTextBoxLayer({ opacity, material }: { opacity: number; material?: string }) {
   const { currentLayout, activeLayout, panelId } = useCardStore(
     (s) => ({
       currentLayout: s.currentLayout,
@@ -47,17 +47,22 @@ function PreModernRulesTextBoxLayer() {
   })
 
   const modernV2Layout = caps.supportsPlaneswalkerModernV2Layout
-  const showBundledRulesPanel = caps.supportsPreModernTextBoxFrame || modernV2Layout
-  const noneFill = isNonePreModernRulesTextBoxId(panelId)
-  const url = showBundledRulesPanel && !noneFill ? resolvePreModernRulesTextBoxPublicUrl(panelId) : null
+  const showBundledRulesPanel = Boolean(material) || caps.supportsPreModernTextBoxFrame || modernV2Layout
+  const backgroundId = material ?? panelId
+  const noneFill = isNonePreModernRulesTextBoxId(backgroundId)
+  const url = showBundledRulesPanel && !noneFill ? resolvePreModernRulesTextBoxPublicUrl(backgroundId) : null
 
   const innerRect = useMemo(() => {
     if (!showBundledRulesPanel) return null
     if (modernV2Layout) return null
     /** Battle: Zendikar wide bottom rules seat — not portrait M15 text-box rect. */
     if (isBattleLayout(activeLayout)) return getBattleRulesRect()
+    if (!caps.supportsPreModernTextBoxFrame) {
+      const regions = getActiveLayoutRegionsFromState({ currentLayout, cardData: { layout: activeLayout } })
+      return layoutRegionToStageRect(regions.rulesText)
+    }
     return caps.supportsModernDummyLayout ? getModernDummyTextBoxInnerRect() : getPreModernTextBoxInnerRect()
-  }, [showBundledRulesPanel, modernV2Layout, caps.supportsModernDummyLayout, activeLayout])
+  }, [showBundledRulesPanel, modernV2Layout, caps.supportsModernDummyLayout, caps.supportsPreModernTextBoxFrame, currentLayout, activeLayout])
 
   const modernV2Panel = useMemo(() => {
     if (!modernV2Layout) return null
@@ -94,7 +99,7 @@ function PreModernRulesTextBoxLayer() {
   if (modernV2Panel) {
     const { x, y, panelW, panelH, bowDepth, bottomCornerR } = modernV2Panel
     return (
-      <Layer listening={false}>
+      <Layer opacity={opacity} listening={false}>
         <Shape
           x={x}
           y={y}
@@ -126,7 +131,7 @@ function PreModernRulesTextBoxLayer() {
 
   if (noneFill) {
     return (
-      <Layer listening={false}>
+      <Layer opacity={opacity} listening={false}>
         <Rect
           x={innerRect.x}
           y={innerRect.y}
@@ -140,7 +145,7 @@ function PreModernRulesTextBoxLayer() {
   }
 
   return (
-    <Layer listening={false}>
+    <Layer opacity={opacity} listening={false}>
       <Image
         image={img!}
         x={innerRect.x}
