@@ -1,7 +1,7 @@
 {
   "name": "pipmint",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "PipMint · Custom Card Creator",
   "author": "UltraMagnus",
   "desktopName": "pipmint.desktop",
@@ -21,10 +21,10 @@
     "android:build": "npm run build && npx cap sync android && cd android && ./gradlew assembleDebug",
     "android:apk": "npm run android:build",
     "electron:dev": "npm run build && electron .",
-    "desktop:linux": "npm run build && electron-builder --linux deb rpm",
-    "desktop:win": "npm run build && electron-builder --win nsis portable zip",
-    "desktop:build": "npm run build && electron-builder --linux deb rpm --win nsis portable zip",
-    "desktop:dir": "npm run build && electron-builder --linux dir --win dir",
+    "desktop:linux": "npm run build && electron-builder --linux deb rpm --publish never",
+    "desktop:win": "npm run build && electron-builder --win nsis portable zip --publish never",
+    "desktop:build": "npm run build && electron-builder --linux deb rpm --win nsis portable zip --publish never",
+    "desktop:dir": "npm run build && electron-builder --linux dir --win dir --publish never",
     "desktop": "npm run build && electron ."
   },
   "dependencies": {
@@ -34,6 +34,7 @@
     "@capacitor/filesystem": "^8.1.4",
     "@capacitor/share": "^8.0.3",
     "clsx": "^2.1.1",
+    "electron-updater": "^6.8.11",
     "jspdf": "^4.2.1",
     "konva": "^9.3.18",
     "lucide-react": "^0.469.0",
@@ -112,7 +113,8 @@
         }
       ],
       "executableName": "PipMint",
-      "icon": "build/icon.ico"
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": false
     },
     "nsis": {
       "oneClick": false,
@@ -127,6 +129,17 @@
     },
     "portable": {
       "artifactName": "${productName}-Portable-${version}.${ext}"
-    }
+    },
+    "rpm": {
+      "artifactName": "${productName}-${version}.${arch}.${ext}",
+      "packageName": "pipmint"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "UltraMagnus69r",
+        "repo": "umps-plus-2"
+      }
+    ]
   }
 }
