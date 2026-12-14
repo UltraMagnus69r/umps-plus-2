@@ -178,11 +178,16 @@ function PowerToughnessOverlayLayer() {
     ],
   )
 
-  const { supportsPowerToughnessBox, supportsModernDummyLayout, supportsFloatingTextTreatment, useLandFullArtManaCircle } =
-    getActiveLayoutCapabilitiesFromState({
-      currentLayout,
-      cardData: { layout: activeLayout },
-    })
+  const {
+    supportsPowerToughnessBox,
+    supportsModernDummyLayout,
+    supportsFloatingTextTreatment,
+    supportsPreModernFaceLayout,
+    useLandFullArtManaCircle,
+  } = getActiveLayoutCapabilitiesFromState({
+    currentLayout,
+    cardData: { layout: activeLayout },
+  })
   const standardFullArt = supportsFloatingTextTreatment
   const identityManaCost = useLandFullArtManaCircle
     ? landFullArtManaCircleKeyToBracketToken(landFullArtManaCircleKey)
@@ -232,8 +237,10 @@ function PowerToughnessOverlayLayer() {
   const ptInnerWEff = lowerRightRect?.width ?? ptInnerW
   const ptInnerHEff = lowerRightRect?.height ?? ptInnerH
 
+  /** Pre-Modern raised P/T uses the shifted contract slot (same as Modern dummy / Battle). */
   const useContractPtSlot = Boolean(
-    (supportsModernDummyLayout || battleLayout) && lowerRightRect,
+    (supportsModernDummyLayout || battleLayout || (supportsPreModernFaceLayout && supportsPowerToughnessBox)) &&
+      lowerRightRect,
   )
   const ptFrameX = useContractPtSlot ? lowerRightRect!.x - BEVEL_INSET : ptXEff
   const ptFrameY = useContractPtSlot ? lowerRightRect!.y - BEVEL_INSET : ptY
