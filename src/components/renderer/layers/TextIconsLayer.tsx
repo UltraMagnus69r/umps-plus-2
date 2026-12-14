@@ -6,7 +6,7 @@ import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } fro
 import { Group, Image, Layer, Text, Ellipse, Rect, Shape, Circle, Wedge } from 'react-konva'
 import Konva from 'konva'
 import { shallow } from 'zustand/shallow'
-import { getStandardLayoutGeometry, METADATA_FONT_SIZE, SPELL_PRE_MODERN_NAME_STRIP_PADDING_PX, SPELL_PRE_MODERN_RULES_TEXT_SHIFT_UP_PX, SPELL_PRE_MODERN_RULES_TOP_PADDING_PX, SPELL_PRE_MODERN_SET_SYMBOL_SCALE, SPELL_PRE_MODERN_TYPE_LINE_STRIP_PADDING_PX, STAGE_WIDTH, BEVEL_INSET } from '../../../authority/geometryAuthority'
+import { getStandardLayoutGeometry, METADATA_FONT_SIZE, SPELL_PRE_MODERN_NAME_STRIP_PADDING_PX, SPELL_PRE_MODERN_RULES_TEXT_SHIFT_UP_PX, SPELL_PRE_MODERN_RULES_TOP_PADDING_PX, SPELL_PRE_MODERN_SET_SYMBOL_SCALE, STAGE_WIDTH, BEVEL_INSET } from '../../../authority/geometryAuthority'
 import {
   getActiveLayoutCapabilitiesFromState,
   getActiveLayoutRegionsFromState,
@@ -1036,11 +1036,6 @@ function TextIconsLayer() {
     recipeTypeMinFont,
   ])
 
-  const spellPreModernTypeTextY = useMemo(
-    () => artRect.y + artRect.height + BEVEL_INSET + SPELL_PRE_MODERN_TYPE_LINE_STRIP_PADDING_PX,
-    [artRect.y, artRect.height],
-  )
-
   const spellArtOuterBottom = artRect.y + artRect.height + BEVEL_INSET
   const spellRulesInner = useMemo(
     () =>
@@ -1794,14 +1789,12 @@ function TextIconsLayer() {
         text={cardTypeLine}
         x={(preModernFaceText ? artRect.x : typeInnerX) + typeLineLeftPad + indicatorGap}
         y={floorToHalfPx(
-          supportsPreModernFaceLayout
-            ? spellPreModernTypeTextY
-            : preModernFaceText
-              ? typeInnerY
-              : typeInnerY + TYPE_LINE_TEXT_Y_NUDGE_PX,
+          supportsPreModernFaceLayout || preModernFaceText
+            ? typeInnerY
+            : typeInnerY + TYPE_LINE_TEXT_Y_NUDGE_PX,
         )}
         width={typeLineMaxWidth}
-        height={supportsPreModernFaceLayout ? typeFontSize : typeInnerH}
+        height={typeInnerH}
         wrap="none"
         lineHeight={1}
         fontFamily={typeStack}
@@ -1815,7 +1808,7 @@ function TextIconsLayer() {
         shadowBlur={standardFullArt ? SECONDARY_STYLE_SHADOW_BLUR : 0}
         shadowOffset={standardFullArt ? TEXT_SHADOW_OFFSET : undefined}
         align="left"
-        verticalAlign={supportsPreModernFaceLayout ? 'top' : 'middle'}
+        verticalAlign="middle"
       />
       )}
 
@@ -2017,11 +2010,7 @@ function TextIconsLayer() {
         <Group
           key={`custom-set-icon-${iconBoxS}`}
           x={(preModernFaceText ? artRect.x + artRect.width : typeX + typeW) - iconBoxS - setIconPad}
-          y={
-            supportsPreModernFaceLayout
-              ? spellPreModernTypeTextY + (typeFontSize - iconBoxS) / 2
-              : typeY + (typeH - iconBoxS) / 2
-          }
+          y={typeY + (typeH - iconBoxS) / 2}
           clipX={0}
           clipY={0}
           clipWidth={iconBoxS}
