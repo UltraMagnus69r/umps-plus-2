@@ -1,7 +1,7 @@
 {
   "name": "pipmint",
   "private": true,
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "PipMint · Custom Card Creator",
   "author": "UltraMagnus",
   "desktopName": "pipmint.desktop",
@@ -141,5 +141,6 @@
         "repo": "umps-plus-2"
       }
     ]
-  }
+  },
+  "homepage": "https://github.com/UltraMagnus69r/umps-plus-2"
 }
