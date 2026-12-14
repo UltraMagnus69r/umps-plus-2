@@ -1,6 +1,9 @@
 /**
  * Module 5.2 — Local watermark assets (Typal guild set). Paths are served from `public/watermarks/`.
+ * Permanent Settings uploads use `customasset:watermarks:<id>` values (see customAssetAuthority).
  */
+import { isCustomAssetValue, parseCustomAssetValue } from '../services/customAssets/customAssetAuthority'
+import { resolveCustomAssetSrc } from '../store/useCustomAssetsStore'
 
 export const WATERMARK_PATH_KEYS = [
   'none',
@@ -17,11 +20,13 @@ export const WATERMARK_PATH_KEYS = [
   'simic',
 ] as const
 
-export type WatermarkPathKey = (typeof WATERMARK_PATH_KEYS)[number]
+export type WatermarkBuiltinKey = (typeof WATERMARK_PATH_KEYS)[number]
+/** Built-in key, legacy one-shot upload (`custom`), or permanent `customasset:watermarks:<id>`. */
+export type WatermarkPathKey = WatermarkBuiltinKey | (string & {})
 
-export const WATERMARK_SELECT_OPTIONS: { value: WatermarkPathKey; label: string }[] = [
+export const WATERMARK_SELECT_OPTIONS: { value: WatermarkBuiltinKey; label: string }[] = [
   { value: 'none', label: 'None' },
-  { value: 'custom', label: 'Custom (Upload)' },
+  { value: 'custom', label: 'Custom (one-shot upload)' },
   { value: 'azorius', label: 'Azorius' },
   { value: 'boros', label: 'Boros' },
   { value: 'dimir', label: 'Dimir' },
@@ -34,10 +39,15 @@ export const WATERMARK_SELECT_OPTIONS: { value: WatermarkPathKey; label: string 
   { value: 'simic', label: 'Simic' },
 ]
 
-/** Public URL for Konva Image `src` (Vite `public/`). */
+/** Public URL for Konva Image `src` (Vite `public/` or permanent custom library). */
 export function getWatermarkAssetUrl(key: WatermarkPathKey): string | null {
   if (key === 'none') return null
   if (key === 'custom') return null
+  if (isCustomAssetValue(key)) {
+    const parsed = parseCustomAssetValue(key)
+    if (parsed?.kind !== 'watermarks') return null
+    return resolveCustomAssetSrc(key)
+  }
   return `/watermarks/${key}.png`
 }
 
@@ -69,5 +79,7 @@ export function mapScryfallWatermarkToPath(raw: string | null | undefined): Wate
 }
 
 export function isWatermarkPathKey(v: string): v is WatermarkPathKey {
-  return (WATERMARK_PATH_KEYS as readonly string[]).includes(v)
+  if ((WATERMARK_PATH_KEYS as readonly string[]).includes(v)) return true
+  const parsed = parseCustomAssetValue(v)
+  return parsed?.kind === 'watermarks'
 }

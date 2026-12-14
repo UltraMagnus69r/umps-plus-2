@@ -1,27 +1,31 @@
 # PipMint
 
-**PipMint · Custom Card Creator** (v0.3.0)
+**PipMint · Custom Card Creator** (v0.5.0)
 
 Custom Magic-style card studio for web, desktop (Electron), and Android (Capacitor).
 
+The **desktop app does not require a login**. Cloudflare Access and the Generate Art password apply only to the hosted site.
+
 ## Get installers
 
-Prebuilt packages are on the **[GitHub Release for v0.3.0](https://github.com/UltraMagnus69r/umps-plus-2/releases/tag/v0.3.0)** (too large for the git tree):
+Prebuilt packages go on **[GitHub Releases](https://github.com/UltraMagnus69r/umps-plus-2/releases)** (too large for the git tree). See [DESKTOP.md](DESKTOP.md) for Fedora, Bazzite, Windows, and how updates work.
 
 | File | Platform |
 |------|----------|
-| `PipMint-Setup-0.3.0.exe` | Windows installer |
-| `PipMint-Portable-0.3.0.exe` | Windows portable (no install) |
-| `PipMint-0.3.0.x86_64.rpm` | Fedora / RHEL |
-| `PipMint-0.3.0-debug.apk` | Android (sideload) |
+| `PipMint-Setup-0.5.0.exe` | Windows installer |
+| `PipMint-Portable-0.5.0.exe` | Windows portable (no install) |
+| `PipMint-0.5.0.x86_64.rpm` | Fedora / Bazzite / RHEL |
+| `pipmint_0.5.0_amd64.deb` | Debian / Ubuntu (when built) |
 
-**Fedora:** `sudo dnf install ./PipMint-0.3.0.x86_64.rpm`
+**Fedora:** `sudo dnf install ./PipMint-0.5.0.x86_64.rpm`
 
-**Windows:** run `PipMint-Setup-0.3.0.exe`, or use the portable `.exe`.
+**Bazzite:** `rpm-ostree install ./PipMint-0.5.0.x86_64.rpm` then reboot.
 
-**Android:** `adb install -r PipMint-0.3.0-debug.apk` (or open the APK on device).
+**Windows:** run `PipMint-Setup-0.5.0.exe`, or use the portable `.exe`.
 
-Debian `.deb` is built with `npm run desktop:linux` when needed; include it in the Desktop installer set when present.
+Linux build output (local): `dist-desktop/PipMint-0.5.0.x86_64.rpm`
+
+Desktop **File → Settings** stores permanent custom borders / watermarks / expansion symbols under Electron `userData/custom-assets/` (no website login).
 
 ## Develop from source
 
@@ -29,6 +33,8 @@ Debian `.deb` is built with `npm run desktop:linux` when needed; include it in t
 npm install
 npm run dev
 ```
+
+Vite: **http://localhost:5173/**
 
 Production web build:
 

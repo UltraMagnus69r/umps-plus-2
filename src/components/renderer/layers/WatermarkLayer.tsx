@@ -7,6 +7,7 @@ import {
 } from '../../../authority/layoutRegistry'
 import { getWatermarkAssetUrl } from '../../../authority/watermarkAuthority'
 import { useCardStore } from '../../../store/useCardStore'
+import { useCustomAssetsStore } from '../../../store/useCustomAssetsStore'
 import type { LayoutId } from '../../../authority/layoutTaxonomy'
 
 /**
@@ -25,6 +26,8 @@ function WatermarkLayer() {
     shallow,
   )
 
+  // Re-resolve when permanent custom assets hydrate / change.
+  useCustomAssetsStore((s) => s.assets.watermarks)
   const assetUrl = watermarkPath === 'custom' ? customWatermarkDataUrl || null : getWatermarkAssetUrl(watermarkPath)
   const [imgEl, setImgEl] = useState<HTMLImageElement | null>(null)
 

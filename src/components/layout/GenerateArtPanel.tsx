@@ -4,6 +4,10 @@ import { useCardStore } from '../../store/useCardStore'
 
 const FIELD = 'ui-focus-ring w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--surface)] px-3 py-2 text-sm'
 
+function isDesktopApp() {
+  return typeof location !== 'undefined' && location.protocol === 'umps:'
+}
+
 async function requestArt(action: 'unlock' | 'generate', body: object) {
   const response = await fetch('/api/art/' + action, {
     method: 'POST',
@@ -86,7 +90,12 @@ export default function GenerateArtPanel() {
         aria-expanded={open} aria-controls={id} onClick={toggle}>
         {open ? 'Close Generate Art' : 'Generate Art'}
       </button>
-      {open && (
+      {open && isDesktopApp() && (
+        <p id={id} className="text-sm text-[var(--text-muted,#636366)]">
+          Generate Art stays on the hosted website. This desktop app does not require that password — upload artwork here to keep working offline.
+        </p>
+      )}
+      {open && !isDesktopApp() && (
         <form id={id} className="space-y-3 rounded-xl border border-[var(--border-subtle)] p-3"
           aria-label="Generate Art" aria-busy={busy} onSubmit={submit}>
           {!unlocked && <label className="block space-y-1 text-sm">

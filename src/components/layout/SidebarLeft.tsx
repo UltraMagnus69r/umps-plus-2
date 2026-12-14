@@ -38,6 +38,8 @@ import {
 } from 'lucide-react'
 import { shallow } from 'zustand/shallow'
 import { getWorkflowDerivationSnapshot, useCardStore } from '../../store/useCardStore'
+import { encodeCustomAssetValue, isCustomAssetValue } from '../../services/customAssets/customAssetAuthority'
+import { useCustomAssetsStore } from '../../store/useCustomAssetsStore'
 import { getActiveLayoutCapabilitiesFromState } from '../../authority/layoutRegistry'
 import { DEFAULT_CARD_COPYRIGHT } from '../../authority/collectorDataAuthority'
 import type { LayoutId } from '../../authority/layoutTaxonomy'
@@ -216,6 +218,74 @@ function useCaretPreservingField<T extends HTMLInputElement | HTMLTextAreaElemen
     onClick: (e) => capture(e.currentTarget),
     onMouseUp: (e) => capture(e.currentTarget),
   }
+}
+
+function CustomExpansionSymbolPicker() {
+  const assets = useCustomAssetsStore((s) => s.assets['expansion-symbols'])
+  const setIconImage = useCardStore((s) => s.cardData.setIconImage ?? '')
+  const setField = useCardStore((s) => s.setField)
+  const commitState = useCardStore((s) => s.commitState)
+  const openSettings = useCustomAssetsStore((s) => s.openSettings)
+
+  if (assets.length === 0) {
+    return (
+      <div className="space-y-1">
+        <div className="text-[11px] font-semibold uppercase tracking-wide text-neutral-500">CUSTOM</div>
+        <p className={UI_GUIDANCE_INLINE}>
+          No permanent expansion symbols yet.{' '}
+          <button type="button" className="underline underline-offset-2" onClick={() => openSettings()}>
+            Open Settings
+          </button>{' '}
+          to upload.
+        </p>
+      </div>
+    )
+  }
+
+  return (
+    <div className="space-y-1.5">
+      <div className="text-[11px] font-semibold uppercase tracking-wide text-neutral-500">CUSTOM</div>
+      <div className="grid grid-cols-3 gap-2">
+        {assets.map((asset) => {
+          const value = encodeCustomAssetValue('expansion-symbols', asset.id)
+          const selected = setIconImage === value
+          return (
+            <button
+              key={asset.id}
+              type="button"
+              aria-pressed={selected}
+              className={`overflow-hidden rounded-lg border text-left ${
+                selected
+                  ? 'border-neutral-900 ring-2 ring-neutral-500 dark:border-neutral-100'
+                  : 'border-neutral-200 dark:border-[var(--sb-border)]'
+              }`}
+              onClick={() => {
+                setField('setIconImage', selected ? '' : value)
+                commitState()
+              }}
+            >
+              <div className="aspect-square bg-neutral-100 p-1 dark:bg-neutral-900">
+                <img src={asset.src} alt="" className="h-full w-full object-contain" draggable={false} />
+              </div>
+              <span className="block truncate px-1.5 py-1 text-[10px] font-medium">{asset.name}</span>
+            </button>
+          )
+        })}
+      </div>
+      {isCustomAssetValue(setIconImage) ? (
+        <button
+          type="button"
+          className="text-[11px] font-semibold text-neutral-500 underline-offset-2 hover:underline"
+          onClick={() => {
+            setField('setIconImage', '')
+            commitState()
+          }}
+        >
+          Clear custom symbol
+        </button>
+      ) : null}
+    </div>
+  )
 }
 
 type LeftOpenStored = LeftSectionKey | 'none' | 'rules' | 'flavor'
@@ -1061,6 +1131,7 @@ export default function SidebarLeft({ inspectorSegment, flowStepId = null, creat
 
               <div className="space-y-2 pt-2">
                 <div className={LABEL_CLASS}>Expansion Symbol Upload</div>
+                <CustomExpansionSymbolPicker />
                 <input
                   type="file"
                   accept="image/*"
