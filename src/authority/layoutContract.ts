@@ -56,7 +56,7 @@ export type LayoutCapabilityFlags = {
   supportsPreModernFaceLayout: boolean
   /** Standard / Land Pre-Modern: fixed recessed rules text box (art-box style frame). */
   supportsPreModernTextBoxFrame: boolean
-  /** Standard / Pre-Modern: inline P/T below rules text box (no P/T chrome box). */
+  /** Pre-Modern layouts that still use inline footer P/T (no raised chrome box). */
   supportsPreModernInlinePowerToughness: boolean
   /** Standard / Modern: contract-driven plate + P/T slots (pre-modern column, modern chrome). */
   supportsModernDummyLayout: boolean
