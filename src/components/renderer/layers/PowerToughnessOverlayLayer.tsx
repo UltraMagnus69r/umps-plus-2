@@ -8,6 +8,7 @@ import {
   getStandardLayoutGeometry,
   reverseBezierPlatePathInLocalRect,
 } from '../../../authority/geometryAuthority'
+import { PRE_MODERN_PT_BOX_CORNER_RADIUS_PX } from '../../../authority/preModernTextBoxAuthority'
 import {
   layoutPtSlashCenteredText,
   type PtGlyphInkMetrics,
@@ -218,8 +219,16 @@ function PowerToughnessOverlayLayer() {
     : activeRegions.lowerRight
       ? layoutRegionToStageRect(activeRegions.lowerRight.rect)
       : null
+  /**
+   * Standard / Pre-Modern raised P/T: square-ish rounded chrome (not reverse-Bezier lozenge),
+   * transparent fill with border only — seat comes from contract lowerRight.
+   */
+  const preModernRaisedPtChrome = Boolean(
+    supportsPreModernFaceLayout && supportsPowerToughnessBox && !battleLayout,
+  )
+
   /** Battle defense badge stays compact at Zendikar BR — no reverse-Bezier span across rules. */
-  const effectivePtBarShape = battleLayout
+  const effectivePtBarShape = battleLayout || preModernRaisedPtChrome
     ? 'rounded'
     : resolveEffectiveNameplateShape(bezierPlateEnabled, ptBarShape)
 
@@ -237,15 +246,25 @@ function PowerToughnessOverlayLayer() {
   const ptInnerWEff = lowerRightRect?.width ?? ptInnerW
   const ptInnerHEff = lowerRightRect?.height ?? ptInnerH
 
-  /** Pre-Modern raised P/T uses the shifted contract slot (same as Modern dummy / Battle). */
+  /** Pre-Modern raised P/T uses the contract slot (same as Modern dummy / Battle). */
   const useContractPtSlot = Boolean(
-    (supportsModernDummyLayout || battleLayout || (supportsPreModernFaceLayout && supportsPowerToughnessBox)) &&
+    (supportsModernDummyLayout || battleLayout || preModernRaisedPtChrome) &&
       lowerRightRect,
   )
-  const ptFrameX = useContractPtSlot ? lowerRightRect!.x - BEVEL_INSET : ptXEff
-  const ptFrameY = useContractPtSlot ? lowerRightRect!.y - BEVEL_INSET : ptY
-  const ptFrameW = useContractPtSlot ? lowerRightRect!.width + 2 * BEVEL_INSET : ptW
-  const ptFrameH = useContractPtSlot ? lowerRightRect!.height + 2 * BEVEL_INSET : ptH
+  /** Pre-Modern: lowerRight is already the inner face — add a thin stroke margin, not full bevel inset. */
+  const preModernPtStrokePad = preModernRaisedPtChrome ? Math.max(2, Math.round(FRAME_BOX_OUTER_STROKE_PX)) : BEVEL_INSET
+  const ptFrameX = useContractPtSlot
+    ? lowerRightRect!.x - (preModernRaisedPtChrome ? preModernPtStrokePad : BEVEL_INSET)
+    : ptXEff
+  const ptFrameY = useContractPtSlot
+    ? lowerRightRect!.y - (preModernRaisedPtChrome ? preModernPtStrokePad : BEVEL_INSET)
+    : ptY
+  const ptFrameW = useContractPtSlot
+    ? lowerRightRect!.width + 2 * (preModernRaisedPtChrome ? preModernPtStrokePad : BEVEL_INSET)
+    : ptW
+  const ptFrameH = useContractPtSlot
+    ? lowerRightRect!.height + 2 * (preModernRaisedPtChrome ? preModernPtStrokePad : BEVEL_INSET)
+    : ptH
 
   /**
    * UMPS adjustment (doc 04, group B): the GENERATED proxy P/T capsule is drawn at
@@ -330,10 +349,19 @@ function PowerToughnessOverlayLayer() {
     return { reverseHorizontalSpan: { pathX, pathW } }
   }, [effectivePtBarShape, ptReversePlateSpan, ptFrameW])
 
-  const ptCornerRadius = barRadius
+  const ptCornerRadius = preModernRaisedPtChrome ? PRE_MODERN_PT_BOX_CORNER_RADIUS_PX : barRadius
 
   const drawPtBody = useCallback(
     (ctx: CanvasRenderingContext2D, _shape: Konva.Shape) => {
+      if (preModernRaisedPtChrome) {
+        // Border only — transparent fill, barely-rounded square.
+        ctx.beginPath()
+        addFrameBoxPlateContourPath(ctx, 0, 0, ptFrameW, ptFrameH, ptCornerRadius, 'rounded', false)
+        ctx.strokeStyle = outerStrokeColor
+        ctx.lineWidth = Math.max(2, FRAME_BOX_OUTER_STROKE_PX * 2)
+        ctx.stroke()
+        return
+      }
       const inner = createBoxPanelInnerFillStyle(
         ctx,
         ptFrameW,
@@ -354,6 +382,7 @@ function PowerToughnessOverlayLayer() {
       })
     },
     [
+      preModernRaisedPtChrome,
       ptFrameW,
       ptFrameH,
       ptCornerRadius,
@@ -625,10 +654,10 @@ function PowerToughnessOverlayLayer() {
             y={ptFrameY}
             sceneFunc={(ctx, shape) => drawPtBody(ctx as unknown as CanvasRenderingContext2D, shape)}
             listening={false}
-            shadowColor="#000"
-            shadowBlur={FRAME_SHADOW_BLUR_FEATHER}
-            shadowOffset={FRAME_SHADOW_OFFSET}
-            shadowOpacity={FRAME_SHADOW_OPACITY}
+            shadowColor={preModernRaisedPtChrome ? undefined : '#000'}
+            shadowBlur={preModernRaisedPtChrome ? 0 : FRAME_SHADOW_BLUR_FEATHER}
+            shadowOffset={preModernRaisedPtChrome ? undefined : FRAME_SHADOW_OFFSET}
+            shadowOpacity={preModernRaisedPtChrome ? 0 : FRAME_SHADOW_OPACITY}
           />
           {([boxedPtLayout.power, boxedPtLayout.slash, boxedPtLayout.toughness] as const).map((part, i) => (
             <Text
@@ -647,6 +676,7 @@ function PowerToughnessOverlayLayer() {
               listening={false}
             />
           ))}
+          {!preModernRaisedPtChrome && (
           <Shape
             x={ptFrameX}
             y={ptFrameY}
@@ -660,6 +690,7 @@ function PowerToughnessOverlayLayer() {
             }}
             listening={false}
           />
+          )}
         </Group>
       )}
       {showPowerToughness &&
