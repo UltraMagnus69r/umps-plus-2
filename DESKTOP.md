@@ -32,6 +32,10 @@ SmartScreen may warn on an unsigned build — More info → Run anyway.
 
 ## Custom assets (permanent)
 
+### Native file dialogs (Wayland / KDE)
+
+Desktop builds open art, JSON, and asset pickers with Electron `dialog.showOpenDialog` (preload IPC) instead of HTML `<input type="file">`. That avoids Chromium’s XDG FileChooser portal soft-hang on KDE Plasma Wayland (`QWindow::fromWinId` / foreign-window failures). The browser / Vite path still uses a transient file input.
+
 **File → Settings** (Ctrl+, / Cmd+,) opens uploads for outer borders, inner borders, watermarks, and expansion symbols. Files are stored under the Electron `userData` folder:
 
 `<userData>/custom-assets/{outer-borders,inner-borders,watermarks,expansion-symbols}/`

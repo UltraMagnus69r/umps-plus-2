@@ -17,12 +17,12 @@ import {
 } from '../../authority/watermarkAuthority'
 import { encodeCustomAssetValue } from '../../services/customAssets/customAssetAuthority'
 import { useCustomAssetsStore } from '../../store/useCustomAssetsStore'
+import { pickFile } from '../../services/desktop/pickFiles'
 import OuterBorderPicker from './OuterBorderPicker'
 import PanelFillSwatch from './PanelFillSwatch'
 import { effectivePanelBackground } from '../../authority/panelBackgroundAuthority'
 import {
   UI_TEXT_ACTION,
-  UI_TEXT_CONTROL,
   UI_TEXT_HELP_COMPACT,
   UI_TEXT_LABEL_COMPACT,
   UI_TEXT_LABEL_SEMIBOLD,
@@ -454,28 +454,34 @@ export default function AdvancedPanelsSection({ creatorGroup }: { creatorGroup?:
 
         <FieldRow label="Upload" layout="stacked">
           <div className="space-y-2">
-            <input
-              type="file"
-              accept="image/svg+xml,image/*"
-              className={`ui-focus-ring block w-full ${UI_TEXT_CONTROL} text-[var(--ui-color-text-strong)] file:mr-3 file:rounded-xl file:border-0 file:bg-neutral-900 file:px-3 file:py-2 file:text-[length:var(--ui-font-size-xs)] file:font-semibold file:text-white hover:file:bg-neutral-800 dark:file:bg-white dark:file:text-black dark:hover:file:bg-neutral-100`}
-              onChange={(e) => {
-                const file = e.target.files?.[0] ?? null
-                if (!file) return
-                const reader = new FileReader()
-                reader.onerror = () => {
-                  // Non-destructive: ignore failed reads.
-                }
-                reader.onload = () => {
-                  const base64 = String(reader.result ?? '')
-                  if (!base64) return
-                  setField('customWatermarkDataUrl', base64)
-                  setField('watermarkPath', 'custom' as WatermarkPathKey)
-                  commitState()
-                }
-                reader.readAsDataURL(file)
-              }}
+            <button
+              type="button"
+              className={`sidebar-btn-secondary ui-focus-ring h-9 w-full rounded-xl border px-3 ${UI_TEXT_ACTION}`}
               aria-label="Upload custom watermark"
-            />
+              onClick={() => {
+                void (async () => {
+                  const file = await pickFile({
+                    accept: 'image/svg+xml,image/*',
+                    title: 'Upload custom watermark',
+                  })
+                  if (!file) return
+                  const reader = new FileReader()
+                  reader.onerror = () => {
+                    // Non-destructive: ignore failed reads.
+                  }
+                  reader.onload = () => {
+                    const base64 = String(reader.result ?? '')
+                    if (!base64) return
+                    setField('customWatermarkDataUrl', base64)
+                    setField('watermarkPath', 'custom' as WatermarkPathKey)
+                    commitState()
+                  }
+                  reader.readAsDataURL(file)
+                })()
+              }}
+            >
+              Choose image…
+            </button>
 
             {customWatermarkDataUrl ? (
               <button
@@ -522,24 +528,29 @@ export default function AdvancedPanelsSection({ creatorGroup }: { creatorGroup?:
         </div>
         <FieldRow label="Reference image" layout="stacked">
           <div className="space-y-2">
-            <input
-              type="file"
-              accept="image/*"
-              className="block w-full text-xs"
+            <button
+              type="button"
+              className={`sidebar-btn-secondary ui-focus-ring h-9 w-full rounded-xl border px-3 ${UI_TEXT_ACTION} text-xs`}
               aria-label="Upload fidelity reference image"
-              onChange={(e) => {
-                const file = e.target.files?.[0]
-                if (!file) return
-                const reader = new FileReader()
-                reader.onload = () => {
-                  const base64 = String(reader.result ?? '')
-                  if (!base64) return
-                  setReferenceImage(base64)
-                }
-                reader.readAsDataURL(file)
-                e.target.value = ''
+              onClick={() => {
+                void (async () => {
+                  const file = await pickFile({
+                    accept: 'image/*',
+                    title: 'Upload fidelity reference',
+                  })
+                  if (!file) return
+                  const reader = new FileReader()
+                  reader.onload = () => {
+                    const base64 = String(reader.result ?? '')
+                    if (!base64) return
+                    setReferenceImage(base64)
+                  }
+                  reader.readAsDataURL(file)
+                })()
               }}
-            />
+            >
+              Choose image…
+            </button>
             {referenceImage ? (
               <button
                 type="button"

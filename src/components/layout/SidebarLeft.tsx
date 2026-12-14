@@ -40,6 +40,7 @@ import { shallow } from 'zustand/shallow'
 import { getWorkflowDerivationSnapshot, useCardStore } from '../../store/useCardStore'
 import { encodeCustomAssetValue, isCustomAssetValue } from '../../services/customAssets/customAssetAuthority'
 import { useCustomAssetsStore } from '../../store/useCustomAssetsStore'
+import { pickFile } from '../../services/desktop/pickFiles'
 import { getActiveLayoutCapabilitiesFromState } from '../../authority/layoutRegistry'
 import { DEFAULT_CARD_COPYRIGHT } from '../../authority/collectorDataAuthority'
 import type { LayoutId } from '../../authority/layoutTaxonomy'
@@ -1132,34 +1133,40 @@ export default function SidebarLeft({ inspectorSegment, flowStepId = null, creat
               <div className="space-y-2 pt-2">
                 <div className={LABEL_CLASS}>Expansion Symbol Upload</div>
                 <CustomExpansionSymbolPicker />
-                <input
-                  type="file"
-                  accept="image/*"
-                  className="ui-focus-ring block w-full text-sm text-neutral-900 dark:text-neutral-100 file:mr-3 file:rounded-xl file:border-0 file:bg-neutral-900 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-white hover:file:bg-neutral-800 dark:file:bg-white dark:file:text-black dark:hover:file:bg-neutral-100"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0] ?? null
-                    if (!file) return
-                    setAsyncStatus('setIconUpload', 'loading')
-                    const reader = new FileReader()
-                    reader.onerror = () => {
-                      setAsyncStatus('setIconUpload', 'error', 'Failed to load expansion symbol')
-                      setTimeout(() => setAsyncStatus('setIconUpload', 'idle'), 2000)
-                    }
-                    reader.onload = () => {
-                      const base64 = String(reader.result ?? '')
-                      if (!base64) {
-                        setAsyncStatus('setIconUpload', 'error', 'Unsupported image format')
+                <button
+                  type="button"
+                  className="sidebar-btn-secondary ui-focus-ring h-9 w-full rounded-xl border px-3 text-xs font-semibold"
+                  onClick={() => {
+                    void (async () => {
+                      const file = await pickFile({
+                        accept: 'image/*',
+                        title: 'Upload expansion symbol',
+                      })
+                      if (!file) return
+                      setAsyncStatus('setIconUpload', 'loading')
+                      const reader = new FileReader()
+                      reader.onerror = () => {
+                        setAsyncStatus('setIconUpload', 'error', 'Failed to load expansion symbol')
                         setTimeout(() => setAsyncStatus('setIconUpload', 'idle'), 2000)
-                        return
                       }
-                      setField('setIconImage', base64)
-                      commitState()
-                      setAsyncStatus('setIconUpload', 'success')
-                      setTimeout(() => setAsyncStatus('setIconUpload', 'idle'), 2000)
-                    }
-                    reader.readAsDataURL(file)
+                      reader.onload = () => {
+                        const base64 = String(reader.result ?? '')
+                        if (!base64) {
+                          setAsyncStatus('setIconUpload', 'error', 'Unsupported image format')
+                          setTimeout(() => setAsyncStatus('setIconUpload', 'idle'), 2000)
+                          return
+                        }
+                        setField('setIconImage', base64)
+                        commitState()
+                        setAsyncStatus('setIconUpload', 'success')
+                        setTimeout(() => setAsyncStatus('setIconUpload', 'idle'), 2000)
+                      }
+                      reader.readAsDataURL(file)
+                    })()
                   }}
-                />
+                >
+                  Choose image…
+                </button>
                 {asyncSetIconUpload.status === 'loading' && (
                   <div className={UI_INLINE_STATUS_LOADING}>
                     <span className={UI_ASYNC_SPINNER_XS} aria-hidden />
@@ -1207,16 +1214,22 @@ export default function SidebarLeft({ inspectorSegment, flowStepId = null, creat
                 {!String(artImage ?? '').trim() && !String(clonedCardImage ?? '').trim() ? (
                   <p className={UI_GUIDANCE_INLINE}>Upload or generate artwork.</p>
                 ) : null}
-                <input
-                  type="file"
-                  accept="image/png,image/jpeg,image/jpg,image/webp"
-                  className="ui-focus-ring block w-full text-sm text-neutral-900 dark:text-neutral-100 file:mr-3 file:rounded-xl file:border-0 file:bg-neutral-900 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-white hover:file:bg-neutral-800 dark:file:bg-white dark:file:text-black dark:hover:file:bg-neutral-100"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0]
-                    if (!file) return
-                    void ingestArtUpload(file).finally(() => commitState())
+                <button
+                  type="button"
+                  className="sidebar-btn-secondary ui-focus-ring h-9 w-full rounded-xl border px-3 text-xs font-semibold"
+                  onClick={() => {
+                    void (async () => {
+                      const file = await pickFile({
+                        accept: 'image/png,image/jpeg,image/jpg,image/webp',
+                        title: 'Upload artwork',
+                      })
+                      if (!file) return
+                      void ingestArtUpload(file).finally(() => commitState())
+                    })()
                   }}
-                />
+                >
+                  Choose image…
+                </button>
                 {asyncArtUpload.status === 'loading' && (
                   <div className={UI_INLINE_STATUS_LOADING}>
                     <span className={UI_ASYNC_SPINNER_XS} aria-hidden />
