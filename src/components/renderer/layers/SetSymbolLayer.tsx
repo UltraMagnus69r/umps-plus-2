@@ -2,14 +2,13 @@ import { memo, useEffect, useState } from 'react'
 import { Group, Image, Layer } from 'react-konva'
 import { shallow } from 'zustand/shallow'
 import { getBattleSetSymbolRect } from '../../../authority/battleLayoutAuthority'
-import { getStandardLayoutGeometry, SPELL_PRE_MODERN_SET_SYMBOL_SCALE, SPELL_PRE_MODERN_TYPE_LINE_STRIP_PADDING_PX, BEVEL_INSET } from '../../../authority/geometryAuthority'
+import { getStandardLayoutGeometry, SPELL_PRE_MODERN_SET_SYMBOL_SCALE } from '../../../authority/geometryAuthority'
 import { getActiveLayoutCapabilitiesFromState, getActiveLayoutRegionsFromState, layoutRegionToStageRect } from '../../../authority/layoutRegistry'
 import { resolveSetSymbolBoxPx } from '../../../authority/symbolAuthority'
 import { useCardStore } from '../../../store/useCardStore'
 import { loadExpansionSymbol, setSymbolFillFromRarity } from '../../../utils/setSymbolSvg'
 import { getSpaceGothicSetSymbolSize } from '../../../authority/spaceGothicLayoutAuthority'
 import { isBattleLayout, isSpaceGothicLayout, type LayoutId } from '../../../authority/layoutTaxonomy'
-import { TYPE_LINE_BASE_HEIGHT_RATIO } from './textIconsShared'
 
 /**
  * Module 5.2 — Scryfall CDN set symbol in the type-line slot (rarity-tinted).
@@ -46,9 +45,6 @@ function SetSymbolLayer() {
   const iconBoxS = isSpaceGothicLayout(activeLayout)
     ? getSpaceGothicSetSymbolSize(setSymbolSize, typeRect.height)
     : setSymbolSize * (supportsPreModernFaceLayout ? SPELL_PRE_MODERN_SET_SYMBOL_SCALE : 1)
-  const layout = getStandardLayoutGeometry()
-  const typeCapEstimate = Math.max(1, Math.floor(layout.typeH * TYPE_LINE_BASE_HEIGHT_RATIO))
-  const spellPreModernTypeTextY = artRect.y + artRect.height + BEVEL_INSET + SPELL_PRE_MODERN_TYPE_LINE_STRIP_PADDING_PX
   const slotRightX = preModernFaceText ? artRect.x + artRect.width : typeRect.x + typeRect.width
   const battleSet = isBattleLayout(activeLayout) ? getBattleSetSymbolRect() : null
   const slot = battleSet
@@ -59,9 +55,8 @@ function SetSymbolLayer() {
       }
     : {
         x: slotRightX - iconBoxS - setIconPad,
-        y: supportsPreModernFaceLayout
-          ? spellPreModernTypeTextY + (typeCapEstimate - iconBoxS) / 2
-          : typeRect.y + (typeRect.height - iconBoxS) / 2,
+        // Center in the type-line strip/plate (matches Pre-Modern type text).
+        y: typeRect.y + (typeRect.height - iconBoxS) / 2,
         size: iconBoxS,
       }
   const fill = setSymbolFillFromRarity(rarity)
