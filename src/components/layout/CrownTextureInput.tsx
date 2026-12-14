@@ -1,11 +1,11 @@
 import { useRef, useState } from 'react'
+import { pickFile } from '../../services/desktop/pickFiles'
 import { useCardStore } from '../../store/useCardStore'
 
 export default function CrownTextureInput({
   field = 'crownBackground',
   label = 'crown',
 }: { field?: 'crownBackground' | 'secondaryNameBackground'; label?: string } = {}) {
-  const input = useRef<HTMLInputElement>(null)
   const requestId = useRef(0)
   const [error, setError] = useState('')
   async function useFile(file?: File) {
@@ -40,18 +40,26 @@ export default function CrownTextureInput({
   }
   return (
     <div>
-      <input ref={input} type="file" hidden accept="image/png,image/jpeg,image/webp"
-        onChange={(event) => {
-          void useFile(event.currentTarget.files?.[0])
-          event.currentTarget.value = ''
-        }} />
-      <button type="button" className="studio-empty-cta"
-        onClick={() => input.current?.click()}
+      <button
+        type="button"
+        className="studio-empty-cta"
+        onClick={() => {
+          void (async () => {
+            const file = await pickFile({
+              accept: 'image/png,image/jpeg,image/webp',
+              title: `Upload ${label} texture`,
+            })
+            await useFile(file ?? undefined)
+          })()
+        }}
         onDragOver={(event) => event.preventDefault()}
         onDrop={(event) => {
           event.preventDefault()
           void useFile(event.dataTransfer.files[0])
-        }}>Upload or drop {label} texture</button>
+        }}
+      >
+        Upload or drop {label} texture
+      </button>
       {error && <p role="alert" className="text-xs">{error}</p>}
     </div>
   )

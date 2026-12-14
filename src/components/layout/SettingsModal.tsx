@@ -1,10 +1,11 @@
-import { memo, useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useState } from 'react'
 import { X } from 'lucide-react'
 import { UI_PANEL_OVERLAY } from '../../authority/panelSurfaceAuthority'
 import { UI_TEXT_LABEL_SEMIBOLD, UI_TEXT_METADATA, UI_TEXT_SECTION_HEADER } from '../../authority/typographyAuthority'
 import BaseModal from './BaseModal'
 import AppearanceThemeControl from '../ui/AppearanceThemeControl'
 import { isPipmintDesktop } from '../../services/customAssets/customAssetsBridge'
+import { pickFile } from '../../services/desktop/pickFiles'
 import {
   CUSTOM_ASSET_KIND_LABELS,
   CUSTOM_ASSET_KINDS,
@@ -16,7 +17,6 @@ function AssetKindSection({ kind }: { kind: CustomAssetKind }) {
   const assets = useCustomAssetsStore((s) => s.assets[kind])
   const upload = useCustomAssetsStore((s) => s.upload)
   const remove = useCustomAssetsStore((s) => s.remove)
-  const inputRef = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
 
   return (
@@ -27,27 +27,24 @@ function AssetKindSection({ kind }: { kind: CustomAssetKind }) {
           type="button"
           className="sidebar-btn-secondary ui-focus-ring h-8 rounded-xl border px-3 text-xs font-semibold"
           disabled={busy}
-          onClick={() => inputRef.current?.click()}
+          onClick={() => {
+            void (async () => {
+              const file = await pickFile({
+                accept: 'image/png,image/jpeg,image/webp,image/gif,image/svg+xml',
+                title: `Upload ${CUSTOM_ASSET_KIND_LABELS[kind]}`,
+              })
+              if (!file) return
+              setBusy(true)
+              try {
+                await upload(kind, file)
+              } finally {
+                setBusy(false)
+              }
+            })()
+          }}
         >
           Upload
         </button>
-        <input
-          ref={inputRef}
-          type="file"
-          accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
-          className="hidden"
-          onChange={async (e) => {
-            const file = e.target.files?.[0]
-            e.target.value = ''
-            if (!file) return
-            setBusy(true)
-            try {
-              await upload(kind, file)
-            } finally {
-              setBusy(false)
-            }
-          }}
-        />
       </div>
       {assets.length === 0 ? (
         <p className={`${UI_TEXT_METADATA} text-neutral-500`}>No custom uploads yet.</p>

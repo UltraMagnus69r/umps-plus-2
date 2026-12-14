@@ -1,4 +1,4 @@
-import { useCallback, useId, useRef, useState } from 'react'
+import { useCallback, useId, useState } from 'react'
 import {
   Check,
   Download,
@@ -8,6 +8,7 @@ import {
   X,
 } from 'lucide-react'
 import { shallow } from 'zustand/shallow'
+import { pickFile } from '../../services/desktop/pickFiles'
 import { migrateDesignPayload, useCardStore } from '../../store/useCardStore'
 import { saveDesign } from '../../utils/fileUtils'
 import {
@@ -36,7 +37,6 @@ export default function StudioSaveSheet({ open, onClose, onCardSaved, pngOnly = 
   const [saveError, setSaveError] = useState('')
   const creatorSave = Boolean(onCardSaved) && !pngOnly
   const bleedId = useId()
-  const loadRef = useRef<HTMLInputElement>(null)
   const {
     filename,
     filenameSlug,
@@ -168,19 +168,16 @@ export default function StudioSaveSheet({ open, onClose, onCardSaved, pngOnly = 
             <span>Save Card</span>
           </SecondaryUtilityButton>
           {!creatorSave && <>
-          <input
-            type="file"
-            accept=".json,application/json"
-            ref={loadRef}
-            className="hidden"
-            onChange={(e) => {
-              const file = e.target.files?.[0]
-              e.target.value = ''
-              if (file) handleLoadJson(file)
-            }}
-          />
           <SecondaryUtilityButton
-            onClick={() => loadRef.current?.click()}
+            onClick={() => {
+              void (async () => {
+                const file = await pickFile({
+                  accept: '.json,application/json',
+                  title: 'Load Card',
+                })
+                if (file) handleLoadJson(file)
+              })()
+            }}
             disabled={asyncDesignLoad.status === 'loading'}
             ariaLabel="Load Card"
             className={`!w-full !justify-center ${asyncDesignLoad.status === 'success' ? UI_ACTION_SUCCESS_SURFACE : ''}`}

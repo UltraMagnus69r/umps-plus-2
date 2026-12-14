@@ -350,8 +350,63 @@ function checkForUpdates({ userRequested }) {
   })
 }
 
+function normalizeOpenFilters(filters) {
+  if (!Array.isArray(filters) || filters.length === 0) {
+    return [{ name: 'All Files', extensions: ['*'] }]
+  }
+  return filters
+    .filter((row) => row && typeof row.name === 'string' && Array.isArray(row.extensions))
+    .map((row) => ({
+      name: row.name,
+      extensions: row.extensions
+        .map((ext) => String(ext).toLowerCase().replace(/^\./, '').replace(/[^a-z0-9*]/g, ''))
+        .filter(Boolean),
+    }))
+    .filter((row) => row.extensions.length > 0)
+}
+
 function registerCustomAssetIpc() {
   ipcMain.handle('pipmint:user-data-path', () => app.getPath('userData'))
+
+  /**
+   * Native open dialog — preferred over <input type=file> on Linux Wayland/KDE
+   * where Chromium's XDG FileChooser portal cannot parent to Electron windows.
+   */
+  ipcMain.handle('pipmint:show-open-dialog', async (event, payload) => {
+    const win = BrowserWindow.fromWebContents(event.sender)
+    const multiple = Boolean(payload?.multiple)
+    const properties = multiple ? ['openFile', 'multiSelections'] : ['openFile']
+    const title =
+      typeof payload?.title === 'string' && payload.title.trim()
+        ? payload.title.trim()
+        : 'Open file'
+    const filters = normalizeOpenFilters(payload?.filters)
+
+    const result = await dialog.showOpenDialog(win ?? undefined, {
+      title,
+      properties,
+      filters,
+    })
+
+    if (result.canceled || !result.filePaths?.length) {
+      return { canceled: true, files: [] }
+    }
+
+    const files = []
+    for (const filePath of result.filePaths) {
+      try {
+        const data = fs.readFileSync(filePath)
+        files.push({
+          name: path.basename(filePath),
+          mimeType: mimeFor(filePath),
+          data,
+        })
+      } catch (error) {
+        console.error('[pipmint] failed to read picked file', filePath, error)
+      }
+    }
+    return { canceled: files.length === 0, files }
+  })
 
   ipcMain.handle('pipmint:custom-assets-list', () => {
     const manifest = readManifest()

@@ -3,7 +3,8 @@
 const { contextBridge, ipcRenderer } = require('electron')
 
 /**
- * Desktop bridge for permanent custom assets (userData) and File → Settings.
+ * Desktop bridge for permanent custom assets (userData), File → Settings,
+ * and native open-file dialogs (avoids Chromium XDG FileChooser on Wayland/KDE).
  * Renderer never gets Node; IPC only.
  */
 contextBridge.exposeInMainWorld('pipmintDesktop', {
@@ -31,5 +32,8 @@ contextBridge.exposeInMainWorld('pipmintDesktop', {
   },
   getUserDataPath() {
     return ipcRenderer.invoke('pipmint:user-data-path')
+  },
+  showOpenDialog(options) {
+    return ipcRenderer.invoke('pipmint:show-open-dialog', options)
   },
 })

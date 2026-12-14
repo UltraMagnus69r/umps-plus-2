@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CONSTRAINT_COPY } from '../../../authority/constraintFeedbackAuthority'
+import { pickFile, pickFiles, toFileList } from '../../../services/desktop/pickFiles'
 import {
   letterSheetLayoutFacts,
   printBuiltinBacks,
@@ -45,7 +46,6 @@ function SlotCardRow({
   onSetMagic: () => void
   onReplaceBack: (files: FileList | null) => void
 }) {
-  const backInputRef = useRef<HTMLInputElement>(null)
   const badge = slotBackBadgeLabel(card)
 
   return (
@@ -72,20 +72,18 @@ function SlotCardRow({
         <button
           type="button"
           className="proxy-printer__btn proxy-printer__btn--slot"
-          onClick={() => backInputRef.current?.click()}
+          onClick={() => {
+            void (async () => {
+              const file = await pickFile({
+                accept: 'image/png,image/jpeg,image/webp,image/gif',
+                title: 'Choose card back',
+              })
+              onReplaceBack(file ? toFileList([file]) : null)
+            })()
+          }}
         >
           {card.backMode === 'custom' ? 'Replace back' : 'Add back'}
         </button>
-        <input
-          ref={backInputRef}
-          type="file"
-          accept="image/png,image/jpeg,image/webp,image/gif"
-          className="sr-only"
-          onChange={(e) => {
-            onReplaceBack(e.target.files)
-            e.currentTarget.value = ''
-          }}
-        />
         <button
           type="button"
           className={`proxy-printer__btn proxy-printer__btn--slot${card.backMode === 'default' ? ' is-selected' : ''}`}
@@ -141,9 +139,6 @@ export function ProxyPrinterWorkspace({
     selectSheetFallbackBack,
   } = usePrintFeatureState()
 
-  const frontsInputRef = useRef<HTMLInputElement>(null)
-  const dualFrontRef = useRef<HTMLInputElement>(null)
-  const dualBackRef = useRef<HTMLInputElement>(null)
   const pendingDualFront = useRef<File | null>(null)
   const [addingCurrent, setAddingCurrent] = useState(false)
   const [dualStep, setDualStep] = useState<'idle' | 'need-back'>('idle')
@@ -181,33 +176,34 @@ export function ProxyPrinterWorkspace({
   }, [addFrontBlob, getCurrentCard])
 
   const startDualSided = useCallback(() => {
-    pendingDualFront.current = null
-    setDualStep('idle')
-    dualFrontRef.current?.click()
-  }, [])
-
-  const onDualFrontPicked = useCallback((files: FileList | null) => {
-    const file = files?.[0] ?? null
-    if (!file || file.type !== 'image/png') {
-      setDualStep('idle')
-      return
-    }
-    pendingDualFront.current = file
-    setDualStep('need-back')
-    // Let the first picker close, then open the back picker (phone-friendly sequential).
-    window.setTimeout(() => dualBackRef.current?.click(), 120)
-  }, [])
-
-  const onDualBackPicked = useCallback(
-    (files: FileList | null) => {
-      const front = pendingDualFront.current
-      const back = files?.[0] ?? null
+    void (async () => {
       pendingDualFront.current = null
       setDualStep('idle')
-      if (front && back) addFrontAndBackFiles(front, back)
-    },
-    [addFrontAndBackFiles],
-  )
+      const front = await pickFile({
+        accept: 'image/png',
+        title: 'Choose front (PNG)',
+      })
+      if (!front || front.type !== 'image/png') {
+        setDualStep('idle')
+        return
+      }
+      pendingDualFront.current = front
+      setDualStep('need-back')
+      // Sequential pickers: front closes, then open back (phone / portal friendly).
+      window.setTimeout(() => {
+        void (async () => {
+          const back = await pickFile({
+            accept: 'image/png,image/jpeg,image/webp,image/gif',
+            title: 'Choose back image',
+          })
+          const pendingFront = pendingDualFront.current
+          pendingDualFront.current = null
+          setDualStep('idle')
+          if (pendingFront && back) addFrontAndBackFiles(pendingFront, back)
+        })()
+      }, 120)
+    })()
+  }, [addFrontAndBackFiles])
 
   const activeSheet = layout.sheets[activeSheetIndex] ?? layout.sheets[0]
 
@@ -269,44 +265,22 @@ export function ProxyPrinterWorkspace({
         <button
           type="button"
           className="proxy-printer__btn"
-          onClick={() => frontsInputRef.current?.click()}
+          onClick={() => {
+            void (async () => {
+              const files = await pickFiles({
+                accept: 'image/png',
+                multiple: true,
+                title: 'Upload front PNGs',
+              })
+              if (files.length) addFrontFiles(toFileList(files))
+            })()
+          }}
         >
           Upload fronts
         </button>
-        <input
-          ref={frontsInputRef}
-          type="file"
-          accept="image/png"
-          multiple
-          className="sr-only"
-          onChange={(e) => {
-            addFrontFiles(e.target.files)
-            e.currentTarget.value = ''
-          }}
-        />
         <button type="button" className="proxy-printer__btn" onClick={startDualSided}>
           {dualStep === 'need-back' ? 'Pick back…' : 'Add front + back'}
         </button>
-        <input
-          ref={dualFrontRef}
-          type="file"
-          accept="image/png"
-          className="sr-only"
-          onChange={(e) => {
-            onDualFrontPicked(e.target.files)
-            e.currentTarget.value = ''
-          }}
-        />
-        <input
-          ref={dualBackRef}
-          type="file"
-          accept="image/png,image/jpeg,image/webp,image/gif"
-          className="sr-only"
-          onChange={(e) => {
-            onDualBackPicked(e.target.files)
-            e.currentTarget.value = ''
-          }}
-        />
         {frontCards.length > 0 ? (
           <button type="button" className="proxy-printer__btn proxy-printer__btn--ghost" onClick={clearFronts}>
             Clear all

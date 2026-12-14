@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import { shallow } from 'zustand/shallow'
 import { resetStudioFlowToStart } from '../../authority/studioFlowAuthority'
+import { pickFile } from '../../services/desktop/pickFiles'
 import { migrateDesignPayload, useCardStore } from '../../store/useCardStore'
 import { saveDesign } from '../../utils/fileUtils'
 import { exportPairedFaces } from '../../services/pairedFaceExportService'
@@ -40,7 +41,6 @@ export default function StudioMoreMenu({ onOpenSave, onOpenPrint, inline = false
   const [open, setOpen] = useState(false)
   const [sending, setSending] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
-  const loadRef = useRef<HTMLInputElement>(null)
   const menuId = useId()
 
   const {
@@ -207,47 +207,44 @@ export default function StudioMoreMenu({ onOpenSave, onOpenPrint, inline = false
             <FileJson2 className="h-3.5 w-3.5 text-[var(--text-tertiary)]" />
             Quick save JSON
           </button>
-          <input
-            type="file"
-            accept=".json,application/json"
-            ref={loadRef}
-            className="hidden"
-            onChange={(e) => {
-              const file = e.target.files?.[0]
-              e.target.value = ''
-              if (!file) return
-              setAsyncStatus('designLoad', 'loading')
-              const reader = new FileReader()
-              reader.onerror = () => {
-                setAsyncStatus('designLoad', 'error', 'Failed to read file')
-                setTimeout(() => setAsyncStatus('designLoad', 'idle'), 2000)
-              }
-              reader.onload = () => {
-                try {
-                  const text = typeof reader.result === 'string' ? reader.result : ''
-                  const parsed = JSON.parse(text) as unknown
-                  const migrated = migrateDesignPayload(parsed)
-                  if (migrated) {
-                    hydrateFromDesign(migrated)
-                    setAsyncStatus('designLoad', 'success')
-                  } else {
-                    setAsyncStatus('designLoad', 'error', 'Unsupported design schema')
-                  }
-                } catch {
-                  setAsyncStatus('designLoad', 'error', 'Invalid design file')
-                }
-                setTimeout(() => setAsyncStatus('designLoad', 'idle'), 2000)
-              }
-              reader.readAsText(file)
-              setOpen(false)
-            }}
-          />
           <button
             type="button"
             role={inline ? undefined : 'menuitem'}
             className={`${itemClass} ${asyncDesignLoad.status === 'success' ? UI_ACTION_SUCCESS_SURFACE : ''}`}
             disabled={asyncDesignLoad.status === 'loading'}
-            onClick={() => loadRef.current?.click()}
+            onClick={() => {
+              void (async () => {
+                const file = await pickFile({
+                  accept: '.json,application/json',
+                  title: 'Load design JSON',
+                })
+                setOpen(false)
+                if (!file) return
+                setAsyncStatus('designLoad', 'loading')
+                const reader = new FileReader()
+                reader.onerror = () => {
+                  setAsyncStatus('designLoad', 'error', 'Failed to read file')
+                  setTimeout(() => setAsyncStatus('designLoad', 'idle'), 2000)
+                }
+                reader.onload = () => {
+                  try {
+                    const text = typeof reader.result === 'string' ? reader.result : ''
+                    const parsed = JSON.parse(text) as unknown
+                    const migrated = migrateDesignPayload(parsed)
+                    if (migrated) {
+                      hydrateFromDesign(migrated)
+                      setAsyncStatus('designLoad', 'success')
+                    } else {
+                      setAsyncStatus('designLoad', 'error', 'Unsupported design schema')
+                    }
+                  } catch {
+                    setAsyncStatus('designLoad', 'error', 'Invalid design file')
+                  }
+                  setTimeout(() => setAsyncStatus('designLoad', 'idle'), 2000)
+                }
+                reader.readAsText(file)
+              })()
+            }}
           >
             {asyncDesignLoad.status === 'loading' ? (
               <span className={UI_ASYNC_SPINNER_SM} />

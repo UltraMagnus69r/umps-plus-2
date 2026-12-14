@@ -11,6 +11,17 @@ const WEB_DB_NAME = 'pipmint-custom-assets'
 const WEB_DB_VERSION = 1
 const WEB_STORE = 'assets'
 
+type DesktopOpenDialogFilter = { name: string; extensions: string[] }
+
+type DesktopOpenDialogResult = {
+  canceled: boolean
+  files: Array<{
+    name: string
+    mimeType: string
+    data: ArrayBuffer | Uint8Array
+  }>
+}
+
 type DesktopApi = {
   isDesktop: true
   onOpenSettings: (handler: () => void) => () => void
@@ -23,6 +34,12 @@ type DesktopApi = {
   }) => Promise<CustomAssetRecord>
   removeCustomAsset: (payload: { kind: CustomAssetKind; id: string }) => Promise<boolean>
   getUserDataPath: () => Promise<string>
+  /** Electron dialog.showOpenDialog — avoids HTML file inputs on Wayland/KDE. */
+  showOpenDialog: (options: {
+    title?: string
+    multiple?: boolean
+    filters?: DesktopOpenDialogFilter[]
+  }) => Promise<DesktopOpenDialogResult>
 }
 
 declare global {

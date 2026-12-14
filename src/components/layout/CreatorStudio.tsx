@@ -9,6 +9,7 @@ import {
   shouldShowSpellTextBoxSelector,
   shouldShowTypeLineSection,
 } from '../../authority/progressiveDisclosureAuthority'
+import { pickFile } from '../../services/desktop/pickFiles'
 import { migrateDesignPayload, useCardStore } from '../../store/useCardStore'
 import SidebarLeft from './SidebarLeft'
 import SidebarRight from './SidebarRight'
@@ -103,7 +104,6 @@ export default function CreatorStudio({
   const [startError, setStartError] = useState('')
   const [imageReady, setImageReady] = useState(false)
   const [loadingCard, setLoadingCard] = useState(false)
-  const loadInput = useRef<HTMLInputElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const content = useRef<HTMLElement>(null)
   const previousStep = useRef(step)
@@ -300,13 +300,22 @@ export default function CreatorStudio({
                 ))}
               </div>
               <div className="creator-actions">
-                <button type="button" disabled={loadingCard || importBusy} onClick={() => loadInput.current?.click()}>Load Card</button>
+                <button
+                  type="button"
+                  disabled={loadingCard || importBusy}
+                  onClick={() => {
+                    void (async () => {
+                      const file = await pickFile({
+                        accept: '.json,application/json',
+                        title: 'Load Card',
+                      })
+                      if (file) void loadCard(file)
+                    })()
+                  }}
+                >
+                  Load Card
+                </button>
                 {hasDraft && !choice && <button type="button" onClick={() => begin('resume')}>Continue current draft</button>}
-                <input ref={loadInput} type="file" accept=".json,application/json" hidden onChange={(event) => {
-                  const file = event.currentTarget.files?.[0]
-                  event.currentTarget.value = ''
-                  if (file) void loadCard(file)
-                }} />
               </div>
             </div>
             {importMode && <div className="creator-import">
