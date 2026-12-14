@@ -1788,11 +1788,7 @@ function TextIconsLayer() {
       <Text
         text={cardTypeLine}
         x={(preModernFaceText ? artRect.x : typeInnerX) + typeLineLeftPad + indicatorGap}
-        y={floorToHalfPx(
-          supportsPreModernFaceLayout || preModernFaceText
-            ? typeInnerY
-            : typeInnerY + TYPE_LINE_TEXT_Y_NUDGE_PX,
-        )}
+        y={floorToHalfPx(typeInnerY + TYPE_LINE_TEXT_Y_NUDGE_PX)}
         width={typeLineMaxWidth}
         height={typeInnerH}
         wrap="none"
