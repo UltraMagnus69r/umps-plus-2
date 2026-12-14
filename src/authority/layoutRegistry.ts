@@ -156,10 +156,6 @@ function buildStandardLandPreModernContract(
   const faceRects = buildSpellPreModernStageRects()
   const textInner = getPreModernTextBoxInnerRect()
   const enablePtBox = options.supportsPowerToughnessBox === true
-  const lowerRight =
-    enablePtBox && modern.regions.lowerRight?.kind === 'powerToughness'
-      ? modern.regions.lowerRight
-      : base.regions.lowerRight
   return normalizeLayoutContract({
     ...base,
     familyExtensions: undefined,
@@ -169,7 +165,7 @@ function buildStandardLandPreModernContract(
       art: pxRectToNormalizedRect(faceRects.art),
       typeLine: pxRectToNormalizedRect(faceRects.typeLine),
       rulesText: pxRectToNormalizedRect(textInner),
-      lowerRight,
+      // Keep shifted classic lowerRight from base (pre-modern vertical shift).
     },
     capabilities: {
       ...base.capabilities,
@@ -373,9 +369,11 @@ function buildStandardBorderlessContract(): LayoutContract {
   })
 }
 
-/** Standard / Pre-Modern — pre-modern face + fixed rules text box; inline P/T only (no P/T box). */
+/** Standard / Pre-Modern — pre-modern face + fixed rules text box + raised P/T chrome box. */
 function buildStandardPreModernContract(): LayoutContract {
-  return buildStandardLandPreModernContract('standard', buildStandardClassicModernTemplate())
+  return buildStandardLandPreModernContract('standard', buildStandardClassicModernTemplate(), {
+    supportsPowerToughnessBox: true,
+  })
 }
 
 function buildStandardFullArtContract(): LayoutContract {
