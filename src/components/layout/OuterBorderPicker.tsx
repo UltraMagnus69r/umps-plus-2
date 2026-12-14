@@ -3,18 +3,23 @@ import { createPortal } from 'react-dom'
 import { ChevronDown, Search, X } from 'lucide-react'
 import { useCardStore } from '../../store/useCardStore'
 import {
+  CUSTOM_INNER_BORDER_SECTION_ID,
+  CUSTOM_OUTER_BORDER_SECTION_ID,
   OUTER_BORDER_COLOR_CHIPS,
   OUTER_BORDER_IDENTITY_TAGS,
   OUTER_BORDER_SECTIONS,
   getOuterBorderSectionsByIds,
   outerBorderPngUrl,
   type ColorTag,
+  type OuterBorderSection,
 } from '../../data/outerBorderOptions'
 import {
   effectivePanelBackground,
   isPanelBackgroundField,
   type PanelBackgroundField,
 } from '../../authority/panelBackgroundAuthority'
+import { encodeCustomAssetValue } from '../../services/customAssets/customAssetAuthority'
+import { useCustomAssetsStore } from '../../store/useCustomAssetsStore'
 
 const FADE_MS = 160
 
@@ -55,10 +60,26 @@ export default function OuterBorderPicker({
   sectionIds,
 }: BorderPickerProps = {}) {
   const fallback = field === 'innerBorderBackground' ? 'identity' : field === 'outerBorderColor' ? 'black' : '#f7f7f0'
-  const catalogSections = useMemo(
-    () => (sectionIds?.length ? getOuterBorderSectionsByIds(sectionIds) : OUTER_BORDER_SECTIONS),
-    [sectionIds],
-  )
+  const customOuterAssets = useCustomAssetsStore((s) => s.assets['outer-borders'])
+  const customInnerAssets = useCustomAssetsStore((s) => s.assets['inner-borders'])
+  const catalogSections = useMemo(() => {
+    const base = sectionIds?.length ? getOuterBorderSectionsByIds(sectionIds) : OUTER_BORDER_SECTIONS
+    const customKind = field === 'innerBorderBackground' ? 'inner-borders' : field === 'outerBorderColor' ? 'outer-borders' : null
+    if (!customKind) return base
+    const assets = customKind === 'inner-borders' ? customInnerAssets : customOuterAssets
+    if (!assets.length) return base
+    const customSection: OuterBorderSection = {
+      id: customKind === 'inner-borders' ? CUSTOM_INNER_BORDER_SECTION_ID : CUSTOM_OUTER_BORDER_SECTION_ID,
+      label: 'CUSTOM',
+      category: 'textures',
+      items: assets.map((asset) => ({
+        value: encodeCustomAssetValue(customKind, asset.id),
+        label: asset.name,
+        colors: [],
+      })),
+    }
+    return [customSection, ...base]
+  }, [sectionIds, field, customOuterAssets, customInnerAssets])
   const panelBackgroundPreview = useCardStore((s) => s.panelBackgroundPreview)
   const storedValue = useCardStore(
     (s) => ((s.cardData as unknown as Record<string, unknown>)[field] as string | undefined) ?? fallback,

@@ -8,6 +8,7 @@ import StudioInspector from './components/layout/StudioInspector'
 import StudioSaveSheet from './components/layout/StudioSaveSheet'
 import StudioPrintSheet from './components/layout/StudioPrintSheet'
 import QuickViewModal from './components/layout/QuickViewModal'
+import SettingsModal from './components/layout/SettingsModal'
 import CreatorStudio, { INITIAL_CREATOR_PROGRESS } from './components/layout/CreatorStudio'
 
 const ManaSymbolPopup = lazy(() => import('./components/layout/ManaSymbolPopup'))
@@ -15,6 +16,8 @@ import { useCardStore } from './store/useCardStore'
 import { CORE_FONT_SPECS, ensureCreativeFontsLoaded } from './data/fonts'
 import { clearStudioInspectorDrill } from './authority/studioFlowAuthority'
 import { useInspectorSegment, type InspectorSegment } from './hooks/useInspectorSegment'
+import { subscribeOpenSettings } from './services/customAssets/customAssetsBridge'
+import { useCustomAssetsStore } from './store/useCustomAssetsStore'
 
 function cardTypographyFontKeys(): string[] {
   const cd = useCardStore.getState().cardData
@@ -73,6 +76,11 @@ export default function App() {
 
   useEffect(() => {
     setIsMounted(true)
+  }, [])
+
+  useEffect(() => {
+    void useCustomAssetsStore.getState().hydrate()
+    return subscribeOpenSettings(() => useCustomAssetsStore.getState().openSettings())
   }, [])
 
   // Deep-link: /?sheet=print|save (or ?print=1 / ?save=1) opens the matching sheet.
@@ -225,6 +233,7 @@ export default function App() {
           onCardSaved={creatorMode ? handleCreatorSaved : undefined} pngOnly={pngOnly} /> : null}
         {isMounted ? <StudioPrintSheet open={printOpen} onClose={closePrint} /> : null}
         {isMounted ? <QuickViewModal /> : null}
+        {isMounted ? <SettingsModal /> : null}
         {/* Single mount — desktop+phone both have SidebarLeft; avoid duplicate portals. */}
         {isMounted ? (
           <Suspense fallback={null}>

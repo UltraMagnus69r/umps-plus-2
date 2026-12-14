@@ -15,6 +15,8 @@ import {
   WATERMARK_SELECT_OPTIONS,
   type WatermarkPathKey,
 } from '../../authority/watermarkAuthority'
+import { encodeCustomAssetValue } from '../../services/customAssets/customAssetAuthority'
+import { useCustomAssetsStore } from '../../store/useCustomAssetsStore'
 import OuterBorderPicker from './OuterBorderPicker'
 import PanelFillSwatch from './PanelFillSwatch'
 import { effectivePanelBackground } from '../../authority/panelBackgroundAuthority'
@@ -172,6 +174,7 @@ export default function AdvancedPanelsSection({ creatorGroup }: { creatorGroup?:
   const watermarkPath = useCardStore((s) => s.cardData.watermarkPath)
   const customWatermarkDataUrl = useCardStore((s) => s.cardData.customWatermarkDataUrl)
   const watermarkOpacity = useCardStore((s) => s.cardData.watermarkOpacity)
+  const customWatermarks = useCustomAssetsStore((s) => s.assets.watermarks)
   const panelFrostEnabled = useCardStore((s) => s.cardData.panelFrostEnabled)
   const panelFrostOpacity = useCardStore((s) => s.cardData.panelFrostOpacity)
   const panelBackgroundPreview = useCardStore((s) => s.panelBackgroundPreview)
@@ -437,6 +440,15 @@ export default function AdvancedPanelsSection({ creatorGroup }: { creatorGroup?:
                 {o.label}
               </option>
             ))}
+            {customWatermarks.length > 0 ? (
+              <optgroup label="CUSTOM">
+                {customWatermarks.map((asset) => (
+                  <option key={asset.id} value={encodeCustomAssetValue('watermarks', asset.id)}>
+                    {asset.name}
+                  </option>
+                ))}
+              </optgroup>
+            ) : null}
           </select>
         </FieldRow>
 

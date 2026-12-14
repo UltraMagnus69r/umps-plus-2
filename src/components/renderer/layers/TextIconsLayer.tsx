@@ -38,6 +38,7 @@ import {
 } from '../../../authority/ptTextLayoutAuthority'
 import { buildCanvasFont } from '../../../data/fontCatalog'
 import { useEffectiveTypographyFontKey } from '../../../hooks/useEffectiveTypographyFontKey'
+import { useCustomAssetsStore } from '../../../store/useCustomAssetsStore'
 import {
   getPreModernFaceFontStack,
   PRE_MODERN_FACE_FONT_STYLE,
@@ -1535,8 +1536,15 @@ function TextIconsLayer() {
     : 0
 
   const [setIconImg, setSetIconImg] = useState<HTMLImageElement | null>(null)
+  const customExpansionAssets = useCustomAssetsStore((s) => s.assets['expansion-symbols'])
+  const resolveCustomAssetSrc = useCustomAssetsStore((s) => s.resolveSrc)
   useEffect(() => {
     if (!setIconImage) {
+      setSetIconImg(null)
+      return
+    }
+    const src = resolveCustomAssetSrc(setIconImage) ?? (setIconImage.startsWith('customasset:') ? null : setIconImage)
+    if (!src) {
       setSetIconImg(null)
       return
     }
@@ -1544,8 +1552,8 @@ function TextIconsLayer() {
     img.crossOrigin = 'anonymous'
     img.onload = () => setSetIconImg(img)
     img.onerror = () => setSetIconImg(null)
-    img.src = setIconImage
-  }, [setIconImage])
+    img.src = src
+  }, [setIconImage, customExpansionAssets, resolveCustomAssetSrc])
 
   const blurGroupRef = useRef<Konva.Group>(null)
   const typographyFontPreview = useCardStore((s) => s.typographyFontPreview)

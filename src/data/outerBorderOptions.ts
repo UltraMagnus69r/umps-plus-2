@@ -11,12 +11,16 @@
  * PNGs are stretched to fill the whole card.
  */
 import { OUTER_BORDER_COLORS } from '../authority/colorAuthority'
+import { isCustomBorderAssetValue } from '../services/customAssets/customAssetAuthority'
+import { resolveCustomAssetSrc } from '../store/useCustomAssetsStore'
 
 export const OUTER_BORDER_SOLID_BASE_PATH = '/card-parts/outer-border-solid'
 export const OUTER_BORDER_TEXTURE_BASE_PATH = '/card-parts/outer-border-texture'
 
 export const M15_SOLID_VALUE_PREFIX = 'm15solid:'
 export const M15_TEXTURE_VALUE_PREFIX = 'm15tex:'
+export const CUSTOM_OUTER_BORDER_SECTION_ID = 'custom-outer' as const
+export const CUSTOM_INNER_BORDER_SECTION_ID = 'custom-inner' as const
 
 type OuterBorderPngOption = { value: string; label: string; file: string }
 
@@ -118,11 +122,15 @@ export const M15_TEXTURE_OUTER_BORDER_OPTIONS: OuterBorderPngOption[] = [
 ].map(({ file, label }) => ({ value: `${M15_TEXTURE_VALUE_PREFIX}${file}`, label, file }))
 
 /**
- * True only for "Textures" group values (m15tex:). Solid colors, dual colors, and M15
- * Solid PNGs (m15solid:) all return false, so OBF Texture can be layered over them.
+ * True only for "Textures" group values (m15tex:) and permanent custom border uploads.
+ * Solid colors, dual colors, and M15 Solid PNGs (m15solid:) all return false, so OBF
+ * Texture can be layered over them.
  */
 export function isOuterBorderTexture(value: string): boolean {
-  return typeof value === 'string' && value.startsWith(M15_TEXTURE_VALUE_PREFIX)
+  return (
+    (typeof value === 'string' && value.startsWith(M15_TEXTURE_VALUE_PREFIX)) ||
+    isCustomBorderAssetValue(value)
+  )
 }
 
 /** Guild dual-color frames — from provided guild art (served at /card-parts/outer-border-texture/). */
@@ -338,6 +346,9 @@ export function getOuterBorderSectionsByIds(ids: readonly string[]): OuterBorder
 /** Resolve a stored outerBorderColor value to a served PNG url, or null for color keys. */
 export function outerBorderPngUrl(value: string): string | null {
   if (typeof value !== 'string') return null
+  if (isCustomBorderAssetValue(value)) {
+    return resolveCustomAssetSrc(value)
+  }
   if (value.startsWith(M15_SOLID_VALUE_PREFIX)) {
     return `${OUTER_BORDER_SOLID_BASE_PATH}/${encodeURIComponent(value.slice(M15_SOLID_VALUE_PREFIX.length))}`
   }

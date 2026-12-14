@@ -26,6 +26,7 @@ import {
 } from '../../../authority/identitySwirlAuthority'
 import { getOuterBorderFill, resolveProceduralIdentity, useCardStore } from '../../../store/useCardStore'
 import { isOuterBorderTexture, outerBorderPngUrl } from '../../../data/outerBorderOptions'
+import { useCustomAssetsStore } from '../../../store/useCustomAssetsStore'
 import { shouldDefaultWhiteInnerBorder as computeShouldDefaultWhiteInnerBorder } from '../../../authority/textBackgroundContrastAuthority'
 
 /** Module 2.2 — cardstock-like surface variation (restrained). */
@@ -233,6 +234,9 @@ function TextureBorderLayer() {
     ],
   )
 
+  // Re-resolve permanent CUSTOM border uploads after hydrate.
+  useCustomAssetsStore((s) => s.assets['outer-borders'])
+  useCustomAssetsStore((s) => s.assets['inner-borders'])
   const outerBorderPng = outerBorderPngUrl(effectiveOuterBorderColor)
   const [outerBorderImg, setOuterBorderImg] = useState<HTMLImageElement | null>(null)
   useEffect(() => {

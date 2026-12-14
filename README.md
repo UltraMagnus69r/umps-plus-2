@@ -1,6 +1,6 @@
 # PipMint
 
-**PipMint · Custom Card Creator** (v0.4.0)
+**PipMint · Custom Card Creator** (v0.5.0)
 
 Custom Magic-style card studio for web, desktop (Electron), and Android (Capacitor).
 
@@ -12,16 +12,20 @@ Prebuilt packages go on **[GitHub Releases](https://github.com/UltraMagnus69r/um
 
 | File | Platform |
 |------|----------|
-| `PipMint-Setup-0.4.0.exe` | Windows installer |
-| `PipMint-Portable-0.4.0.exe` | Windows portable (no install) |
-| `PipMint-0.4.0.x86_64.rpm` | Fedora / Bazzite / RHEL |
-| `PipMint_0.4.0_amd64.deb` | Debian / Ubuntu (when built) |
+| `PipMint-Setup-0.5.0.exe` | Windows installer |
+| `PipMint-Portable-0.5.0.exe` | Windows portable (no install) |
+| `PipMint-0.5.0.x86_64.rpm` | Fedora / Bazzite / RHEL |
+| `pipmint_0.5.0_amd64.deb` | Debian / Ubuntu (when built) |
 
-**Fedora:** `sudo dnf install ./PipMint-0.4.0.x86_64.rpm`
+**Fedora:** `sudo dnf install ./PipMint-0.5.0.x86_64.rpm`
 
-**Bazzite:** `rpm-ostree install ./PipMint-0.4.0.x86_64.rpm` then reboot.
+**Bazzite:** `rpm-ostree install ./PipMint-0.5.0.x86_64.rpm` then reboot.
 
-**Windows:** run `PipMint-Setup-0.4.0.exe`, or use the portable `.exe`.
+**Windows:** run `PipMint-Setup-0.5.0.exe`, or use the portable `.exe`.
+
+Linux build output (local): `dist-desktop/PipMint-0.5.0.x86_64.rpm`
+
+Desktop **File → Settings** stores permanent custom borders / watermarks / expansion symbols under Electron `userData/custom-assets/` (no website login).
 
 ## Develop from source
 
