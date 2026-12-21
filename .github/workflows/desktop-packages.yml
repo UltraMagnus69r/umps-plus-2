@@ -20,6 +20,7 @@ jobs:
         env:
           HUSKY: '0'
       - run: npm run desktop:linux
+      - run: npm run desktop:check-asar
       - uses: actions/upload-artifact@v4
         with:
           name: pipmint-linux
@@ -42,6 +43,7 @@ jobs:
         env:
           HUSKY: '0'
       - run: npm run desktop:win
+      - run: npm run desktop:check-asar
       - uses: actions/upload-artifact@v4
         with:
           name: pipmint-windows
