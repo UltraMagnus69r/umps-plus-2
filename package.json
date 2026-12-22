@@ -1,7 +1,7 @@
 {
   "name": "pipmint",
   "private": true,
-  "version": "0.5.1",
+  "version": "0.5.9",
   "description": "PipMint · Custom Card Creator",
   "author": "UltraMagnus",
   "desktopName": "pipmint.desktop",
@@ -35,6 +35,7 @@
     "@capacitor/share": "^8.0.3",
     "clsx": "^2.1.1",
     "electron-updater": "^6.8.11",
+    "fflate": "^0.8.2",
     "jspdf": "^4.2.1",
     "konva": "^9.3.18",
     "lucide-react": "^0.469.0",

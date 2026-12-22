@@ -967,8 +967,8 @@ html[data-theme="light"] .print-feature-root {
 
 .print-feature-root .cut-guide {
   position: absolute;
-  background: var(--ui-text-strong);
-  opacity: 0.88;
+  background: #0e0c12;
+  box-shadow: 0 0 0 1px white;
 }
 
 .print-feature-root .cut-guides-layer {

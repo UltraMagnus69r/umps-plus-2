@@ -4,6 +4,7 @@ import {
   Download,
   FileJson2,
   FolderOpen,
+  FileText,
   Image as ImageIcon,
   X,
 } from 'lucide-react'
@@ -25,17 +26,19 @@ type Props = {
   open: boolean
   onClose: () => void
   onCardSaved?: () => void
-  pngOnly?: boolean
+  exportOnly?: boolean
 }
 
 const INPUT_CLASS =
   `h-10 w-full rounded-[var(--radius-control)] px-3 ${UI_TEXT_FOOTER_INPUT} ${UI_FOCUS_RING_CONTROL} outline-none ` +
   'border border-[var(--border-subtle)] bg-[var(--surface-inset)] text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)]'
 
-export default function StudioSaveSheet({ open, onClose, onCardSaved, pngOnly = false }: Props) {
-  const exportBothFaces = useCardStore((s) => s.cardData.pairedFace?.kind === 'transform')
+export default function StudioSaveSheet({ open, onClose, onCardSaved, exportOnly = false }: Props) {
+  const pairedKind = useCardStore((s) => s.cardData.pairedFace?.kind)
+  const exportBothFaces = pairedKind === 'transform'
+  const [activeFormat, setActiveFormat] = useState<'png' | 'pdf'>('png')
   const [saveError, setSaveError] = useState('')
-  const creatorSave = Boolean(onCardSaved) && !pngOnly
+  const creatorSave = Boolean(onCardSaved) && !exportOnly
   const bleedId = useId()
   const {
     filename,
@@ -123,14 +126,14 @@ export default function StudioSaveSheet({ open, onClose, onCardSaved, pngOnly = 
         <div className="mb-3 flex items-start justify-between gap-3">
           <div>
             <h2 id="studio-save-title" className="text-[1.05rem] font-semibold tracking-[-0.02em]">
-              {pngOnly ? 'Download PNG' : creatorSave ? 'Save Card' : 'Save'}
+              {exportOnly ? 'Download card' : creatorSave ? 'Save Card' : 'Save'}
             </h2>
             <p className="mt-1 text-[0.8125rem] text-[var(--text-secondary)]">
-              {pngOnly
+              {exportOnly
                 ? 'Choose the output size and whether to include bleed.'
                 : creatorSave
                   ? 'Save an editable PipMint card file.'
-                  : 'Save or load an editable card, or download a PNG with bleed or trim.'}
+                  : 'Save or load an editable card, or download a PNG or PDF with bleed or trim.'}
             </p>
           </div>
           <button
@@ -158,7 +161,7 @@ export default function StudioSaveSheet({ open, onClose, onCardSaved, pngOnly = 
           placeholder="Enter filename…"
         />
 
-        {!pngOnly && <div className={`mb-4 grid grid-cols-1 gap-2 ${creatorSave ? '' : 'sm:grid-cols-2'}`}>
+        {!exportOnly && <div className={`mb-4 grid grid-cols-1 gap-2 ${creatorSave ? '' : 'sm:grid-cols-2'}`}>
           <SecondaryUtilityButton
             onClick={handleSaveJson}
             ariaLabel="Save Card"
@@ -193,32 +196,47 @@ export default function StudioSaveSheet({ open, onClose, onCardSaved, pngOnly = 
           </SecondaryUtilityButton>
           </>}
         </div>}
-        {!pngOnly && saveError && <p role="alert" className="mb-3 text-sm">{saveError}</p>}
+        {!exportOnly && saveError && <p role="alert" className="mb-3 text-sm">{saveError}</p>}
 
         {!creatorSave && <>
-        <div className="mb-1 text-[0.75rem] font-semibold text-[var(--text-secondary)]">Download PNG</div>
+        <div className="mb-1 text-[0.75rem] font-semibold text-[var(--text-secondary)]">Export card</div>
         <div className="mb-4">
           <ExportOptionsControls disabled={asyncExport.status === 'loading'} bleedCheckboxId={bleedId} />
         </div>
 
-        <PrimaryActionButton
-          onClick={() => {
-            void exportCardImage()
-          }}
-          disabled={asyncExport.status === 'loading'}
-          ariaLabel="Download card as PNG"
-          className={`w-full !justify-center ${asyncExport.status === 'success' ? UI_ACTION_SUCCESS_SURFACE : ''}`}
-        >
-          {asyncExport.status === 'loading' ? (
-            <span className={UI_ASYNC_SPINNER_SM} aria-hidden />
-          ) : asyncExport.status === 'success' ? (
-            <Check className="h-4 w-4" aria-hidden />
-          ) : (
-            <ImageIcon className="h-4 w-4" aria-hidden />
-          )}
-          <span>{exportBothFaces ? 'Download Front & Back PNGs' : 'Download PNG'}</span>
-          <Download className="h-3.5 w-3.5 opacity-70" aria-hidden />
-        </PrimaryActionButton>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {(['png', 'pdf'] as const).map((format) => {
+            const active = activeFormat === format
+            const success = active && asyncExport.status === 'success'
+            const Icon = success ? Check : format === 'pdf' ? FileText : ImageIcon
+            const label = format === 'pdf' ? 'PDF' : exportBothFaces ? 'PNGs' : 'PNG'
+            return (
+              <PrimaryActionButton
+                key={format}
+                onClick={() => {
+                  setActiveFormat(format)
+                  void exportCardImage(format)
+                }}
+                disabled={asyncExport.status === 'loading'}
+                ariaLabel={'Download card as ' + format.toUpperCase()}
+                className={`w-full !justify-center ${success ? UI_ACTION_SUCCESS_SURFACE : ''}`}
+              >
+                {active && asyncExport.status === 'loading' ? (
+                  <span className={UI_ASYNC_SPINNER_SM} aria-hidden />
+                ) : (
+                  <Icon className="h-4 w-4" aria-hidden />
+                )}
+                <span>Download {label}</span>
+                <Download className="h-3.5 w-3.5 opacity-70" aria-hidden />
+              </PrimaryActionButton>
+            )
+          })}
+        </div>
+        {pairedKind === 'modal' && <p className="mt-2 text-xs">PDF includes both faces. PNG saves the current face.</p>}
+        {exportBothFaces && (
+          <p className="mt-2 text-xs">Front and back save as two PNGs or one two-page PDF.</p>
+        )}
+        {asyncExport.status === 'error' && <p role="alert">{asyncExport.message}</p>}
         </>}
       </div>
     </>

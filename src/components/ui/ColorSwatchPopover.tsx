@@ -22,6 +22,7 @@ function normalizeHex(value: string): string {
 
 export default function ColorSwatchPopover({ value, onChange, ariaLabel, className }: Props) {
   const hex = normalizeHex(value)
+  const [draft, setDraft] = useState<string | null>(null)
   const [open, setOpen] = useState(false)
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
@@ -108,8 +109,11 @@ export default function ColorSwatchPopover({ value, onChange, ariaLabel, classNa
                 />
                 <input
                   type="text"
-                  value={hex.toUpperCase()}
+                  value={draft ?? hex.toUpperCase()}
+                  onBlur={() => setDraft(null)}
+                  onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }}
                   onChange={(e) => {
+                    setDraft(e.target.value)
                     const next = e.target.value.trim()
                     if (/^#?[0-9a-f]{6}$/i.test(next)) {
                       onChange(next.startsWith('#') ? next : `#${next}`)

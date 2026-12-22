@@ -1,6 +1,7 @@
+import { fogForPanel, paintRulesFog, richLines } from '../utils/rulesFog'
 import { resolvePreModernRulesTextBoxPublicUrl } from '../data/preModernRulesTextBoxOptions'
 import { BLEED_PX, TRIM_HEIGHT, TRIM_WIDTH } from '../authority/geometryAuthority'
-import { resolveTypographyFontFace, resolveTypographyInkColor } from '../authority/typographyAuthority'
+import { resolveTypographyFontFace, resolveTypographyInkColor, typographyPtToStagePx } from '../authority/typographyAuthority'
 import { fitRichTextItemsInBand, resolveChunks } from '../components/renderer/layers/textIconsShared'
 import { CORE_FONT_SPECS, ensureCreativeFontsLoaded } from '../data/fonts'
 import { exportCanvasPng600Dpi } from '../domain/export/png'
@@ -19,7 +20,7 @@ async function drawHalf(ctx: CanvasRenderingContext2D, half: Half, width: number
     originY: height * 0.68,
     maxWidth: width - 68,
     maxHeight: height * 0.28,
-    maxFontSize: 68,
+    maxFontSize: typographyPtToStagePx(half.rulesTypography.sizePt, 68),
     minFontSize: 20,
     lineHeightRatio: 1.13,
     fontFamily: resolveTypographyFontFace(half.rulesTypography.fontKey, half.rulesTypography.weight).fontStack,
@@ -81,7 +82,7 @@ async function drawHalf(ctx: CanvasRenderingContext2D, half: Half, width: number
   const glyphSize = Math.min(54, height * 0.055)
   const maxNameWidth = width - 76 - glyphs.length * glyphSize
   const nameFace = resolveTypographyFontFace(half.nameTypography.fontKey, half.nameTypography.weight)
-  ctx.font = `${nameFace.fontStyle} ${Math.min(62, height * 0.07)}px ${nameFace.fontStack}`
+  ctx.font = `${nameFace.fontStyle} ${Math.min(typographyPtToStagePx(half.nameTypography.sizePt, 62), height * 0.1)}px ${nameFace.fontStack}`
   ctx.fillStyle = resolveTypographyInkColor(half.nameTypography, '#1c1717')
   ctx.fillText(name, 34, artY * 0.64, Math.max(1, maxNameWidth))
   glyphs.forEach((chunk, i) => {
@@ -94,12 +95,13 @@ async function drawHalf(ctx: CanvasRenderingContext2D, half: Half, width: number
   ctx.stroke()
   const typeFace = resolveTypographyFontFace(half.typeTypography.fontKey, half.typeTypography.weight)
   ctx.fillStyle = resolveTypographyInkColor(half.typeTypography, '#1c1717')
-  ctx.font = `${typeFace.fontStyle} ${Math.min(44, height * 0.055)}px ${typeFace.fontStack}`
+  ctx.font = `${typeFace.fontStyle} ${Math.min(typographyPtToStagePx(half.typeTypography.sizePt, 44), height * 0.063)}px ${typeFace.fontStack}`
   ctx.fillText(typeLine, 34, height * 0.625, width - 68)
   ctx.textBaseline = 'top'
   const rulesFace = resolveTypographyFontFace(half.rulesTypography.fontKey, half.rulesTypography.weight)
   ctx.fillStyle = resolveTypographyInkColor(half.rulesTypography, rulesOpacity < 0.5 ? '#fff9ec' : '#1c1717')
   ctx.font = `${rulesFace.fontStyle} ${rules.fontSize}px ${rulesFace.fontStack}`
+  if (rulesOpacity < 1 && half.readability?.rules === 'fog') paintRulesFog(ctx, richLines(rules.items), rules.fontSize, ctx.fillStyle, fogForPanel(rulesOpacity, half.rulesFogOpacity))
   for (const item of rules.items) {
     if (item.kind === 'text') ctx.fillText(item.text, item.x, item.y)
     else {

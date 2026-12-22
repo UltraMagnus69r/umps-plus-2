@@ -39,7 +39,7 @@ export function resolvePngFilename(
   const base = resolveBaseFilename(filename, filenameSlug, filenameFieldDirty, fallback)
   const safe = sanitizeFilenameBase(base)
   const lower = safe.toLowerCase()
-  return lower.endsWith('.png') ? lower : `${lower}.png`
+  return lower.replace(/\.(png|pdf)$/i, '') + '.png'
 }
 
 /**

@@ -1,3 +1,5 @@
+import { treatment, useReadability } from './Readability'
+import { RulesFog } from './RulesFog'
 import { resolvePreModernRulesTextBoxContrastReferenceHex, resolvePreModernRulesTextBoxPublicUrl } from '../../../data/preModernRulesTextBoxOptions'
 import { resolveReadableInkOnPanel } from '../../../utils/rulesPanelColor'
 import { memo, useMemo } from 'react'
@@ -23,7 +25,6 @@ import { fitRichTextItemsInBand, fitSingleLineFontSize, measureTextWidth, resolv
 
 const PAD = 22
 const PREPARED_PLATE_EXTENSION = 100
-const HEADING_FONT = 'Beleren, Georgia, serif'
 const BODY_INK = '#1a1612'
 
 function PanelSymbol({ src, x, y, size }: { src: string; x: number; y: number; size: number }) {
@@ -56,19 +57,28 @@ function fitPanelCopy(text: string, rect: PreparedStageRect, measure: Measure,
   })
 }
 
-function PanelCopy({ fit, rect, family, style, ink }: {
+function PanelCopy({ field = 'rules', opacity, fit, rect, family, style, ink }: {
+  opacity: number
+  field?: 'rules' | 'flavor'
   fit: ReturnType<typeof fitPanelCopy>
   rect: PreparedStageRect
   family: string
   style: string
   ink: string
 }) {
+  const readability = useReadability()
+  const layout = useCardStore(s => s.creatorLayoutPreview ?? s.cardData.layout)
+  const manual = useCardStore(s => field === 'rules' ? s.cardData.rulesTypography.colorManual : s.cardData.flavorTypography.colorManual)
+  const look = treatment(readability, field, layoutRegionToStageRect(getLayoutContract(layout).regions.art),
+    rect, ink, manual, fit.fontSize, 1 - opacity)
   return (
     <Group clipX={rect.x} clipY={rect.y} clipWidth={rect.width} clipHeight={rect.height}>
+      {look.backing}
+      <RulesFog items={fit.items} size={fit.fontSize} ink={ink} opacity={look.opacity} />
       {fit.items.map((item, index) => item.kind === 'icon'
         ? <PanelSymbol key={index} src={item.dataUrl} x={item.x} y={item.y} size={item.size} />
         : <Text key={index} text={item.text} x={item.x} y={item.y} fontFamily={family}
-            fontSize={fit.fontSize} fontStyle={item.fontStyle ?? style} fill={ink} />)}
+            fontSize={fit.fontSize} fontStyle={item.fontStyle ?? style} {...look.props} />)}
     </Group>
   )
 }
@@ -123,6 +133,10 @@ function BookPage({ rect, right, opacity, cool, green, materialImage, plain }: {
 }
 
 function PreparedChromeLayer() {
+  const name = useCardStore(s => s.cardData.nameTypography)
+  const type = useCardStore(s => s.cardData.typeTypography)
+  const nameFace = resolveTypographyFontFace(useEffectiveTypographyFontKey('nameTypography', name.fontKey), name.weight)
+  const typeFace = resolveTypographyFontFace(useEffectiveTypographyFontKey('typeTypography', type.fontKey), type.weight)
   const { layout, opacity, material, cardText, flavorText, rules, flavor, spellName, spellCost, spellType, spellText } =
     useCardStore((s) => ({
       layout: s.creatorLayoutPreview ?? s.cardData.layout,
@@ -181,11 +195,9 @@ function PreparedChromeLayer() {
   const materialInk = material && opacity > 0.5 ? resolveReadableInkOnPanel(resolvePreModernRulesTextBoxContrastReferenceHex(material)) : BODY_INK
   const rulesInk = rules.colorManual ? rules.color : materialInk
   const heading = spellName.trim()
-  const headingSize = fitSingleLineFontSize(ctx, { text: heading, fontFamily: HEADING_FONT, fontStyle: 'bold', startSize: nameHeight * 0.64, minSize: 15, maxWidth: nameWidth })
-  const typeSize = fitSingleLineFontSize(ctx, { text: spellType, fontFamily: HEADING_FONT, fontStyle: 'bold', startSize: typeHeight * 0.74, minSize: 13, maxWidth: headerWidth - PAD * 2 })
-  const flavorStyle = flavorFace.fontStyle.includes('italic') ? flavorFace.fontStyle
-    : flavorFace.fontStyle === 'bold' ? 'italic bold' : 'italic'
-
+  const headingSize = fitSingleLineFontSize(ctx, { text: heading, fontFamily: nameFace.fontStack, fontStyle: nameFace.fontStyle, startSize: Math.min(nameHeight * 0.94, typographyPtToStagePx(name.sizePt, nameHeight * 0.64)), minSize: 15, maxWidth: nameWidth })
+  const typeSize = fitSingleLineFontSize(ctx, { text: spellType, fontFamily: typeFace.fontStack, fontStyle: typeFace.fontStyle, startSize: Math.min(typeHeight * 0.94, typographyPtToStagePx(type.sizePt, typeHeight * 0.74)), minSize: 13, maxWidth: headerWidth - PAD * 2 })
+  const flavorStyle = flavorFace.fontStyle
   const contentHeight = (fit: ReturnType<typeof fitPanelCopy>, y: number) =>
     fit.items.reduce((bottom, item) => Math.max(bottom, item.y - y + fit.lineHeightPx), 0)
   const flavorMeasure = fitPanelCopy(flavorText, { ...textBounds,
@@ -207,13 +219,13 @@ function PreparedChromeLayer() {
     <Layer listening={false}>
       <BookPage rect={main} right={adventure} opacity={opacity} materialImage={materialImage} plain={material === 'none'} cool={adventure} green={greenSpell} />
       <BookPage rect={spell} right={!adventure} opacity={opacity} materialImage={materialImage} plain={material === 'none'} cool={adventure} green={greenSpell} />
-      <PanelCopy fit={mainFit} rect={mainBody} family={rulesFace.fontStack} style={rulesFace.fontStyle} ink={rulesInk} />
+      <PanelCopy opacity={opacity} fit={mainFit} rect={mainBody} family={rulesFace.fontStack} style={rulesFace.fontStyle} ink={rulesInk} />
       {dividerSpace > 0 && (
         <Line points={[flavorBody.x, flavorY - 15, flavorBody.x + flavorBody.width * 0.72, flavorY - 15]}
           stroke="#443c3c" strokeWidth={3} opacity={0.65} />
       )}
       {hasFlavor && (
-        <PanelCopy fit={flavorFit} rect={flavorBody} family={flavorFace.fontStack} style={flavorStyle}
+        <PanelCopy field="flavor" opacity={opacity} fit={flavorFit} rect={flavorBody} family={flavorFace.fontStack} style={flavorStyle}
           ink={flavor.colorManual ? flavor.color : materialInk} />
       )}
 
@@ -224,8 +236,8 @@ function PreparedChromeLayer() {
         stroke="#211e1a" strokeWidth={4}
         cornerRadius={adventure ? [9, 17, 5, 0] : [4, nameRadius, nameRadius, 4]} />
       <Text text={heading} x={spell.x + PAD} y={spell.y} width={nameWidth} height={nameHeight}
-        verticalAlign="middle" fontSize={headingSize} fontFamily={HEADING_FONT} fontStyle="bold"
-        fill="#fff9ef" wrap="none" ellipsis />
+        verticalAlign="middle" fontSize={headingSize} fontFamily={nameFace.fontStack} fontStyle={nameFace.fontStyle}
+        fill={name.colorManual ? name.color : '#fff9ef'} wrap="none" ellipsis />
       {cost.map((chunk, index) => {
         const x = spell.x + headerWidth - PAD - (adventure ? 0 : 7) - (cost.length - index) * manaSize
         const y = spell.y + (nameHeight - manaSize) / 2
@@ -238,9 +250,9 @@ function PreparedChromeLayer() {
         fill={adventure ? '#636b74' : greenSpell ? '#194536' : '#39312e'} stroke="#211e1a" strokeWidth={3}
         cornerRadius={adventure ? [3, 12, 7, 0] : [4, spellTypeRadius, spellTypeRadius, 4]} />
       <Text text={spellType} x={spell.x + PAD} y={spell.y + nameHeight} width={headerWidth - PAD * 2}
-        height={typeHeight} verticalAlign="middle" fontSize={typeSize} fontFamily={HEADING_FONT}
-        fontStyle="bold" fill="#fff9ef" wrap="none" ellipsis />
-      <PanelCopy fit={spellFit} rect={insetBody} family={rulesFace.fontStack} style={rulesFace.fontStyle} ink={rulesInk} />
+        height={typeHeight} verticalAlign="middle" fontSize={typeSize} fontFamily={typeFace.fontStack}
+        fontStyle={typeFace.fontStyle} fill={type.colorManual ? type.color : '#fff9ef'} wrap="none" ellipsis />
+      <PanelCopy opacity={opacity} fit={spellFit} rect={insetBody} family={rulesFace.fontStack} style={rulesFace.fontStyle} ink={rulesInk} />
     </Layer>
   )
 }

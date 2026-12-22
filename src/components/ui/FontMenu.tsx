@@ -1,3 +1,4 @@
+import { useState } from 'react'
 /**
  * Module 5.1 — per-field Creative Suite font controls (single face region).
  * Authority: options and clamps from typographyAuthority only.
@@ -43,6 +44,19 @@ export default function FontMenu({ typographyKey, legend, compact = false, hideS
 
   const patch = (partial: Partial<typeof typo>) => update(typographyKey, partial)
 
+  // Keep incomplete numbers editable so typing "16" never commits "6" after the first key.
+  const [draft, setDraft] = useState<string | null>(null)
+  const sizeInput = {
+    value: draft ?? typo.sizePt,
+    onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
+      setDraft(e.target.value)
+      if (e.target.value && e.target.validity.valid) patch({ sizePt: e.target.valueAsNumber })
+    },
+    onBlur: () => setDraft(null),
+    onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => {
+      if (e.key === 'Enter') e.currentTarget.blur()
+    },
+  }
   if (compact) {
     return (
       <div
@@ -81,8 +95,7 @@ export default function FontMenu({ typographyKey, legend, compact = false, hideS
             min={TYPOGRAPHY_SIZE_PT_MIN}
             max={TYPOGRAPHY_SIZE_PT_MAX}
             step={1}
-            value={typo.sizePt}
-            onChange={(e) => patch({ sizePt: Number(e.target.value) })}
+            {...sizeInput}
             className={CONTROL_CLASS}
             aria-label={`${legend} font size`}
           />
@@ -159,8 +172,7 @@ export default function FontMenu({ typographyKey, legend, compact = false, hideS
               min={TYPOGRAPHY_SIZE_PT_MIN}
               max={TYPOGRAPHY_SIZE_PT_MAX}
               step={1}
-              value={typo.sizePt}
-              onChange={(e) => patch({ sizePt: Number(e.target.value) })}
+              {...sizeInput}
               className={CONTROL_CLASS}
               aria-label={`${legend} font size manual input`}
             />

@@ -376,7 +376,7 @@ export function ProxyPrinterWorkspace({
               checked={showBleedMarks}
               onChange={(e) => setShowBleedMarks(e.target.checked)}
             />
-            <span>Show bleed &amp; cut marks on preview</span>
+            <span>Include bleed &amp; cut marks in preview and export</span>
           </label>
           {exportError ? <p className="export-error">{exportError}</p> : null}
         </div>

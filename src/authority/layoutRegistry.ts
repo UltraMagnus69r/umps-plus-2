@@ -1,6 +1,5 @@
 import type { CardLayoutMode } from './geometryAuthority'
 import {
-  BLEED_PX,
   STAGE_HEIGHT,
   STAGE_WIDTH,
   getPreModernLayoutVerticalShiftPx,
@@ -16,7 +15,11 @@ import {
   spaceGothicVariantHasPtPocket,
 } from './spaceGothicLayoutAuthority'
 import { SPACE_GOTHIC_FRAME_OPTIONS } from '../data/spaceGothicFrameOptions'
-import { getPreModernTextBoxInnerRect } from './preModernTextBoxAuthority'
+import {
+  getPreModernFixedTextBoxTypeLineRect,
+  getPreModernRaisedPtBoxInnerRect,
+  getPreModernTextBoxInnerRect,
+} from './preModernTextBoxAuthority'
 import {
   getBattleArtRect,
   getBattleCollectorRect,
@@ -155,7 +158,9 @@ function buildStandardLandPreModernContract(
   const base = buildPreModernContractFromModern(modern, family)
   const faceRects = buildSpellPreModernStageRects()
   const textInner = getPreModernTextBoxInnerRect()
+  const typeLine = getPreModernFixedTextBoxTypeLineRect(faceRects.typeLine)
   const enablePtBox = options.supportsPowerToughnessBox === true
+  const raisedPtInner = enablePtBox && family === 'standard' ? getPreModernRaisedPtBoxInnerRect() : null
   return normalizeLayoutContract({
     ...base,
     familyExtensions: undefined,
@@ -163,9 +168,16 @@ function buildStandardLandPreModernContract(
       ...base.regions,
       nameBar: pxRectToNormalizedRect(faceRects.nameBar),
       art: pxRectToNormalizedRect(faceRects.art),
-      typeLine: pxRectToNormalizedRect(faceRects.typeLine),
+      typeLine: pxRectToNormalizedRect(typeLine),
       rulesText: pxRectToNormalizedRect(textInner),
-      // Keep shifted classic lowerRight from base (pre-modern vertical shift).
+      ...(raisedPtInner
+        ? {
+            lowerRight: {
+              kind: 'powerToughness' as const,
+              rect: pxRectToNormalizedRect(raisedPtInner),
+            },
+          }
+        : {}),
     },
     capabilities: {
       ...base.capabilities,
@@ -565,13 +577,12 @@ function buildPlayAidContract(
 
 function buildExtendedArtContract(base: LayoutContract): LayoutContract {
   const art = layoutRegionToStageRect(base.regions.art)
-  const margin = BLEED_PX + 20
   return normalizeLayoutContract({
     ...base,
     id: { family: base.id.family, variant: 'extended-art' },
     regions: {
       ...base.regions,
-      art: pxRectToNormalizedRect({ ...art, x: margin, width: STAGE_WIDTH - 2 * margin }),
+      art: pxRectToNormalizedRect({ ...art, x: 0, width: STAGE_WIDTH }),
     },
   })
 }
@@ -774,6 +785,7 @@ function buildPlaneswalkerPreModernContract(): LayoutContract {
   const base = buildPreModernContractFromModern(buildPlaneswalkerModernContract(), 'planeswalker')
   const faceRects = buildSpellPreModernStageRects()
   const textInner = getPreModernTextBoxInnerRect()
+  const typeLine = getPreModernFixedTextBoxTypeLineRect(faceRects.typeLine)
   return normalizeLayoutContract({
     ...base,
     familyExtensions: undefined,
@@ -781,7 +793,7 @@ function buildPlaneswalkerPreModernContract(): LayoutContract {
       ...base.regions,
       nameBar: pxRectToNormalizedRect(faceRects.nameBar),
       art: pxRectToNormalizedRect(faceRects.art),
-      typeLine: pxRectToNormalizedRect(faceRects.typeLine),
+      typeLine: pxRectToNormalizedRect(typeLine),
       rulesText: pxRectToNormalizedRect(textInner),
     },
     capabilities: {

@@ -1,5 +1,6 @@
 import { memo, useEffect, useState } from 'react'
-import { X } from 'lucide-react'
+import { importImages } from '../../services/customAssets/importImages'
+import { Check, X } from 'lucide-react'
 import { UI_PANEL_OVERLAY } from '../../authority/panelSurfaceAuthority'
 import { UI_TEXT_LABEL_SEMIBOLD, UI_TEXT_METADATA, UI_TEXT_SECTION_HEADER } from '../../authority/typographyAuthority'
 import BaseModal from './BaseModal'
@@ -17,6 +18,7 @@ function AssetKindSection({ kind }: { kind: CustomAssetKind }) {
   const assets = useCustomAssetsStore((s) => s.assets[kind])
   const upload = useCustomAssetsStore((s) => s.upload)
   const remove = useCustomAssetsStore((s) => s.remove)
+  const [status, setStatus] = useState('')
   const [busy, setBusy] = useState(false)
 
   return (
@@ -29,38 +31,43 @@ function AssetKindSection({ kind }: { kind: CustomAssetKind }) {
           disabled={busy}
           onClick={() => {
             void (async () => {
-              const file = await pickFile({
-                accept: 'image/png,image/jpeg,image/webp,image/gif,image/svg+xml',
-                title: `Upload ${CUSTOM_ASSET_KIND_LABELS[kind]}`,
-              })
-              if (!file) return
               setBusy(true)
+              setStatus('')
               try {
-                await upload(kind, file)
+                const file = await pickFile({
+                  accept: 'image/png,image/jpeg,image/webp,image/gif,image/svg+xml,.zip',
+                  title: `Upload ${CUSTOM_ASSET_KIND_LABELS[kind]}`,
+                })
+                if (!file) return
+                setStatus('Importing…')
+                const { saved, failed } = await importImages(file, image => upload(kind, image))
+                setStatus(`${saved} saved` + (failed.length
+                  ? ` · ${failed.length} failed (${failed.slice(0, 3).join(', ')})` : ''))
+              } catch (error) {
+                setStatus(error instanceof Error ? error.message : 'Import failed')
               } finally {
                 setBusy(false)
               }
             })()
           }}
         >
-          Upload
+          Upload image or ZIP
         </button>
       </div>
+      <p role="status" className="text-xs break-words">{status}</p>
       {assets.length === 0 ? (
         <p className={`${UI_TEXT_METADATA} text-neutral-500`}>No custom uploads yet.</p>
       ) : (
-        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <ul className="max-h-48 space-y-1 overflow-auto">
           {assets.map((asset) => (
             <li
               key={asset.id}
               className="overflow-hidden rounded-lg border border-neutral-200 bg-white dark:border-[var(--sb-border)] dark:bg-[var(--sb-surface)]"
             >
-              <div className="aspect-square bg-neutral-100 dark:bg-neutral-900">
-                <img src={asset.src} alt="" className="h-full w-full object-contain" draggable={false} />
-              </div>
-              <div className="flex items-start justify-between gap-1 px-2 py-1.5">
-                <span className="truncate text-[11px] font-medium text-neutral-800 dark:text-neutral-100">
-                  {asset.name}
+              <div className="flex items-center gap-2 px-2 py-1.5">
+                <Check size={16} aria-label="Saved" className="shrink-0 text-green-600 dark:text-green-400" />
+                <span className="flex-1 truncate text-xs" title={asset.name}>
+                  {asset.name}.{asset.ext}
                 </span>
                 <button
                   type="button"
@@ -111,7 +118,7 @@ function SettingsModalBody({ onClose }: { onClose: () => void }) {
         <div className="space-y-1">
           <h3 className={UI_TEXT_LABEL_SEMIBOLD}>Custom assets</h3>
           <p className={`${UI_TEXT_METADATA} text-neutral-500`}>
-            Upload permanent images for outer borders, inner borders, watermarks, and expansion symbols.
+            Upload an image or a ZIP of PNG, JPEG, GIF, WebP or SVG files to each category. A green check means the image is saved and available.
             They appear under a <strong>CUSTOM</strong> section in those pickers. PKMN layouts are unchanged.
           </p>
           {desktop ? (

@@ -1,5 +1,7 @@
+import { treatment, useReadability } from './Readability'
+import { RulesFog } from './RulesFog'
 import { DEFAULT_PANEL_BOX_HEX } from '../../../authority/boxColorUiAuthority'
-import { getTransformBadgeSeat, isTransformBadgeOnRight } from '../../../authority/pairedFaceRenderAuthority'
+import { nameRowGeometry } from '../../../authority/nameRowGeometry'
 import TransformBadge from './TransformBadge'
 import FoilStamp from './FoilStamp'
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -40,14 +42,11 @@ import { buildCanvasFont } from '../../../data/fontCatalog'
 import { useEffectiveTypographyFontKey } from '../../../hooks/useEffectiveTypographyFontKey'
 import { useCustomAssetsStore } from '../../../store/useCustomAssetsStore'
 import {
-  getPreModernFaceFontStack,
-  PRE_MODERN_FACE_FONT_STYLE,
   resolveTypographyFontFace,
   resolveTypographyInkColor,
   typographyPtToStagePx,
   TYPO_FLAVOR_PT_REF_PX,
   TYPO_METADATA_PT_REF_PX,
-  TYPO_PT_BOX_REF_PX,
   TYPO_RULES_PT_REF_PX,
 } from '../../../authority/typographyAuthority'
 import { normalizeMana } from '../../../utils/manaNormalization'
@@ -89,7 +88,6 @@ import {
   PKMN_COLLECTOR_BAR_CONTRAST_HEX,
   PKMN_COPYRIGHT_LEFT_NUDGE_PX,
   PKMN_FLAVOR_Y_NUDGE,
-  PKMN_NAME_TEXT_LEFT_INSET,
 } from '../../../authority/pkmnLayoutAuthority'
 import { resolveClassicBasicLand } from '../../../authority/classicBasicLandAuthority'
 import { landFullArtManaCircleKeyToBracketToken } from '../../../authority/landFullArtManaCircle'
@@ -110,14 +108,9 @@ type MeasuredRich = { heightUsed: number; lines: number }
 
 /** Module 2.2 — subtle ink-spread softness (0.2–0.5). */
 const INK_SPREAD_BLUR_RADIUS = 0.3
-const TEXT_SHADOW_OFFSET = { x: 1, y: 1 }
 const SECONDARY_STYLE_TEXT_FILL_LIGHT = '#fff'
 const SECONDARY_STYLE_TEXT_FILL_DARK = '#111'
-const SECONDARY_STYLE_STROKE_WIDTH = 2
-const SECONDARY_STYLE_SHADOW_BLUR = 4
 const FULL_ART_TEXT_FILL = '#f7f8fb'
-const FULL_ART_TEXT_STROKE = 'rgba(0, 0, 0, 0.86)'
-const FULL_ART_TEXT_SHADOW = 'rgba(0, 0, 0, 0.55)'
 const PRE_MODERN_PT_BELOW_RULES_GAP_PX = 10
 const PRE_MODERN_STANDARD_INLINE_PT_BELOW_TEXT_BOX_PX = 20
 const PRE_MODERN_STANDARD_INLINE_PT_SIZE_SCALE = 0.75
@@ -125,14 +118,7 @@ const PRE_MODERN_FOOTER_LINE_GAP_PX = 6
 /** Pre-Modern footer P/T — 2.25× the computed base size (125% larger than default). */
 const PRE_MODERN_PT_SIZE_MULTIPLIER = 2.25
 
-function getFullArtStrokeWidth(fontSize: number): number {
-  const raw = Number.isFinite(fontSize) ? fontSize * 0.06 : 1.2
-  return Math.max(1, Math.min(1.6, raw))
-}
 
-function toBoldStyle(fontStyle: string): string {
-  return fontStyle.includes('italic') ? 'bold italic' : 'bold'
-}
 
 function darkenHex(hex: string, amount: number): string {
   const n = hex.replace(/^#/, '')
@@ -344,8 +330,9 @@ function TextIconsLayer() {
         ? MODERN_COLLECTOR_DATA_DOWN_NUDGE_PX
         : 0)
   const hologramYAdjust = supportsPlaneswalkerModernV2Layout ? PW_MODERN_V2_HOLOGRAM_DOWN_NUDGE_PX : 0
-  const modernPlateTextStroke = supportsModernDummyLayout ? MODERN_PLATE_TEXT_STROKE_COLOR : undefined
-  const modernPlateTextStrokeWidth = supportsModernDummyLayout ? MODERN_PLATE_TEXT_STROKE_PX : 0
+  const outlinePlate = supportsModernDummyLayout && activeLayout.variant !== 'borderless' && !standardFullArt
+  const modernPlateTextStroke = outlinePlate ? MODERN_PLATE_TEXT_STROKE_COLOR : undefined
+  const modernPlateTextStrokeWidth = outlinePlate ? MODERN_PLATE_TEXT_STROKE_PX : 0
   const layoutRecipe = supportsModernDummyLayout ? getLayoutRecipe(activeLayout) : null
   const battleLayout = isBattleLayout(activeLayout)
   const nameManaIconSizeBase = supportsPreModernFaceLayout
@@ -423,10 +410,6 @@ function TextIconsLayer() {
   const battleCollectorStrip = battleLayout ? metadataRect : null
 
   const preModernFaceText = supportsPreModernFooterLayout
-  /** Keep the existing Pre-Modern type-line treatment outside Standard and Land. */
-  const honorCreativeFaceTypography =
-    activeLayout.family === 'standard' || activeLayout.family === 'land'
-
   /** Matches set-symbol slot sizing (uploaded icon + Scryfall layer). */
   const setSymbolSize = resolveSetSymbolBoxPx(iconScale)
   const iconBoxS = spaceGothic
@@ -781,11 +764,8 @@ function TextIconsLayer() {
   ])
 
   const typeFace = useMemo(
-    () =>
-      preModernFaceText && !honorCreativeFaceTypography
-        ? { fontStack: getPreModernFaceFontStack(), fontStyle: PRE_MODERN_FACE_FONT_STYLE }
-        : resolveTypographyFontFace(effectiveTypeFontKey, typeTypography.weight),
-    [preModernFaceText, honorCreativeFaceTypography, effectiveTypeFontKey, typeTypography.weight],
+    () => resolveTypographyFontFace(effectiveTypeFontKey, typeTypography.weight),
+    [effectiveTypeFontKey, typeTypography.weight],
   )
   const typeStack = typeFace.fontStack
   const typeFontStyle = typeFace.fontStyle
@@ -824,10 +804,6 @@ function TextIconsLayer() {
   const rulesInkOnPanel = useMemo(() => {
     return resolveTypographyInkColor(rulesTypography, borderlessAutoInk ?? rulesPanelAutoInk())
   }, [borderlessAutoInk, rulesPanelAutoInk, rulesTypography])
-  const rulesFallbackInkOnPanel = useMemo(() => {
-    return resolveTypographyInkColor(rulesTypography, borderlessAutoInk ?? rulesPanelAutoInk())
-  }, [borderlessAutoInk, rulesPanelAutoInk, rulesTypography])
-
   const flavorFace = useMemo(
     () => resolveTypographyFontFace(effectiveFlavorFontKey, flavorTypography.weight),
     [effectiveFlavorFontKey, flavorTypography.weight],
@@ -866,16 +842,10 @@ function TextIconsLayer() {
     [ptTypography, innerBorderContrastHex],
   )
   const fullArtTextFill = FULL_ART_TEXT_FILL
-  const fullArtTextStroke = FULL_ART_TEXT_STROKE
-  const fullArtTextShadow = FULL_ART_TEXT_SHADOW
   const secondaryStyleFill = secondaryNameLightText
     ? SECONDARY_STYLE_TEXT_FILL_LIGHT
     : SECONDARY_STYLE_TEXT_FILL_DARK
-  const secondaryStyleStroke = secondaryNameLightText
-    ? SECONDARY_STYLE_TEXT_FILL_DARK
-    : SECONDARY_STYLE_TEXT_FILL_LIGHT
-  const secondaryStyleShadow = secondaryNameLightText ? '#000' : '#fff'
-  const effectiveRulesFontStyle = fullArtOnly ? toBoldStyle(rulesFontStyleKonva) : rulesFontStyleKonva
+  const effectiveRulesFontStyle = rulesFontStyleKonva
   const effectiveFlavorFontStyle = flavorFontStyleKonva
   const metadataFontSize = useMemo(() => {
     const px = typographyPtToStagePx(metadataTypography.sizePt, TYPO_METADATA_PT_REF_PX)
@@ -924,8 +894,7 @@ function TextIconsLayer() {
   )
   const innerBorderBottom = preModernInnerBorder.innerY + preModernInnerBorder.innerH
   const preModernPtFontSize = useMemo(() => {
-    const target = typographyPtToStagePx(ptTypography.sizePt, TYPO_PT_BOX_REF_PX)
-    const base = Math.min(target, Math.max(28, metadataFontSize * 1.35))
+    const base = typographyPtToStagePx(ptTypography.sizePt, Math.max(28, metadataFontSize * 1.35))
     const scaled = base * PRE_MODERN_PT_SIZE_MULTIPLIER
     const withStandardTextBoxScale = supportsPreModernTextBoxFrame
       ? scaled * PRE_MODERN_STANDARD_INLINE_PT_SIZE_SCALE
@@ -955,14 +924,10 @@ function TextIconsLayer() {
   ])
 
   const hasFaceMarker = pairedFace?.kind === 'transform'
-  const markerOnRight = hasFaceMarker && isTransformBadgeOnRight(transformStyle, pairedFace.side)
-  const marker = getTransformBadgeSeat(nameRect, markerOnRight, hasFaceMarker && pairedFace.side === 'front')
-  const nameMinX = preModernFaceText && !suppressNameBarManaCostRendering ? artRect.x : nameInnerX
+  const { markerOnRight, marker, nameMinX, nameTextX } = nameRowGeometry(
+    nameRect, artRect.x, activeLayout, activeCapabilities, pairedFace, transformStyle,
+  )
   const nameMaxX = nameMinX + (preModernFaceText ? artRect.width : nameInnerW)
-  const nameBaseInset = suppressNameBarManaCostRendering || preModernFaceText
-    ? 0 : pkmnCollectorLayout ? PKMN_NAME_TEXT_LEFT_INSET : 10
-  const nameTextX = hasFaceMarker && !markerOnRight
-    ? Math.max(nameMinX + nameBaseInset, nameInnerX + marker.clearance) : nameMinX + nameBaseInset
   const defaultNameRightEdge = nameMaxX - (suppressNameBarManaCostRendering || preModernFaceText ? 0 : 10)
   const nameRightEdge = markerOnRight
     ? Math.min(defaultNameRightEdge, nameInnerX + nameInnerW - marker.clearance) : defaultNameRightEdge
@@ -984,7 +949,7 @@ function TextIconsLayer() {
     const target = spaceGothic ? Math.min(nameTargetPx, nameInnerH - 10) : nameTargetPx
     const minSize = Math.max(NAME_MIN_FONT, recipeNameMinFont ?? NAME_MIN_FONT)
     const fits = (size: number) => measureTextWidth(nameText, nameStack, nameFontStyle, size) <= nameTextMaxW
-    let lo = minSize
+    let lo = Math.min(minSize, target)
     let hi = Math.max(lo, target)
     if (fits(hi)) return floorToHalfPx(hi)
     for (let i = 0; i < 14; i++) {
@@ -1014,13 +979,13 @@ function TextIconsLayer() {
 
   const typeFontSize = useMemo(() => {
     const minSize = Math.max(TYPE_MIN_FONT, recipeTypeMinFont ?? TYPE_MIN_FONT)
-    const start = Math.max(minSize, spaceGothic ? Math.min(typeTargetPx, typeInnerH - 12) : typeTargetPx)
+    const start = spaceGothic ? Math.min(typeTargetPx, typeInnerH - 12) : typeTargetPx
     return getScaledSingleLineFontSize({
       text: String(cardTypeLine ?? ''),
       fontFamily: typeStack,
       fontStyle: typeFontStyle,
       startSize: start,
-      minSize,
+      minSize: Math.min(minSize, start),
       maxWidth: Math.max(1, typeLineMaxWidth),
     })
   }, [
@@ -1147,7 +1112,7 @@ function TextIconsLayer() {
    * Battle MotM: Zendikar-scale rules (~3+3 wrapped lines in a narrowed column).
    * Start large; unconstrained-height autofit + bottom/right insets shrink to fit with margin.
    */
-  const rulesMaxFont = battleLayout
+  const rulesBaseCap = battleLayout
     ? 48
     : recipeRulesSizePx != null
       ? Math.max(RULES_MAX_FONT, recipeRulesSizePx)
@@ -1159,7 +1124,12 @@ function TextIconsLayer() {
       : RULES_MIN_FONT
   const rulesSizeReferencePx = activeLayout.variant === 'emblem' ? 73 : recipeRulesSizePx ?? TYPO_RULES_PT_REF_PX
 
-  const rulesTargetStart = typographyPtToStagePx(rulesTypography.sizePt, rulesSizeReferencePx)
+  const compactShared = gothicCompactRules && normalizedRulesText.trim() && String(flavorText ?? "").trim()
+  const rulesReference = gothicCompactRules
+    ? effectiveRulesInnerH * (compactShared ? 0.21 : 0.4)
+    : Math.min(rulesSizeReferencePx, rulesBaseCap)
+  const rulesTargetStart = typographyPtToStagePx(rulesTypography.sizePt, rulesReference)
+  const rulesMaxFont = Math.max(rulesBaseCap, rulesTargetStart)
 
   const supportsMetadataStrip = activeCapabilities.supportsMetadataStrip
   const classicLandPanel = !!resolveClassicBasicLand(activeLayout, classicBasicLand, cardTypeLine)
@@ -1182,7 +1152,7 @@ function TextIconsLayer() {
   const stationTextInset = stationBadgeSize / 2 + 24
   const stationTextWidth = Math.max(1, effectiveRulesInnerW - stationTextInset -
     (stationHasStats ? stationStatsWidth + 20 : 0))
-  const stationFont = Math.max(rulesMinFont, Math.min(rulesMaxFont, rulesTargetStart))
+  const stationFont = rulesTargetStart
   const stationTextHeight = stationEnabled && stationChunks.length
     ? fitRichTextItemsInBand({
         chunks: stationChunks, originX: 0, originY: 0,
@@ -1209,16 +1179,24 @@ function TextIconsLayer() {
   const flavorSeatY = flavorSeatBottom - flavorSeatHeight
 
   const flavorScale = fullArtOnly ? 1.25 : 1
-  const requestedFlavorSize = typographyPtToStagePx(flavorTypography.sizePt, TYPO_FLAVOR_PT_REF_PX) * flavorScale
-  const flavorCap = Math.max(1, (flavorSeatHeight - rulesPadBottom * 2) / FLAVOR_LINE_HEIGHT_RATIO)
+  const requestedFlavorSize = typographyPtToStagePx(flavorTypography.sizePt, compactShared ? effectiveRulesInnerH * 0.2 : TYPO_FLAVOR_PT_REF_PX) * flavorScale
+  const sharedCompactSeat = gothicCompactRules && normalizedRulesText.trim()
+  const flavorCap = Math.max(1, (flavorSeatHeight - rulesPadBottom * 2) /
+    (FLAVOR_LINE_HEIGHT_RATIO * (sharedCompactSeat ? 2.3 : 1)))
   const targetFlavorFontSize = Math.max(1, floorToHalfPx(Math.min(requestedFlavorSize, flavorCap)))
   const flavorMaxWidth = Math.max(1, flavorSeatWidth - RULES_PADDING * 2)
   const fullWidth = flavorMaxWidth
-  const flavorUsesOutline = flavorOverArt || standardFullArt || fullArtOnly || gothicFloatingRules
-  const flavorFill = flavorTypography.colorManual
+  const readability = useReadability()
+  const borderlessOpacity = useCardStore(s => s.cardData.borderlessRulesOpacity)
+  const panelAlpha = activeLayout.variant === 'borderless' && !rulesPanelMaterial &&
+    activeCapabilities.supportsRulesTextBoxTexture && borderlessRulesBacking !== 'frame'
+    ? borderlessOpacity / 100 : 1
+  const exposure = standardFullArt || fullArtOnly ? 1 : 1 - rulesOpacity * panelAlpha
+  const flavorUsesOutline = !exposure && gothicFloatingRules
+  const baseFlavorInk = flavorTypography.colorManual
     ? flavorTypography.color
     : flavorOverArt ? '#ffffff' : standardFullArt ? secondaryStyleFill : fullArtOnly ? fullArtTextFill : flavorInkOnPanel
-  const flavorStroke = flavorUsesOutline ? resolveReadableInkOnPanel(flavorFill) : undefined
+
 
   const narrowWidth = !flavorOverArt && !stationEnabled && showPowerToughnessEffective
     ? Math.max(1, ptInnerX - (effectiveRulesInnerX + RULES_PADDING) - FLAVOR_PT_GAP)
@@ -1342,7 +1320,7 @@ function TextIconsLayer() {
     return {
       ...box,
       height: Math.max(0, Math.min(box.height, flavorTop - box.y)),
-      padBottom: Math.max(box.padBottom, FLAVOR_PT_GAP),
+      padBottom: gothicCompactRules ? box.padBottom : Math.max(box.padBottom, FLAVOR_PT_GAP),
     }
   }, [
     battleLayout,
@@ -1351,6 +1329,7 @@ function TextIconsLayer() {
     effectiveRulesInnerW,
     effectiveRulesInnerH,
     flavorTop,
+    gothicCompactRules,
     stationEnabled,
     rulesPadX,
     rulesTextPadTop,
@@ -1392,7 +1371,7 @@ function TextIconsLayer() {
   const alternateChunks = prototypeEnabled ? prototypeChunks : stationChunks
 
   const rulesFontScale = fullArtOnly ? 1.25 : 1
-  const rulesRenderFontStyle = standardFullArt ? 'bold' : effectiveRulesFontStyle
+  const rulesRenderFontStyle = effectiveRulesFontStyle
   const rulesLineHeightRatio = battleLayout ? 1.15 : RULES_LINE_HEIGHT_RATIO
   const effectiveRulesFontSize = useMemo(
     () =>
@@ -1442,6 +1421,8 @@ function TextIconsLayer() {
       rulesMaxFont,
     ]
   )
+  const baseRulesInk = rulesTypography.colorManual ? rulesInkOnPanel
+    : standardFullArt ? secondaryStyleFill : fullArtOnly ? fullArtTextFill : rulesInkOnPanel
   const rulesLineHeight = useMemo(
     () => floorToHalfPx(effectiveRulesFontSize * rulesLineHeightRatio),
     [effectiveRulesFontSize, rulesLineHeightRatio, floorToHalfPx]
@@ -1550,6 +1531,25 @@ function TextIconsLayer() {
     img.src = src
   }, [setIconImage, customExpansionAssets, resolveCustomAssetSrc])
 
+  const nameLook = treatment(readability, 'name', artRect,
+    { x: nameTextX, y: nameInnerY, width: nameTextMaxW, height: nameInnerH },
+    nameTypography.colorManual ? nameInkOnPanel : secondaryStyleFill, nameTypography.colorManual, nameFontSize, standardFullArt ? 1 : 0)
+  const typeLook = treatment(readability, 'type', artRect, typeRect,
+    typeTypography.colorManual ? typeInkOnPanel : secondaryStyleFill, typeTypography.colorManual, typeFontSize, standardFullArt ? 1 : 0)
+  const rulesLook = treatment(readability, 'rules', artRect, {
+    x: effectiveRulesInnerX, y: rulesClipY, width: effectiveRulesInnerW,
+    height: Math.max(effectiveRulesFontSize, ...allRulesRender.map(it => it.y - rulesClipY + effectiveRulesFontSize)),
+  }, baseRulesInk, rulesTypography.colorManual, effectiveRulesFontSize, exposure)
+  const flavorLook = treatment(readability, 'flavor', artRect, {
+    x: flavorSeatX, y: (flavorRender[0]?.y ?? flavorSeatY) + printedFlavorOffset, width: flavorSeatWidth,
+    height: Math.max(1, flavorRender.length) * flavorLineHeight,
+  }, baseFlavorInk, flavorTypography.colorManual, effectiveFlavorFontSize, flavorOverArt ? 1 : exposure)
+  const rulesInk = rulesLook.fill
+  const flavorFill = flavorLook.fill
+  const fogStrength = rulesLook.opacity
+  const flavorFog = flavorLook.opacity
+  const rulesTreatment = !exposure && gothicFloatingRules ? { fill: rulesInk, stroke: '#17130f', strokeWidth: 3 } : rulesLook.props
+
   const blurGroupRef = useRef<Konva.Group>(null)
   const typographyFontPreview = useCardStore((s) => s.typographyFontPreview)
   /** Debounce ink-spread cache() so rules/name keystrokes don't rebuild the filtered bitmap every frame. */
@@ -1604,6 +1604,13 @@ function TextIconsLayer() {
     rulesTypography,
     flavorTypography,
     typographyFontPreview,
+    readability,
+    exposure,
+    fogStrength,
+    flavorFog,
+    secondaryNameLightText,
+    rulesInk,
+    flavorFill,
     rulesTextBoxColor,
     nameBoxColor,
     typeLineBoxColor,
@@ -1647,6 +1654,7 @@ function TextIconsLayer() {
         blurRadius={INK_SPREAD_BLUR_RADIUS}
         listening={false}
       >
+      {!suppressNameBarTextRendering && nameLook.backing}
       {!suppressNameBarTextRendering && (
       <Text
         text={cardName}
@@ -1668,14 +1676,11 @@ function TextIconsLayer() {
               : nameInnerH - 4
         }
         fontFamily={nameStack}
-        fontStyle={standardFullArt ? 'bold' : nameFontStyle}
+        fontStyle={nameFontStyle}
         fontSize={nameFontSize}
-        fill={standardFullArt ? secondaryStyleFill : nameInkOnPanel}
-        stroke={standardFullArt ? secondaryStyleStroke : modernPlateTextStroke}
-        strokeWidth={standardFullArt ? SECONDARY_STYLE_STROKE_WIDTH : modernPlateTextStrokeWidth}
-        shadowColor={standardFullArt ? secondaryStyleShadow : undefined}
-        shadowBlur={standardFullArt ? SECONDARY_STYLE_SHADOW_BLUR : 0}
-        shadowOffset={standardFullArt ? TEXT_SHADOW_OFFSET : undefined}
+        {...(standardFullArt
+          ? nameLook.props
+          : { fill: nameInkOnPanel, stroke: modernPlateTextStroke, strokeWidth: modernPlateTextStrokeWidth })}
         verticalAlign="middle"
       />
       )}
@@ -1754,7 +1759,7 @@ function TextIconsLayer() {
                   fontFamily={nameStack}
                   fontStyle={nameFontStyle}
                   fontSize={nameManaIconSize}
-                  fill={standardFullArt ? secondaryStyleFill : nameInkOnPanel}
+                  fill={standardFullArt && !nameTypography.colorManual ? secondaryStyleFill : nameInkOnPanel}
                   stroke={modernPlateTextStroke}
                   strokeWidth={modernPlateTextStrokeWidth}
                   verticalAlign="middle"
@@ -1784,15 +1789,12 @@ function TextIconsLayer() {
           <Circle radius={indicatorRadius} stroke="#514d46" strokeWidth={2} />
         </Group>
       )}
+      {!suppressTypeLineTextRendering && typeLook.backing}
       {!suppressTypeLineTextRendering && (
       <Text
         text={cardTypeLine}
         x={(preModernFaceText ? artRect.x : typeInnerX) + typeLineLeftPad + indicatorGap}
-        y={floorToHalfPx(
-          supportsPreModernFaceLayout || preModernFaceText
-            ? typeInnerY
-            : typeInnerY + TYPE_LINE_TEXT_Y_NUDGE_PX,
-        )}
+        y={floorToHalfPx(typeInnerY + TYPE_LINE_TEXT_Y_NUDGE_PX)}
         width={typeLineMaxWidth}
         height={typeInnerH}
         wrap="none"
@@ -1800,18 +1802,17 @@ function TextIconsLayer() {
         fontFamily={typeStack}
         fontStyle={typeFontStyle}
         fontSize={typeFontSize}
-        fill={standardFullArt && !typeTypography.colorManual ? secondaryStyleFill : typeInkOnPanel}
-        stroke={standardFullArt ? (typeTypography.colorManual ? resolveReadableInkOnPanel(typeInkOnPanel) : secondaryStyleStroke) : gothicFloatingType ? '#17130f' : modernPlateTextStroke}
-        strokeWidth={standardFullArt ? SECONDARY_STYLE_STROKE_WIDTH : gothicFloatingType ? 4 : modernPlateTextStrokeWidth}
-        fillAfterStrokeEnabled={gothicFloatingType}
-        shadowColor={standardFullArt ? secondaryStyleShadow : undefined}
-        shadowBlur={standardFullArt ? SECONDARY_STYLE_SHADOW_BLUR : 0}
-        shadowOffset={standardFullArt ? TEXT_SHADOW_OFFSET : undefined}
+        {...(standardFullArt
+          ? typeLook.props
+          : { fill: typeInkOnPanel, stroke: gothicFloatingType ? '#17130f' : modernPlateTextStroke, strokeWidth: gothicFloatingType ? 4 : modernPlateTextStrokeWidth })}
+        fillAfterStrokeEnabled={gothicFloatingType || readability.settings?.type === "outline"}
         align="left"
         verticalAlign="middle"
       />
       )}
 
+      {!landRulesAsSecondaryArt && !suppressRulesTextRendering && !supportsPlaneswalkerAbilities && allRulesRender.length > 0 && rulesLook.backing}
+      {flavorRender.length > 0 && flavorLook.backing}
       <Group
         clipX={effectiveRulesInnerX}
         clipY={rulesClipY}
@@ -1823,7 +1824,7 @@ function TextIconsLayer() {
             <Rect x={fullRulesFitBox.x} y={fullRulesFitBox.y} width={fullRulesFitBox.width} height={prototypeHeight} fill="#6b526a" opacity={0.23} />
             <Rect x={fullRulesFitBox.x} y={fullRulesFitBox.y + prototypeHeight - 4} width={fullRulesFitBox.width} height={4} fill="#675960" />
             <Rect x={prototypeBadgeX + 4} y={fullRulesFitBox.y + prototypeHeight * 0.5} width={prototypeBadgeWidth - 8} height={prototypeHeight * 0.44} cornerRadius={8} fill="#43394f" />
-            <Text text={prototypeStats} x={prototypeBadgeX + 4} y={fullRulesFitBox.y + prototypeHeight * 0.5} width={prototypeBadgeWidth - 8} height={prototypeHeight * 0.44} align="center" verticalAlign="middle" fontFamily={rulesStack} fontStyle="bold" fontSize={Math.min(44, prototypeHeight * 0.32)} fill="#fff7e8" />
+            <Text text={prototypeStats} x={prototypeBadgeX + 4} y={fullRulesFitBox.y + prototypeHeight * 0.5} width={prototypeBadgeWidth - 8} height={prototypeHeight * 0.44} align="center" verticalAlign="middle" fontFamily={ptStack} fontStyle={ptFontStyle} fontSize={Math.min(typographyPtToStagePx(ptTypography.sizePt, 44), prototypeHeight * 0.38)} fill={resolveTypographyInkColor(ptTypography, '#fff7e8')} />
           </Group>
         )}
         {stationFitBox && (
@@ -1845,6 +1846,8 @@ function TextIconsLayer() {
         {!landRulesAsSecondaryArt &&
           !suppressRulesTextRendering &&
           !supportsPlaneswalkerAbilities &&
+          <RulesFog items={allRulesRender} size={effectiveRulesFontSize} ink={rulesInk} opacity={fogStrength} />}
+        {!landRulesAsSecondaryArt && !suppressRulesTextRendering && !supportsPlaneswalkerAbilities &&
           allRulesRender.map((it, idx) =>
           it.kind === 'icon' ? (() => {
             const img = getManaImage(it.key, it.dataUrl)
@@ -1860,13 +1863,8 @@ function TextIconsLayer() {
                 fontFamily={rulesStack}
                 fontStyle={effectiveRulesFontStyle}
                 fontSize={effectiveRulesFontSize}
-                fill={rulesTypography.colorManual ? rulesFallbackInkOnPanel : standardFullArt ? secondaryStyleFill : fullArtOnly ? fullArtTextFill : rulesFallbackInkOnPanel}
-                stroke={standardFullArt ? secondaryStyleStroke : fullArtOnly ? fullArtTextStroke : gothicFloatingRules ? '#17130f' : undefined}
-                strokeWidth={standardFullArt ? SECONDARY_STYLE_STROKE_WIDTH : fullArtOnly ? getFullArtStrokeWidth(effectiveRulesFontSize) : gothicFloatingRules ? 3 : 0}
-                fillAfterStrokeEnabled={gothicFloatingRules}
-                shadowColor={standardFullArt ? secondaryStyleShadow : fullArtOnly ? fullArtTextShadow : undefined}
-                shadowBlur={standardFullArt ? SECONDARY_STYLE_SHADOW_BLUR : fullArtOnly ? 2 : 0}
-                shadowOffset={standardFullArt ? TEXT_SHADOW_OFFSET : fullArtOnly ? TEXT_SHADOW_OFFSET : undefined}
+                {...rulesTreatment}
+                fillAfterStrokeEnabled={gothicFloatingRules || readability.settings?.rules === "outline"}
                 listening={false}
               />
             ) : (
@@ -1901,13 +1899,8 @@ function TextIconsLayer() {
               fontFamily={rulesStack}
               fontStyle={rulesRenderFontStyle}
               fontSize={effectiveRulesFontSize}
-              fill={rulesTypography.colorManual ? rulesInkOnPanel : standardFullArt ? secondaryStyleFill : fullArtOnly ? fullArtTextFill : rulesInkOnPanel}
-              stroke={standardFullArt ? secondaryStyleStroke : fullArtOnly ? fullArtTextStroke : gothicFloatingRules ? '#17130f' : undefined}
-              strokeWidth={standardFullArt ? SECONDARY_STYLE_STROKE_WIDTH : fullArtOnly ? getFullArtStrokeWidth(effectiveRulesFontSize) : gothicFloatingRules ? 3 : 0}
-              fillAfterStrokeEnabled={gothicFloatingRules}
-              shadowColor={standardFullArt ? secondaryStyleShadow : fullArtOnly ? fullArtTextShadow : undefined}
-              shadowBlur={standardFullArt ? SECONDARY_STYLE_SHADOW_BLUR : fullArtOnly ? 2 : 0}
-              shadowOffset={standardFullArt ? TEXT_SHADOW_OFFSET : fullArtOnly ? TEXT_SHADOW_OFFSET : undefined}
+              {...rulesTreatment}
+              fillAfterStrokeEnabled={gothicFloatingRules || readability.settings?.rules === "outline"}
               listening={false}
             />
           )
@@ -1925,6 +1918,11 @@ function TextIconsLayer() {
         </Group>
       )}
       <Group clipX={flavorSeatX} clipY={flavorSeatY} clipWidth={flavorSeatWidth} clipHeight={flavorSeatHeight}>
+        {flavorFog > 0 && <RulesFog size={effectiveFlavorFontSize} ink={flavorFill} opacity={flavorFog}
+          items={flavorRender.map(line => ({
+            kind: 'text', text: line.text, x: line.x, y: line.y + printedFlavorOffset,
+            width: Math.min(line.width ?? flavorMaxWidth, measureTextWidth(line.text, flavorStack, effectiveFlavorFontStyle, effectiveFlavorFontSize)),
+          }))} />}
         {flavorRender.map((line, idx) => (
           <Text
             key={`flavor-${idx}`}
@@ -1937,10 +1935,7 @@ function TextIconsLayer() {
             fontFamily={flavorStack}
             fontStyle={effectiveFlavorFontStyle}
             fontSize={effectiveFlavorFontSize}
-            fill={flavorFill}
-            stroke={flavorStroke}
-            strokeWidth={flavorUsesOutline ? 3 : 0}
-            fillAfterStrokeEnabled={flavorUsesOutline}
+            {...(flavorUsesOutline ? { fill: flavorFill, stroke: resolveReadableInkOnPanel(flavorFill), strokeWidth: 3, fillAfterStrokeEnabled: true } : flavorLook.props)}
             listening={false}
           />
         ))}
@@ -1958,17 +1953,17 @@ function TextIconsLayer() {
                 lastLineY = Math.max(lastLineY, it.y)
               }
             }
-            const fontSize = BATTLE_TRANSFORM_CUE.fontSize
+            const fontSize = typographyPtToStagePx(ptTypography.sizePt, BATTLE_TRANSFORM_CUE.fontSize)
             const triW = Math.round(fontSize * 0.52)
             const triH = Math.round(fontSize * 0.64)
             const gap = BATTLE_TRANSFORM_CUE.gapPtToTri
-            const ptW = Math.ceil(measureTextWidth(pt, rulesStack, 'bold', fontSize)) + 4
+            const ptW = Math.ceil(measureTextWidth(pt, ptStack, ptFontStyle, fontSize)) + 4
             /** Triangle tip flush to the rules box right edge. */
             const triX = rules.x + rules.width - BATTLE_TRANSFORM_CUE.rulesEdgePad - triW
             const ptX = triX - gap - ptW
             /** Keep cue on the last-line band even when cue font ≫ rules line height. */
             const y = lastLineY - Math.max(0, (fontSize - rulesLineHeight) / 2)
-            const cueFill = rulesInkOnPanel
+            const cueFill = resolveTypographyInkColor(ptTypography, rulesInkOnPanel)
             return (
               <Group listening={false}>
                 <Text
@@ -1977,8 +1972,8 @@ function TextIconsLayer() {
                   y={y}
                   width={ptW}
                   height={fontSize + 8}
-                  fontFamily={rulesStack}
-                  fontStyle="bold"
+                  fontFamily={ptStack}
+                  fontStyle={ptFontStyle}
                   fontSize={fontSize}
                   fill={cueFill}
                   listening={false}
@@ -2370,6 +2365,7 @@ function TextIconsLayer() {
         const battleSeat = battleLayout ? getBattleHologramRect() : null
         const triangle = importedSecurityStamp === 'triangle' || activeLayout.variant === 'emblem'
         return <FoilStamp
+          rarity={printedRarity}
           x={battleSeat ? battleSeat.x + battleSeat.width / 2 : STAGE_WIDTH / 2}
           y={battleSeat ? battleSeat.y + battleSeat.height / 2 : rulesInnerY + rulesInnerH + hologramYAdjust}
           width={battleSeat?.width ?? (triangle ? 124 : 112)}

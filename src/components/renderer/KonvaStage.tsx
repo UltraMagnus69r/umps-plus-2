@@ -1,3 +1,4 @@
+import { resolveTypographyFontFace, resolveTypographyInkColor, typographyPtToStagePx } from '../../authority/typographyAuthority'
 import { addPlaneswalkerModernV2RulesPanelPath } from './layers/planeswalkerModernV2RulesPanelPath'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Ellipse, Group, Layer, Line, Rect, Shape, Stage, Text } from 'react-konva'
@@ -141,6 +142,8 @@ function KonvaStage({
   const helperRules = activeLayout.variant === 'helper-card'
     ? layoutRegionToStageRect(getActiveLayoutRegionsFromState({ currentLayout, cardData: { layout: activeLayout } }).rulesText)
     : null
+  const helperTypography = useCardStore(s => s.cardData.nameTypography)
+  const helperFace = resolveTypographyFontFace(helperTypography.fontKey, helperTypography.weight)
   const helperFrontName = useCardStore((s) => activeLayout.variant === 'helper-card' ? s.cardData.name : '')
   const helperReverseName = useCardStore((s) => activeLayout.variant === 'helper-card' ? s.cardData.secondaryName : '')
   const usePrintRulesPanel = modernPrintText && activeLayout.variant === 'modern' &&
@@ -395,7 +398,7 @@ function KonvaStage({
                           <Rect x={x} y={y} width={helperRules.width} height={76} cornerRadius={24} fill="#e8e3e8" stroke="#554b58" strokeWidth={6} />
                           <Ellipse x={x + 38} y={y + 38} radiusX={38} radiusY={38} fill="#51495b" stroke="#c7b8cf" strokeWidth={5} />
                           <Text text={index === 0 ? '▲' : '▼'} x={x} y={y} width={76} height={76} align="center" verticalAlign="middle" fill="#fff" fontSize={39} />
-                          <Text text={title} x={x + 92} y={y} width={helperRules.width - 108} height={76} verticalAlign="middle" fontFamily="Beleren, Georgia, serif" fontStyle="bold" fontSize={47} fill="#231e25" ellipsis wrap="none" />
+                          <Text text={title} x={x + 92} y={y} width={helperRules.width - 108} height={76} verticalAlign="middle" fontFamily={helperFace.fontStack} fontStyle={helperFace.fontStyle} fontSize={typographyPtToStagePx(helperTypography.sizePt, 47)} fill={resolveTypographyInkColor(helperTypography, '#231e25')} ellipsis wrap="none" />
                         </Group>
                       )
                     })}
