@@ -48,7 +48,7 @@ export default function ExportOptionsControls({
       <div
         className="export-options-bleed-toggle flex shrink-0 items-center gap-1 rounded-[var(--ui-radius-md)] border border-[color-mix(in_srgb,var(--ui-color-border)_70%,transparent)] bg-[color-mix(in_srgb,var(--ui-color-surface-elevated)_88%,transparent)] p-0.5 text-[length:clamp(0.6875rem,0.4rem+0.65vw,0.8125rem)] shadow-[inset_0_1px_0_rgba(255,255,255,0.65)]"
         role="group"
-        aria-label="PNG export margin"
+        aria-label="Card export margin"
         title={tip}
       >
         <button
@@ -92,7 +92,7 @@ export default function ExportOptionsControls({
           checked={exportPngIncludeBleed}
           onChange={(e) => setExportPngIncludeBleed(e.target.checked)}
           disabled={disabled}
-          aria-label="Include bleed margin in PNG export"
+          aria-label="Include bleed margin in card export"
           tabIndex={-1}
         />
       </div>

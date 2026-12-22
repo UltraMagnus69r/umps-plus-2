@@ -1,6 +1,5 @@
 import type { CardLayoutMode } from './geometryAuthority'
 import {
-  BLEED_PX,
   STAGE_HEIGHT,
   STAGE_WIDTH,
   getPreModernLayoutVerticalShiftPx,
@@ -578,13 +577,12 @@ function buildPlayAidContract(
 
 function buildExtendedArtContract(base: LayoutContract): LayoutContract {
   const art = layoutRegionToStageRect(base.regions.art)
-  const margin = BLEED_PX + 20
   return normalizeLayoutContract({
     ...base,
     id: { family: base.id.family, variant: 'extended-art' },
     regions: {
       ...base.regions,
-      art: pxRectToNormalizedRect({ ...art, x: margin, width: STAGE_WIDTH - 2 * margin }),
+      art: pxRectToNormalizedRect({ ...art, x: 0, width: STAGE_WIDTH }),
     },
   })
 }

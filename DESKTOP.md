@@ -61,9 +61,9 @@ Packaging fails if production dependencies (especially `electron-updater`) are m
 
 Linux RPM artifact path after a successful build:
 
-`dist-desktop/PipMint-0.5.3.x86_64.rpm`
+`dist-desktop/PipMint-0.5.10.x86_64.rpm`
 
-(also `dist-desktop/pipmint_0.5.3_amd64.deb`, plus Windows artifacts when those targets are built).
+(also `dist-desktop/pipmint_0.5.10_amd64.deb`, plus Windows artifacts when those targets are built).
 
 On Fedora without Wine, package the Windows tree then wrap NSIS in a container:
 

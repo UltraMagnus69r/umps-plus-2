@@ -165,7 +165,7 @@ export function migrateTypographyColorManual(
 }
 
 export function defaultSecondaryNameTypography(): CardFieldTypography {
-  return { fontKey: 'timesNewRoman', weight: 'normal', color: '#000000', colorManual: true, sizePt: 12 }
+  return { fontKey: 'timesNewRoman', weight: 'bold', color: '#ffffff', colorManual: false, sizePt: 12 }
 }
 
 export function defaultNameTypography(): CardFieldTypography {

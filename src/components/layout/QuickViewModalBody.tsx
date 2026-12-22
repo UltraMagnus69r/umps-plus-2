@@ -2,8 +2,8 @@
  * Phase 17.1 — lazy-loaded quick view interior (Konva second stage + actions).
  * Imported only via `React.lazy` from `QuickViewModal.tsx` when open.
  */
-import { useCallback, useId } from 'react'
-import { Check, Image as ImageIcon, Pencil, X } from 'lucide-react'
+import { useCallback, useId, useState } from 'react'
+import { Check, FileText, Image as ImageIcon, Pencil, X } from 'lucide-react'
 import { CONSTRAINT_COPY } from '../../authority/constraintFeedbackAuthority'
 import { DIMENSIONS } from '../../authority/geometryAuthority'
 import { UI_PANEL_OVERLAY } from '../../authority/panelSurfaceAuthority'
@@ -36,9 +36,7 @@ export default function QuickViewModalBody() {
     })
   }, [closeQuickView])
 
-  const handleExport = useCallback(() => {
-    void exportCardImage()
-  }, [exportCardImage])
+  const [activeFormat, setActiveFormat] = useState<'png' | 'pdf'>('png')
 
   const exportDisabled =
     workflowState !== 'EXPORT_READY' || asyncExport.status === 'loading'
@@ -91,27 +89,33 @@ export default function QuickViewModalBody() {
             <Pencil className="h-3.5 w-3.5 shrink-0 opacity-90" strokeWidth={2} aria-hidden />
             Edit
           </button>
-          <button
-            type="button"
-            className={`${QUICK_VIEW_ACTION_BTN_CLASS} ${UI_TEXT_LABEL_COMPACT} ${asyncExport.status === 'success' ? UI_ACTION_SUCCESS_SURFACE : ''}`}
-            onClick={handleExport}
-            disabled={exportDisabled}
-            aria-label="Export card as PNG"
-            title={
-              exportDisabled && asyncExport.status !== 'loading'
-                ? CONSTRAINT_COPY.quickViewExportDisabled
-                : undefined
-            }
-          >
-            {asyncExport.status === 'loading' ? (
-              <span className={UI_ASYNC_SPINNER_SM} aria-hidden />
-            ) : asyncExport.status === 'success' ? (
-              <Check className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" strokeWidth={2} aria-hidden />
-            ) : (
-              <ImageIcon className="h-3.5 w-3.5 shrink-0 opacity-90" strokeWidth={2} aria-hidden />
-            )}
-            Export
-          </button>
+          {(['png', 'pdf'] as const).map((format) => {
+            const active = activeFormat === format
+            const success = active && asyncExport.status === 'success'
+            const Icon = success ? Check : format === 'pdf' ? FileText : ImageIcon
+            return (
+              <button
+                key={format}
+                type="button"
+                className={`${QUICK_VIEW_ACTION_BTN_CLASS} ${UI_TEXT_LABEL_COMPACT} ${success ? UI_ACTION_SUCCESS_SURFACE : ''}`}
+                onClick={() => {
+                  setActiveFormat(format)
+                  void exportCardImage(format)
+                }}
+                disabled={exportDisabled}
+                aria-label={'Export card as ' + format.toUpperCase()}
+                title={workflowState !== 'EXPORT_READY' ? CONSTRAINT_COPY.quickViewExportDisabled : undefined}
+              >
+                {active && asyncExport.status === 'loading' ? (
+                  <span className={UI_ASYNC_SPINNER_SM} aria-hidden />
+                ) : (
+                  <Icon className="h-3.5 w-3.5" aria-hidden />
+                )}
+                {format.toUpperCase()}
+              </button>
+            )
+          })}
+          {asyncExport.status === 'error' && <p role="alert">{asyncExport.message}</p>}
         </div>
       </div>
     </div>

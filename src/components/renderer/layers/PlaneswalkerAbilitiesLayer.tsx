@@ -1,3 +1,5 @@
+import { treatment, useReadability } from './Readability'
+import { wrappedRulesInk } from './RulesFog'
 import { memo, useMemo, useRef } from 'react'
 import { Group, Image, Layer, Line, Rect, Shape, Text } from 'react-konva'
 import { shallow } from 'zustand/shallow'
@@ -35,16 +37,13 @@ import {
   TYPO_RULES_PT_REF_PX,
 } from '../../../authority/typographyAuthority'
 import { resolveReadableInkOnBoxPanel } from '../../../authority/boxPanelFillAuthority'
-import { RULES_LINE_HEIGHT_RATIO, RULES_MAX_FONT, RULES_MIN_FONT, RULES_PADDING, measureWrappedTextHeight } from './textIconsShared'
+import { RULES_LINE_HEIGHT_RATIO, RULES_MIN_FONT, RULES_PADDING, measureWrappedTextHeight } from './textIconsShared'
 import type { LayoutId } from '../../../authority/layoutTaxonomy'
 import { useCardStore } from '../../../store/useCardStore'
 import { useKonvaPublicImage } from '../../../hooks/useKonvaPublicImage'
 
 const SECONDARY_STYLE_TEXT_FILL_LIGHT = '#fff'
 const SECONDARY_STYLE_TEXT_FILL_DARK = '#111'
-const SECONDARY_STYLE_STROKE_WIDTH = 2
-const SECONDARY_STYLE_SHADOW_BLUR = 4
-const TEXT_SHADOW_OFFSET = { x: 1, y: 1 }
 
 const BADGE_TEXT_GAP = 6
 const ROW_GAP = 4
@@ -64,6 +63,9 @@ type AbilityRowModel = {
 }
 
 function PlaneswalkerAbilitiesLayer() {
+  const readability = useReadability()
+  const panelAlpha = useCardStore(s => s.cardData.rulesPanelMaterial ? 1
+    : s.cardData.borderlessRulesBacking === 'frame' ? 0.77 : s.cardData.borderlessRulesOpacity / 100)
   const rulesOpacity = useCardStore((s) => s.cardData.rulesPanelTransparent ? s.cardData.rulesPanelOpacity / 100 : 1)
   const {
     planeswalkerStaticText,
@@ -157,19 +159,13 @@ function PlaneswalkerAbilitiesLayer() {
       rulesTextBoxGradientSaturation,
     ],
   )
-  const rulesStroke = floatingTextTreatment
-    ? secondaryNameLightText
-      ? SECONDARY_STYLE_TEXT_FILL_DARK
-      : SECONDARY_STYLE_TEXT_FILL_LIGHT
-    : undefined
-  const rulesShadow = floatingTextTreatment ? (secondaryNameLightText ? '#000' : '#fff') : undefined
-  const rulesFontStyleEffective = floatingTextTreatment ? 'bold' : rulesFontStyle
+  const rulesFontStyleEffective = rulesFontStyle
 
   const fontSize = useMemo(() => {
     const base = typographyPtToStagePx(rulesTypography.sizePt, TYPO_RULES_PT_REF_PX)
     measureCtxRef.current ??= document.createElement('canvas').getContext('2d')
     const inset = Math.max(0, getPlaneswalkerModernV2BadgeRightEdgeX() + BADGE_TEXT_GAP - innerX)
-    for (let candidate = Math.min(base, RULES_MAX_FONT); candidate > RULES_MIN_FONT; candidate -= 1) {
+    for (let candidate = base; candidate > RULES_MIN_FONT; candidate -= 1) {
       const spacing = Math.max(candidate + 2, candidate * RULES_LINE_HEIGHT_RATIO)
       const badgeHeight = Math.min(spacing * 0.95, innerH / Math.max(1, rowCount) * 0.9) *
         ABILITY_BADGE_DISPLAY_SCALE * (modernV2Layout ? PW_MODERN_V2_ABILITY_BADGE_SCALE : 1)
@@ -187,7 +183,7 @@ function PlaneswalkerAbilitiesLayer() {
       }
       if (total <= innerH) return candidate
     }
-    return RULES_MIN_FONT
+    return Math.min(base, RULES_MIN_FONT)
   }, [rulesTypography.sizePt, innerH, rowCount, modernV2Layout, innerX, innerW, staticText,
     abilities, rulesStack, rulesFontStyleEffective])
 
@@ -292,16 +288,13 @@ function PlaneswalkerAbilitiesLayer() {
 
   if (!capabilities.supportsPlaneswalkerAbilities) return null
 
+  const look = treatment(readability, 'rules', layoutRegionToStageRect(activeRegions.art), rulesRect,
+    rulesInk, rulesTypography.colorManual, fontSize, floatingTextTreatment ? 1 : 1 - rulesOpacity * (borderless ? panelAlpha : 1))
   const sharedTextProps = {
     fontFamily: rulesStack,
     fontStyle: rulesFontStyleEffective,
     fontSize,
-    fill: rulesInk,
-    stroke: rulesStroke,
-    strokeWidth: floatingTextTreatment ? SECONDARY_STYLE_STROKE_WIDTH : 0,
-    shadowColor: rulesShadow,
-    shadowBlur: floatingTextTreatment ? SECONDARY_STYLE_SHADOW_BLUR : 0,
-    shadowOffset: floatingTextTreatment ? TEXT_SHADOW_OFFSET : undefined,
+    ...(look.opacity ? wrappedRulesInk(look.fill, look.opacity) : look.props),
   }
 
   return (
@@ -332,6 +325,7 @@ function PlaneswalkerAbilitiesLayer() {
             })}
         listening={false}
       >
+        {look.backing}
         {rows.map((row, idx) =>
           row.kind === 'static' ? (
             <Text
@@ -430,7 +424,7 @@ function PlaneswalkerAbilityRow({
   strokeWidth,
   shadowColor,
   shadowBlur,
-  shadowOffset,
+  shadowOpacity,
 }: {
   row: AbilityRowModel
   badgeX: number
@@ -450,7 +444,7 @@ function PlaneswalkerAbilityRow({
   strokeWidth?: number
   shadowColor?: string
   shadowBlur?: number
-  shadowOffset?: { x: number; y: number }
+  shadowOpacity?: number
 }) {
   const badgeImg = useKonvaPublicImage(row.badgeUrl)
   const intrinsic =
@@ -554,7 +548,7 @@ function PlaneswalkerAbilityRow({
           strokeWidth={strokeWidth ?? 0}
           shadowColor={shadowColor}
           shadowBlur={shadowBlur ?? 0}
-          shadowOffset={shadowOffset}
+          shadowOpacity={shadowOpacity}
           wrap="word"
           verticalAlign="middle"
           listening={false}

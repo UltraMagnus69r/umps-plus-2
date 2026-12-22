@@ -21,7 +21,7 @@ const PAGE_WIDTH_PX = Math.round(PAGE_WIDTH_IN * DPI)
 const PAGE_HEIGHT_PX = Math.round(PAGE_HEIGHT_IN * DPI)
 
 /**
- * Crop marks sit just outside the bleed and extend this far past the card tile.
+ * Gutter marks extend this far past a tile. Page-edge marks move inside its bleed.
  * Must stay ≤ bleed so a zero-gap neighbor still keeps the mark out of its trim.
  */
 const MARK_OUTSIDE_GAP_PX = 20
@@ -135,7 +135,10 @@ export const printFeatureAuthority = {
   cutGuides: {
     outsideBleedGapPx: MARK_OUTSIDE_GAP_PX,
     tickLengthPx: MARK_LENGTH_PX,
-    tickThicknessPx: 2,
+    tickThicknessPx: 4,
+    outlinePx: 3,
+    edgeTrimGapPx: 14,
+    pageMarginPx: DPI * 0.15,
     reachPx: MARK_REACH_PX,
     previewMinTickLengthPx: 6,
     previewMinThicknessPx: 2,
@@ -221,6 +224,8 @@ function mirrorSlot(slot: TemplateSlot): TemplateSlot {
   return {
     ...slot,
     xPx: printFeatureAuthority.page.widthPx - slot.xPx - slot.widthPx,
+    // Long-edge duplex reflects the top direction as well as the slot position.
+    rotationDeg: slot.rotationDeg === 90 ? -90 : slot.rotationDeg,
   }
 }
 
@@ -398,10 +403,16 @@ export function createPrintCutMarks(placement: PrintPlacement): PrintCutMark[] {
   const tileTopY = placement.yPx
   const tileBottomY = placement.yPx + placement.heightPx
 
-  const topStartY = tileTopY - outsideBleedGapPx - tickLength
-  const bottomStartY = tileBottomY + outsideBleedGapPx
-  const leftStartX = tileLeftX - outsideBleedGapPx - tickLength
-  const rightStartX = tileRightX + outsideBleedGapPx
+  // Keep the white gutters where available. Near a printer's unprintable edge,
+  // move only along the cut axis, keeping the tick and its outline in the waste.
+  const { pageMarginPx, outlinePx, edgeTrimGapPx } = printFeatureAuthority.cutGuides
+  const { widthPx, heightPx } = printFeatureAuthority.page
+  const reach = outsideBleedGapPx + tickLength
+  const clearance = pageMarginPx + outlinePx + reach
+  const topStartY = tileTopY < clearance ? trimTopY - edgeTrimGapPx - tickLength : tileTopY - reach
+  const bottomStartY = heightPx - tileBottomY < clearance ? trimBottomY + edgeTrimGapPx : tileBottomY + outsideBleedGapPx
+  const leftStartX = tileLeftX < clearance ? trimLeftX - edgeTrimGapPx - tickLength : tileLeftX - reach
+  const rightStartX = widthPx - tileRightX < clearance ? trimRightX + edgeTrimGapPx : tileRightX + outsideBleedGapPx
 
   return [
     { xPx: trimLeftX - halfTickThickness, yPx: topStartY, widthPx: tickThickness, heightPx: tickLength },

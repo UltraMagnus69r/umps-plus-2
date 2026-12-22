@@ -4,8 +4,7 @@ import {
   TYPE_MIN_FONT,
 } from '../components/renderer/layers/textIconsShared'
 import {
-  getPreModernFaceFontStack,
-  PRE_MODERN_FACE_FONT_STYLE,
+  resolveTypographyFontFace,
   typographyPtToStagePx,
   type CardFieldTypography,
 } from './typographyAuthority'
@@ -21,12 +20,13 @@ export function resolveSpellPreModernTypeFontSizePx(
 ): number {
   const typeBaseFont = Math.max(1, Math.floor(input.typeH * TYPE_LINE_BASE_HEIGHT_RATIO))
   const typeTargetPx = typographyPtToStagePx(input.typography.sizePt, typeBaseFont)
+  const face = resolveTypographyFontFace(input.typography.fontKey, input.typography.weight)
   return fitSingleLineFontSize(ctx, {
     text: String(input.typeLine ?? ''),
-    fontFamily: getPreModernFaceFontStack(),
-    fontStyle: PRE_MODERN_FACE_FONT_STYLE,
-    startSize: Math.max(TYPE_MIN_FONT, typeTargetPx),
-    minSize: TYPE_MIN_FONT,
+    fontFamily: face.fontStack,
+    fontStyle: face.fontStyle,
+    startSize: typeTargetPx,
+    minSize: Math.min(TYPE_MIN_FONT, typeTargetPx),
     maxWidth: Math.max(1, input.typeLineMaxWidth),
   })
 }

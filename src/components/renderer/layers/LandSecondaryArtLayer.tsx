@@ -1,3 +1,4 @@
+import { resolveTypographyFontFace, resolveTypographyInkColor, typographyPtToStagePx } from '../../../authority/typographyAuthority'
 import { memo, useEffect, useState } from 'react'
 import { Ellipse, Group, Image, Layer, Rect, Text } from 'react-konva'
 import { shallow } from 'zustand/shallow'
@@ -16,6 +17,7 @@ import { useCardStore } from '../../../store/useCardStore'
  * Preview/export: same Konva stage stack as primary art; export uses full stage snapshot.
  */
 function LandSecondaryArtLayer({ opacity = 1 }: { opacity?: number }) {
+  const typography = useCardStore(s => s.cardData.typeTypography)
   const { currentLayout, activeLayout, panelId, classicBasicLand, typeLine } = useCardStore(
     (s) => ({
       currentLayout: s.currentLayout,
@@ -72,11 +74,12 @@ function LandSecondaryArtLayer({ opacity = 1 }: { opacity?: number }) {
     const cy = plate.y + plate.height / 2
     const cx = plate.x + plate.width / 2
     const radius = plate.height * 0.62
-    const fontSize = plate.height * 0.47
+    const face = resolveTypographyFontFace(typography.fontKey, typography.weight)
+    const fontSize = typographyPtToStagePx(typography.sizePt, plate.height * 0.47)
     return (
       <Layer opacity={opacity} listening={false}>
-        <Text text={type} x={plate.x + 16} y={plate.y} width={plate.width * 0.45} height={plate.height} verticalAlign="middle" fontFamily="Beleren, Georgia, serif" fontStyle="bold" fontSize={fontSize} fill="#161416" />
-        {subtype && <Text text={subtype} x={cx + radius + 14} y={plate.y} width={plate.width * 0.37} height={plate.height} verticalAlign="middle" fontFamily="Beleren, Georgia, serif" fontStyle="bold" fontSize={fontSize} fill="#161416" />}
+        <Text text={type} x={plate.x + 16} y={plate.y} width={plate.width * 0.45} height={plate.height} verticalAlign="middle" fontFamily={face.fontStack} fontStyle={face.fontStyle} fontSize={fontSize} fill={resolveTypographyInkColor(typography, '#161416')} />
+        {subtype && <Text text={subtype} x={cx + radius + 14} y={plate.y} width={plate.width * 0.37} height={plate.height} verticalAlign="middle" fontFamily={face.fontStack} fontStyle={face.fontStyle} fontSize={fontSize} fill={resolveTypographyInkColor(typography, '#161416')} />}
         {classic && img && (
           <Group>
             <Ellipse x={cx} y={cy} radiusX={radius} radiusY={radius} fill={classic.color} stroke="#eee9df" strokeWidth={5} />

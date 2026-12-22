@@ -1,3 +1,5 @@
+import { getSafeZoneRect } from './geometryAuthority'
+
 /**
  * Secondary name seating — overlay in the art window, just under the nameplate.
  */
@@ -32,7 +34,10 @@ export function getSecondaryNameSeatRect(
   nameBar: StageRect,
   fontSize: number,
 ): StageRect {
-  const padX = 10
+  // Full-bleed art extends outside the printed card on both sides.
+  const safe = getSafeZoneRect()
+  const left = Math.max(art.x + 10, safe.x)
+  const right = Math.min(art.x + art.width - 10, safe.x + safe.width)
   const padTop = 8
   const padBottom = 8
   const textH = Math.max(54, Math.min(Math.ceil(fontSize * 1.25), Math.max(24, art.height - padTop - padBottom)))
@@ -42,9 +47,9 @@ export function getSecondaryNameSeatRect(
   const yMax = art.y + art.height - textH - padBottom
   const y = Math.max(art.y + padTop, Math.min(yRaw, yMax))
   return {
-    x: art.x + padX,
+    x: left,
     y,
-    width: Math.max(1, art.width - padX * 2),
+    width: Math.max(1, right - left),
     height: textH,
   }
 }

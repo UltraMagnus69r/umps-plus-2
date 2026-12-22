@@ -96,8 +96,8 @@ function StartingLoyaltyOverlayLayer() {
       STARTING_LOYALTY_SHIELD_OFFSET_Y_PX +
       v2NudgeY - (shieldH - shieldH / commanderScale) / 2
     const fontSize = Math.min(
-      typographyPtToStagePx(ptTypography.sizePt, TYPO_PT_BOX_REF_PX) * STARTING_LOYALTY_SHIELD_DISPLAY_SCALE,
-      Math.max(16, shieldH * 0.44),
+      typographyPtToStagePx(ptTypography.sizePt, Math.min(TYPO_PT_BOX_REF_PX * STARTING_LOYALTY_SHIELD_DISPLAY_SCALE, shieldH * 0.44)),
+      shieldH * 0.68,
     )
     return { shieldX, shieldY, shieldW, shieldH, fontSize }
   }, [

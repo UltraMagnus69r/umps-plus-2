@@ -198,7 +198,7 @@ function StudioInspector({
       <button
         type="button"
         className="studio-step-chip studio-step-chip--save"
-        title="Save · JSON · Download PNG"
+        title="Save · JSON · Download PNG or PDF"
         onClick={() => onOpenSave?.()}
       >
         <span className="studio-step-chip__label">Save</span>
@@ -237,7 +237,7 @@ function StudioInspector({
             <button
               type="button"
               className="studio-step-chip studio-step-chip--save"
-              title="Save · JSON · Download PNG"
+              title="Save · JSON · Download PNG or PDF"
               onClick={() => onOpenSave?.()}
             >
               <span className="studio-step-chip__label">Save</span>

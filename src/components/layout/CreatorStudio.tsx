@@ -26,7 +26,7 @@ const STEPS = [
   { label: 'Card Details', heading: 'Give your card a name', hint: 'Add the name, mana cost, and type that appear on the face.' },
   { label: 'Rules & Stats', heading: 'Decide what your card does', hint: 'Add rules and the stats your frame uses. Flavor and collector details are optional.' },
   { label: 'Art', heading: 'Add your artwork', hint: 'Upload or generate an image, then drag or zoom it in the preview. You can continue with a blank art area.' },
-  { label: 'Review & Finish', heading: 'Your card is ready to review', hint: 'Save an editable copy, export an image, or arrange it on a print sheet.' },
+  { label: 'Review & Finish', heading: 'Your card is ready to review', hint: 'Save an editable copy, download a PNG or PDF, or arrange it on a print sheet.' },
 ] as const
 
 const START_CHOICES = [
@@ -223,7 +223,7 @@ export default function CreatorStudio({
   const layoutInfo = { layout, layoutFamily: layout.family }
   const availableGroups = STEP_GROUPS[step].filter(({ id }) => {
     if (id === 'land-art') return capabilities.supportsLandSecondaryArtInRulesRegion
-    if (id === 'type') return shouldShowTypeLineSection(capabilities)
+    if (id === 'type') return shouldShowTypeLineSection(capabilities, layout)
     if (id === 'frame-options') {
       return shouldShowPlateGeometry(capabilities) || shouldShowCrownArmorSelectors(layoutInfo)
         || shouldShowPreModernTextBoxSelector(layoutInfo) || shouldShowSpellTextBoxSelector(layoutInfo)
@@ -355,8 +355,8 @@ export default function CreatorStudio({
             <div className="creator-finish-actions">
               <button type="button" className="creator-primary" onClick={onSave}>Save Card</button>
               <small>Keep an editable PipMint card file.</small>
-              <button type="button" onClick={onExport}>Download PNG</button>
-              <small>Export an image with or without bleed.</small>
+              <button type="button" onClick={onExport}>Download PNG or PDF</button>
+              <small>Save a print-sized card with or without bleed.</small>
               <button type="button" onClick={onPrint}>Print</button>
               <small>Arrange fronts and backs on a print sheet.</small>
               <button type="button" onClick={onAdvanced}>Open in Advanced Mode</button>

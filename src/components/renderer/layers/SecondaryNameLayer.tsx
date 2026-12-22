@@ -1,3 +1,5 @@
+import { treatment, useReadability } from './Readability'
+import { nameRowGeometry } from '../../../authority/nameRowGeometry'
 import Konva from 'konva'
 import { memo } from 'react'
 import { Group, Layer, Shape, Text } from 'react-konva'
@@ -25,13 +27,15 @@ import { createPanelTexturePattern, effectivePanelBackground, isUploadedCrownTex
 import { usePanelBackgroundImage } from '../../../hooks/usePanelBackgroundImage'
 import { resolveProceduralIdentity, useCardStore } from '../../../store/useCardStore'
 
-const TEXT_SHADOW_OFFSET = { x: 1, y: 1 }
 
 /**
  * Secondary name — over the art window, under the nameplate, clipped to the art region.
  * Mounted for every layout (including PKMN); chrome structure is unchanged.
  */
 function SecondaryNameLayer() {
+  const readability = useReadability()
+  const pairedFace = useCardStore((s) => s.cardData.pairedFace)
+  const transformStyle = useCardStore((s) => s.cardData.transformStyle)
   const gothicTreatment = useCardStore((s) => s.creatorStylePreview.spaceGothicTreatment ?? s.cardData.spaceGothicTreatment)
   const {
     currentLayout,
@@ -107,11 +111,22 @@ function SecondaryNameLayer() {
   const fontStyle = italic && !weightStyle.includes('italic')
     ? weightStyle === 'normal' ? 'italic' : `italic ${weightStyle}`
     : weightStyle
-  const textInk = resolveTypographyInkColor(secondaryNameTypography, secondaryNameLightText ? '#fff' : '#000')
+  const textInk = resolveTypographyInkColor(secondaryNameTypography, secondaryNameLightText ? '#ffffff' : '#000000')
   const contrast = resolveReadableInkOnPanel(textInk)
   const plateFill = secondaryNameTypography.colorManual ? contrast : secondaryNameLightText ? '#171b1a' : '#faf6e9'
   const hasPlate = secondaryNamePlate || secondaryNameAttachedPlate
-  const measuredWidth = hasPlate ? new Konva.Text({ text: secondaryName, fontFamily: fontStack, fontStyle, fontSize }).getTextWidth() : 0
+  if (!hasPlate && align === 'left') {
+    const { nameTextX } = nameRowGeometry(nameBarRect, artR.x, activeLayout, caps, pairedFace, transformStyle)
+    // 24 stage pixels is about 1 mm at 600 dpi. Keep the existing right edge.
+    const inset = Math.max(0, nameTextX + 24 - seat.x)
+    seat.x += inset
+    seat.width = Math.max(1, seat.width - inset)
+  }
+  const measuredWidth = new Konva.Text({ text: secondaryName, fontFamily: fontStack, fontStyle, fontSize }).getTextWidth()
+  const inkWidth = Math.min(seat.width, measuredWidth)
+  const inkX = seat.x + (seat.width - inkWidth) * (align === 'right' ? 1 : align === 'center' ? 0.5 : 0)
+  const look = treatment(readability, 'secondary', artR, { x: inkX, y: seat.y, width: inkWidth, height: fontSize },
+    textInk, secondaryNameTypography.colorManual, fontSize, hasPlate ? 0 : 1)
   const plateWidth = secondaryNameAttachedPlate
     ? Math.min(seat.width * 0.83, Math.max(seat.width * 0.25, measuredWidth + fontSize * 1.6))
     : Math.min(seat.width * 0.9, Math.max(seat.width * 0.4, measuredWidth + fontSize * 2))
@@ -160,6 +175,7 @@ function SecondaryNameLayer() {
         clipWidth={artR.width}
         clipHeight={artR.height}
       >
+        {look.backing}
         <Text
           text={secondaryName}
           x={hasPlate ? plateX + platePadding : seat.x}
@@ -170,15 +186,9 @@ function SecondaryNameLayer() {
           fontStyle={fontStyle}
           fontSize={fontSize}
           align={hasPlate ? 'center' : align}
-          wrap={hasPlate ? 'none' : 'word'}
-          ellipsis={hasPlate}
-          fill={textInk}
-          stroke={contrast}
-          strokeWidth={hasPlate ? 0 : 2}
-          shadowColor={contrast}
-          shadowEnabled={!hasPlate}
-          shadowBlur={4}
-          shadowOffset={TEXT_SHADOW_OFFSET}
+          wrap="none"
+          ellipsis
+          {...look.props}
           listening={false}
           verticalAlign={hasPlate ? 'middle' : 'top'}
         />

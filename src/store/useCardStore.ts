@@ -1,3 +1,5 @@
+import { readTreatments, type Readability } from '../authority/readability'
+import { DEFAULT_RULES_FOG } from '../utils/rulesFog'
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
 import { normalizeSpaceGothicTreatment, type SpaceGothicTreatment } from '../authority/spaceGothicTreatments'
@@ -310,6 +312,8 @@ export interface CardData {
   /** Rules text box panel fill (`#RRGGBB`); under texture when Surface FX texture is on, else FrameLayer. */
   rulesPanelTransparent: boolean
   rulesPanelOpacity: number
+  readability: Readability
+  rulesFogOpacity: number
   rulesPanelMaterial: string
   rulesTextBoxColor: string
   /** Name plate raised panel fill (`#RRGGBB`). */
@@ -967,7 +971,44 @@ export const PERSIST_SCHEMA_VERSION = 1
 export const DESIGN_SCHEMA_VERSION = '1.0.0'
 
 /** Serialized design artifact: full store snapshot for save/load. */
-export type DesignSnapshot = {
+type DesignColors = Pick<CardStoreState,
+  | 'autoColorEnabled' | 'manualColorKey' | 'manualColorCount' | 'manualUseTwoColors'
+  | 'manualColorHex1' | 'manualColorHex2' | 'manualColorHex3' | 'manualColorHex4'
+  | 'manualColorHex5' | 'colorBlendDirection'
+>
+
+// Keep session and file color fields in sync. Older designs omitted this slice.
+function designColors(ps: Partial<DesignColors>, currentState: DesignColors): DesignColors {
+  return {
+    autoColorEnabled:
+      typeof ps.autoColorEnabled === 'boolean' ? ps.autoColorEnabled : currentState.autoColorEnabled,
+    manualColorKey: normalizePersistedManualColorKey(ps.manualColorKey, currentState.manualColorKey),
+    manualColorHex1:
+      typeof ps.manualColorHex1 === 'string' ? ps.manualColorHex1 : currentState.manualColorHex1,
+    manualColorHex2:
+      typeof ps.manualColorHex2 === 'string' ? ps.manualColorHex2 : currentState.manualColorHex2,
+    manualColorHex3:
+      typeof ps.manualColorHex3 === 'string' ? ps.manualColorHex3 : currentState.manualColorHex3,
+    manualColorHex4:
+      typeof ps.manualColorHex4 === 'string' ? ps.manualColorHex4 : currentState.manualColorHex4,
+    manualColorHex5:
+      typeof ps.manualColorHex5 === 'string' ? ps.manualColorHex5 : currentState.manualColorHex5,
+    manualColorCount: normalizePersistedManualColorCount(
+      ps.manualColorCount,
+      currentState.manualColorCount,
+    ),
+    manualUseTwoColors:
+      typeof ps.manualUseTwoColors === 'boolean'
+        ? ps.manualUseTwoColors
+        : currentState.manualUseTwoColors,
+    colorBlendDirection: normalizePersistedColorBlendDirection(
+      ps.colorBlendDirection,
+      currentState.colorBlendDirection,
+    ),
+  }
+}
+
+export type DesignSnapshot = Partial<DesignColors> & {
   schemaVersion: string
   cardData: CardData
   settings: SettingsState
@@ -1114,7 +1155,7 @@ setManualUseTwoColors: (enabled: boolean) => void
   stageExporter: null | (() => Promise<HTMLCanvasElement>)
   registerStageExporter: (fn: null | (() => Promise<HTMLCanvasElement>)) => void
   /** Module 5.3 — high-res (1650×2250) Blob-based PNG export + download. Phase 18.1 respects `exportPresetId` for filename only. */
-  exportCardImage: () => Promise<void>
+  exportCardImage: (format?: 'png' | 'pdf') => Promise<void>
 
   commitState: () => void
   /** Session-only: true after edits since last Save Design / load / new card. Not persisted. */
@@ -1253,6 +1294,8 @@ export const defaultCardData: CardData = {
   rulesTextBoxTextureOpacity: 1.0,
   rulesPanelTransparent: false,
   rulesPanelOpacity: 0,
+  readability: readTreatments(undefined),
+  rulesFogOpacity: DEFAULT_RULES_FOG,
   rulesPanelMaterial: '',
   rulesTextBoxColor: DEFAULT_PANEL_BOX_HEX,
   nameBoxColor: DEFAULT_PANEL_BOX_HEX,
@@ -1420,6 +1463,9 @@ function normalizeSnapshot(s: Snapshot, allowPair = true): Snapshot {
         ? anyS.rulesTextBoxTextureOpacity
         : defaultCardData.rulesTextBoxTextureOpacity,
     rulesPanelTransparent: anyS?.rulesPanelTransparent === true,
+    readability: readTreatments(anyS?.readability),
+    rulesFogOpacity: typeof anyS?.rulesFogOpacity === 'number' && Number.isFinite(anyS.rulesFogOpacity)
+      ? Math.max(0, Math.min(100, anyS.rulesFogOpacity)) : DEFAULT_RULES_FOG,
     rulesPanelOpacity: typeof anyS?.rulesPanelOpacity === 'number' && Number.isFinite(anyS.rulesPanelOpacity)
       ? Math.max(0, Math.min(100, anyS.rulesPanelOpacity)) : 0,
     rulesPanelMaterial: anyS?.rulesPanelMaterial ? normalizePreModernRulesTextBoxId(anyS.rulesPanelMaterial) : '',
@@ -1831,13 +1877,17 @@ colorBlendDirection: 'vertical',
 
       stageExporter: null,
       registerStageExporter: (fn) => set({ stageExporter: fn }),
-      exportCardImage: async () => {
+      exportCardImage: async (format = 'png') => {
         const s = get()
-        if (!s.stageExporter) return
+        if (s.asyncStatus.export.status === 'loading') return
+        if (!s.stageExporter) {
+          s.setAsyncStatus('export', 'error', 'Wait for the card preview to load and try again.')
+          return
+        }
         s.setAsyncStatus('export', 'loading', null)
         try {
           const kind = s.cardData.pairedFace?.kind
-          const pair = (kind === 'transform' || isCombinedSpell(kind))
+          const pair = (kind === 'transform' || (kind === 'modal' && format === 'pdf') || isCombinedSpell(kind))
             ? await (await import('../services/pairedFaceExportService')).exportPairedFaces(s)
             : null
           const blob = pair?.front ?? await generateHighResExport(s.stageExporter, {
@@ -1854,7 +1904,11 @@ colorBlendDirection: 'vertical',
           if (!s.exportPngIncludeBleed) {
             outName = applyTrimCropToPngFilename(outName)
           }
-          if (pair?.reverse && s.cardData.pairedFace?.kind === 'transform') {
+          if (format === 'pdf') {
+            const { createCardPdf } = await import('../services/cardPdf')
+            const pdf = await createCardPdf(blob, pair?.reverse, s.exportPngIncludeBleed)
+            await downloadBlob(pdf, outName.replace(/\.png$/i, '.pdf'))
+          } else if (pair?.reverse && s.cardData.pairedFace?.kind === 'transform') {
             const stem = outName.replace(/\.png$/i, '')
             await downloadBlob(blob, `${stem}-front.png`)
             await downloadBlob(pair.reverse, `${stem}-back.png`)
@@ -1865,7 +1919,10 @@ colorBlendDirection: 'vertical',
         } catch {
           s.setAsyncStatus('export', 'error', 'Export failed')
         }
-        window.setTimeout(() => get().setAsyncStatus('export', 'idle'), 2000)
+        const result = get().asyncStatus.export
+        window.setTimeout(() => {
+          if (get().asyncStatus.export === result) get().setAsyncStatus('export', 'idle')
+        }, 3000)
       },
 
       past: [],
@@ -2141,6 +2198,7 @@ colorBlendDirection: 'vertical',
           const merged: CardFieldTypography = { ...sanitizeCardFieldTypography(cur, fallback), ...patch }
           const sanitized = sanitizeCardFieldTypography(merged, fallback)
           return {
+            designDirty: true,
             cardData: {
               ...state.cardData,
               [key]: sanitized,
@@ -2917,7 +2975,7 @@ colorBlendDirection: 'vertical',
       },
 
       setShowHologram: (showHologram: boolean) => {
-        set(() => ({ showHologram }))
+        set(() => ({ showHologram, designDirty: true }))
       },
 
       setClonedCardImage: (url: string) => {
@@ -2994,7 +3052,7 @@ colorBlendDirection: 'vertical',
       
 // Phase 4.1 – Procedural Color & Stroke Identity (behavioral pass)
 setAutoColorEnabled: (enabled) => {
-        set(() => ({ autoColorEnabled: enabled }))
+        set(() => ({ designDirty: true, autoColorEnabled: enabled }))
         if (enabled) {
           const s = get()
           const p = syncColorIdentity({
@@ -3016,27 +3074,29 @@ setAutoColorEnabled: (enabled) => {
           if (p) set(() => p)
         }
       },
-setManualColorKey: (key) => set(() => ({ manualColorKey: key })),
+setManualColorKey: (key) => set(() => ({ designDirty: true, manualColorKey: key })),
 
-setManualColorHex1: (hex) => set(() => ({ manualColorHex1: hex })),
-setManualColorHex2: (hex) => set(() => ({ manualColorHex2: hex })),
-setManualColorHex3: (hex) => set(() => ({ manualColorHex3: hex })),
-setManualColorHex4: (hex) => set(() => ({ manualColorHex4: hex })),
-setManualColorHex5: (hex) => set(() => ({ manualColorHex5: hex })),
+setManualColorHex1: (hex) => set(() => ({ designDirty: true, manualColorHex1: hex })),
+setManualColorHex2: (hex) => set(() => ({ designDirty: true, manualColorHex2: hex })),
+setManualColorHex3: (hex) => set(() => ({ designDirty: true, manualColorHex3: hex })),
+setManualColorHex4: (hex) => set(() => ({ designDirty: true, manualColorHex4: hex })),
+setManualColorHex5: (hex) => set(() => ({ designDirty: true, manualColorHex5: hex })),
 setManualColorCount: (count) =>
   set(() => ({
+    designDirty: true,
     manualColorCount: count,
     manualUseTwoColors: count >= 2,
   })),
 setManualUseTwoColors: (enabled) =>
   set((s) => ({
+    designDirty: true,
     manualUseTwoColors: enabled,
     manualColorCount: enabled
       ? ((s.manualColorCount < 2 ? 2 : s.manualColorCount) as 1 | 2 | 3 | 4 | 5)
       : 1,
   })),
 
-      setColorBlendDirection: (dir) => set(() => ({ colorBlendDirection: dir })),// Phase 3.5 – Mana Symbol Picker UI (UI-only)
+      setColorBlendDirection: (dir) => set(() => ({ designDirty: true, colorBlendDirection: dir })),// Phase 3.5 – Mana Symbol Picker UI (UI-only)
       setActiveInputId: (id) => set({ activeInputId: id }),
       setActiveSelectionRange: (start, end) =>
         set(() => ({
@@ -3299,6 +3359,7 @@ setManualUseTwoColors: (enabled) =>
         const state = useCardStore.getState()
         return {
           schemaVersion: DESIGN_SCHEMA_VERSION,
+          ...designColors(state, state),
           cardData: { ...state.cardData },
           settings: { ...state.settings },
           currentLayout: state.currentLayout,
@@ -3321,6 +3382,14 @@ setManualUseTwoColors: (enabled) =>
               ...cardData,
               layout: layoutFromDesign,
             },
+            ...designColors(payload, useCardStore.getInitialState()),
+            creatorLayoutPreview: null,
+            creatorStylePreview: {},
+            outerBorderColorPreview: null,
+            innerBorderBackgroundPreview: null,
+            panelBackgroundPreview: null,
+            typographyFontPreview: null,
+            workspaceInitEpoch: state.workspaceInitEpoch + 1,
             settings: payload.settings ?? state.settings,
             currentLayout: payload.currentLayout === 'Hidden' && cardData.clonedCardImage
               ? 'Hidden'
@@ -3329,7 +3398,7 @@ setManualUseTwoColors: (enabled) =>
             showHologram: typeof payload.showHologram === 'boolean' ? payload.showHologram : state.showHologram,
             past: [],
             future: [],
-            committed: { ...cardData },
+            committed: { ...cardData, layout: layoutFromDesign },
             designDirty: false,
             isFieldDirty: createInitialFieldDirty(),
             quickViewOpen: false,
@@ -3381,17 +3450,7 @@ setManualUseTwoColors: (enabled) =>
           showHologram: state.showHologram,
           exportPresetId: state.exportPresetId,
           exportPngIncludeBleed: state.exportPngIncludeBleed,
-          // Phase 18.2 — procedural color continuity (same persist path as card JSON fields).
-          autoColorEnabled: state.autoColorEnabled,
-          manualColorKey: state.manualColorKey,
-          manualColorHex1: state.manualColorHex1,
-          manualColorHex2: state.manualColorHex2,
-          manualColorHex3: state.manualColorHex3,
-          manualColorHex4: state.manualColorHex4,
-          manualColorHex5: state.manualColorHex5,
-          manualColorCount: state.manualColorCount,
-          manualUseTwoColors: state.manualUseTwoColors,
-          colorBlendDirection: state.colorBlendDirection,
+          ...designColors(state, state),
         }
       },
       onRehydrateStorage: () => (state) => {
@@ -3494,46 +3553,7 @@ setManualUseTwoColors: (enabled) =>
           nextLayout = layoutToLegacyMode(mergedCardData.layout)
         }
 
-        const colorSlice = restoreSession
-          ? {
-              autoColorEnabled:
-                typeof ps.autoColorEnabled === 'boolean' ? ps.autoColorEnabled : currentState.autoColorEnabled,
-              manualColorKey: normalizePersistedManualColorKey(ps.manualColorKey, currentState.manualColorKey),
-              manualColorHex1:
-                typeof ps.manualColorHex1 === 'string' ? ps.manualColorHex1 : currentState.manualColorHex1,
-              manualColorHex2:
-                typeof ps.manualColorHex2 === 'string' ? ps.manualColorHex2 : currentState.manualColorHex2,
-              manualColorHex3:
-                typeof ps.manualColorHex3 === 'string' ? ps.manualColorHex3 : currentState.manualColorHex3,
-              manualColorHex4:
-                typeof ps.manualColorHex4 === 'string' ? ps.manualColorHex4 : currentState.manualColorHex4,
-              manualColorHex5:
-                typeof ps.manualColorHex5 === 'string' ? ps.manualColorHex5 : currentState.manualColorHex5,
-              manualColorCount: normalizePersistedManualColorCount(
-                ps.manualColorCount,
-                currentState.manualColorCount,
-              ),
-              manualUseTwoColors:
-                typeof ps.manualUseTwoColors === 'boolean'
-                  ? ps.manualUseTwoColors
-                  : currentState.manualUseTwoColors,
-              colorBlendDirection: normalizePersistedColorBlendDirection(
-                ps.colorBlendDirection,
-                currentState.colorBlendDirection,
-              ),
-            }
-          : {
-              autoColorEnabled: currentState.autoColorEnabled,
-              manualColorKey: currentState.manualColorKey,
-              manualColorHex1: currentState.manualColorHex1,
-              manualColorHex2: currentState.manualColorHex2,
-              manualColorHex3: currentState.manualColorHex3,
-              manualColorHex4: currentState.manualColorHex4,
-              manualColorHex5: currentState.manualColorHex5,
-              manualColorCount: currentState.manualColorCount,
-              manualUseTwoColors: currentState.manualUseTwoColors,
-              colorBlendDirection: currentState.colorBlendDirection,
-            }
+        const colorSlice = designColors(restoreSession ? ps : {}, currentState)
 
         const merged: CardStoreState = {
           ...currentState,

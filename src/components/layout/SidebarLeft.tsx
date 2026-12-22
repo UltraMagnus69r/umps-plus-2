@@ -1074,7 +1074,7 @@ export default function SidebarLeft({ inspectorSegment, flowStepId = null, creat
             </CollapsibleSection>
             ) : null}
 
-            {showSection('type') && shouldShowTypeLineSection(activeLayoutCapabilities) ? (
+            {showSection('type') && shouldShowTypeLineSection(activeLayoutCapabilities, activeLayout) ? (
             <CollapsibleSection
               title="Type & Set symbol"
               icon={<BadgeInfo size={16} className="text-neutral-500 dark:text-neutral-400" />}
@@ -1326,6 +1326,9 @@ export default function SidebarLeft({ inspectorSegment, flowStepId = null, creat
 
               {shouldShowPlaneswalkerCoreInputs(pdInput) ? (
                 <>
+                <Suspense fallback={null}>
+                  <FontMenu typographyKey="ptTypography" legend="Starting loyalty typography" compact />
+                </Suspense>
                 <PlaneswalkerCoreInputs
                   startingLoyalty={startingLoyalty}
                   planeswalkerStaticText={planeswalkerStaticText}
@@ -1356,6 +1359,9 @@ export default function SidebarLeft({ inspectorSegment, flowStepId = null, creat
 
               {shouldShowBattleDefenseControls(pdInput) ? (
                 <>
+                  <Suspense fallback={null}>
+                    <FontMenu typographyKey="ptTypography" legend="Defense and transform P/T typography" compact />
+                  </Suspense>
                   <FieldRow label="Defense" layout="stacked">
                     <input
                       {...battleDefenseField}

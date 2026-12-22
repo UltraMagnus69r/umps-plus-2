@@ -37,8 +37,9 @@ function renderCutGuides(placement: PrintPlacement, scale: number) {
         key={`${placement.id}-guide-${index}`}
         className="cut-guide"
         style={{
-          left: guide.xPx * scale,
-          top: guide.yPx * scale,
+          left: (guide.xPx + guide.widthPx / 2) * scale,
+          top: (guide.yPx + guide.heightPx / 2) * scale,
+          transform: 'translate(-50%, -50%)',
           width: isHorizontal ? Math.max(minTickLength, scaledWidth) : Math.max(minThickness, scaledWidth),
           height: isHorizontal ? Math.max(minThickness, scaledHeight) : Math.max(minTickLength, scaledHeight),
         }}
