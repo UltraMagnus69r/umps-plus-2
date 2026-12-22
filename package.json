@@ -1,7 +1,7 @@
 {
   "name": "pipmint",
   "private": true,
-  "version": "0.5.9",
+  "version": "0.5.10",
   "description": "PipMint · Custom Card Creator",
   "author": "UltraMagnus",
   "desktopName": "pipmint.desktop",
@@ -21,10 +21,12 @@
     "android:build": "npm run build && npx cap sync android && cd android && ./gradlew assembleDebug",
     "android:apk": "npm run android:build",
     "electron:dev": "npm run build && electron .",
-    "desktop:linux": "npm run build && electron-builder --linux deb rpm --publish never",
-    "desktop:win": "npm run build && electron-builder --win nsis portable zip --publish never",
-    "desktop:build": "npm run build && electron-builder --linux deb rpm --win nsis portable zip --publish never",
-    "desktop:dir": "npm run build && electron-builder --linux dir --win dir --publish never",
+    "desktop:assert-deps": "node scripts/assert-desktop-deps.cjs",
+    "desktop:check-asar": "node scripts/check-desktop-asar.cjs",
+    "desktop:linux": "npm run build && npm run desktop:assert-deps && electron-builder --linux deb rpm --publish never && npm run desktop:check-asar",
+    "desktop:win": "npm run build && npm run desktop:assert-deps && electron-builder --win nsis portable zip --publish never && npm run desktop:check-asar",
+    "desktop:build": "npm run build && npm run desktop:assert-deps && electron-builder --linux deb rpm --win nsis portable zip --publish never && npm run desktop:check-asar",
+    "desktop:dir": "npm run build && npm run desktop:assert-deps && electron-builder --linux dir --win dir --publish never && npm run desktop:check-asar",
     "desktop": "npm run build && electron ."
   },
   "dependencies": {
@@ -76,6 +78,8 @@
       "electron/**/*",
       "package.json"
     ],
+    "beforePack": "scripts/before-pack-desktop.cjs",
+    "afterPack": "scripts/after-pack-desktop.cjs",
     "asar": true,
     "linux": {
       "target": [
