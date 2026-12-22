@@ -71,7 +71,11 @@ export async function exportPairedFaces(state: CardStoreState): Promise<{ front:
         ...input,
         design: { ...snapshot, cardData: { ...reverse, transformStyle: current.transformStyle, pairedFace: { kind: pairedFace.kind, side: 'reverse', other: front } } },
       })
-      return { front: frontBlob, reverse: reverseBlob }
+      // Own both blobs in the parent window. Reads on a detached iframe's Blob can stall.
+      return {
+        front: new Blob([frontBlob], { type: frontBlob.type }),
+        reverse: new Blob([reverseBlob], { type: reverseBlob.type }),
+      }
     }
     const deadline = new Promise<never>((_resolve, reject) => {
       timeout = window.setTimeout(() => reject(new Error('Timed out rendering both card faces.')), 30_000)

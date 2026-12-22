@@ -41,7 +41,7 @@ export default function App() {
   const creatorMode = searchParams.get('mode') === 'creator'
   const [creatorProgress, setCreatorProgress] = useState(INITIAL_CREATOR_PROGRESS)
   const [askForNewCard, setAskForNewCard] = useState(false)
-  const [pngOnly, setPngOnly] = useState(false)
+  const [exportOnly, setExportOnly] = useState(false)
   const fontsLoaded = useCardStore((s) => s.fontsLoaded)
   const setFontsLoaded = useCardStore((s) => s.setFontsLoaded)
 
@@ -138,11 +138,11 @@ export default function App() {
   }, [])
 
   const openSave = useCallback(() => {
-    setPngOnly(false)
+    setExportOnly(false)
     setSaveOpen(true)
   }, [])
   const openExport = useCallback(() => {
-    setPngOnly(true)
+    setExportOnly(true)
     setSaveOpen(true)
   }, [])
   const handleCreatorSaved = useCallback(() => {
@@ -230,7 +230,7 @@ export default function App() {
           </div>
         </div>}
         {isMounted ? <StudioSaveSheet open={saveOpen} onClose={closeSave}
-          onCardSaved={creatorMode ? handleCreatorSaved : undefined} pngOnly={pngOnly} /> : null}
+          onCardSaved={creatorMode ? handleCreatorSaved : undefined} exportOnly={exportOnly} /> : null}
         {isMounted ? <StudioPrintSheet open={printOpen} onClose={closePrint} /> : null}
         {isMounted ? <QuickViewModal /> : null}
         {isMounted ? <SettingsModal /> : null}

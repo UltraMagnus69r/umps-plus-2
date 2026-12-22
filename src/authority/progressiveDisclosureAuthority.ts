@@ -64,8 +64,8 @@ export function shouldShowManaCostTextField(capabilities: LayoutCapabilityFlags)
 }
 
 /** Type line + set-symbol section (hidden when frame has no type line / baked full-art land). */
-export function shouldShowTypeLineSection(capabilities: LayoutCapabilityFlags): boolean {
-  return !capabilities.suppressTypeLineTextRendering
+export function shouldShowTypeLineSection(capabilities: LayoutCapabilityFlags, layout?: LayoutId): boolean {
+  return layout?.variant === 'framed-full-art' || !capabilities.suppressTypeLineTextRendering
 }
 
 export function shouldShowRulesTextEditor(input: ProgressiveDisclosureSidebarInput): boolean {
@@ -124,7 +124,7 @@ export function shouldShowLandPanelArtSelector(capabilities: LayoutCapabilityFla
 }
 
 export function shouldShowPtTypographySubsection(capabilities: LayoutCapabilityFlags): boolean {
-  return capabilities.supportsPowerToughnessBox
+  return capabilities.supportsPowerToughnessBox || capabilities.supportsPreModernInlinePowerToughness
 }
 
 export function shouldShowRulesTypographySubsection(input: ProgressiveDisclosureSidebarInput): boolean {
@@ -162,12 +162,13 @@ export function shouldShowSpellTextBoxSelector(input: {
   return input.layout.variant === 'pre-modern' && input.layoutFamily === 'spell'
 }
 
-/** Crown / Armor asset pickers — Modern + Station chrome twins. */
+/** Crown / Armor asset pickers — Modern, Borderless and Station. */
 export function shouldShowCrownArmorSelectors(input: {
   layout: LayoutId
 }): boolean {
   return (
     input.layout.variant === 'modern' ||
+    input.layout.variant === 'borderless' ||
     input.layout.variant === 'station-artifact' ||
     input.layout.variant === 'station-land'
   )

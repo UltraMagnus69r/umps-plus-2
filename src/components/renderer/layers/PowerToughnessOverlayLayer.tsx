@@ -1,3 +1,4 @@
+import { treatment, useReadability } from './Readability'
 import { memo, useCallback, useMemo, useRef } from 'react'
 import { Group, Layer, Shape, Text } from 'react-konva'
 import type Konva from 'konva'
@@ -8,7 +9,6 @@ import {
   getStandardLayoutGeometry,
   reverseBezierPlatePathInLocalRect,
 } from '../../../authority/geometryAuthority'
-import { PRE_MODERN_PT_BOX_CORNER_RADIUS_PX } from '../../../authority/preModernTextBoxAuthority'
 import {
   layoutPtSlashCenteredText,
   type PtGlyphInkMetrics,
@@ -42,8 +42,6 @@ const FRAME_SHADOW_OPACITY = 0.4
 const FRAME_SHADOW_OFFSET = { x: 1, y: 1 }
 const SECONDARY_STYLE_TEXT_FILL_LIGHT = '#fff'
 const SECONDARY_STYLE_TEXT_FILL_DARK = '#111'
-const SECONDARY_STYLE_STROKE_WIDTH = 2
-const SECONDARY_STYLE_SHADOW_BLUR = 4
 
 function darkenHex(hex: string, amount: number): string {
   const n = hex.replace(/^#/, '')
@@ -251,19 +249,17 @@ function PowerToughnessOverlayLayer() {
     (supportsModernDummyLayout || battleLayout || preModernRaisedPtChrome) &&
       lowerRightRect,
   )
-  /** Pre-Modern: lowerRight is already the inner face — add a thin stroke margin, not full bevel inset. */
-  const preModernPtStrokePad = preModernRaisedPtChrome ? Math.max(2, Math.round(FRAME_BOX_OUTER_STROKE_PX)) : BEVEL_INSET
   const ptFrameX = useContractPtSlot
-    ? lowerRightRect!.x - (preModernRaisedPtChrome ? preModernPtStrokePad : BEVEL_INSET)
+    ? lowerRightRect!.x - BEVEL_INSET
     : ptXEff
   const ptFrameY = useContractPtSlot
-    ? lowerRightRect!.y - (preModernRaisedPtChrome ? preModernPtStrokePad : BEVEL_INSET)
+    ? lowerRightRect!.y - BEVEL_INSET
     : ptY
   const ptFrameW = useContractPtSlot
-    ? lowerRightRect!.width + 2 * (preModernRaisedPtChrome ? preModernPtStrokePad : BEVEL_INSET)
+    ? lowerRightRect!.width + 2 * BEVEL_INSET
     : ptW
   const ptFrameH = useContractPtSlot
-    ? lowerRightRect!.height + 2 * (preModernRaisedPtChrome ? preModernPtStrokePad : BEVEL_INSET)
+    ? lowerRightRect!.height + 2 * BEVEL_INSET
     : ptH
 
   /**
@@ -349,17 +345,13 @@ function PowerToughnessOverlayLayer() {
     return { reverseHorizontalSpan: { pathX, pathW } }
   }, [effectivePtBarShape, ptReversePlateSpan, ptFrameW])
 
-  const ptCornerRadius = preModernRaisedPtChrome ? PRE_MODERN_PT_BOX_CORNER_RADIUS_PX : barRadius
+  const ptCornerRadius = preModernRaisedPtChrome ? 0 : barRadius
 
   const drawPtBody = useCallback(
     (ctx: CanvasRenderingContext2D, _shape: Konva.Shape) => {
       if (preModernRaisedPtChrome) {
-        // Border only — transparent fill, barely-rounded square.
-        ctx.beginPath()
-        addFrameBoxPlateContourPath(ctx, 0, 0, ptFrameW, ptFrameH, ptCornerRadius, 'rounded', false)
-        ctx.strokeStyle = outerStrokeColor
-        ctx.lineWidth = Math.max(2, FRAME_BOX_OUTER_STROKE_PX * 2)
-        ctx.stroke()
+        drawBeveledFrameOnContext(ctx, ptFrameW, ptFrameH, 0, 'rgba(0,0,0,0)',
+          'recessed', outerStrokeColor, bevelColors, { outerStrokeWidthPx: FRAME_BOX_OUTER_STROKE_PX * 2 })
         return
       }
       const inner = createBoxPanelInnerFillStyle(
@@ -413,16 +405,11 @@ function PowerToughnessOverlayLayer() {
   const secondaryStyleFill = secondaryNameLightText
     ? SECONDARY_STYLE_TEXT_FILL_LIGHT
     : SECONDARY_STYLE_TEXT_FILL_DARK
-  const secondaryStyleStroke = secondaryNameLightText
-    ? SECONDARY_STYLE_TEXT_FILL_DARK
-    : SECONDARY_STYLE_TEXT_FILL_LIGHT
-  const secondaryStyleShadow = secondaryNameLightText ? '#000' : '#fff'
 
   const floorToHalfPx = useCallback((v: number) => Math.floor(v * 2) / 2, [])
-  const ptDisplayFontSize = useMemo(() => {
-    const target = typographyPtToStagePx(ptTypography.sizePt, TYPO_PT_BOX_REF_PX)
-    const heightCap = ptInnerHEff * 0.92
-    return floorToHalfPx(Math.min(target, Math.max(28, heightCap)))
+  const requestedPtSize = useMemo(() => {
+    const reference = Math.min(TYPO_PT_BOX_REF_PX, Math.max(28, ptInnerHEff * 0.92))
+    return floorToHalfPx(Math.min(typographyPtToStagePx(ptTypography.sizePt, reference), ptInnerHEff * 1.18))
   }, [ptTypography.sizePt, ptInnerHEff, floorToHalfPx])
   const ptTextPadX = 6
 
@@ -459,6 +446,15 @@ function PowerToughnessOverlayLayer() {
     },
     [ensureMeasureCtx],
   )
+
+  const ptDisplayFontSize = useMemo(() => {
+    if (pkmnPtSplit || supportsFloatingTextTreatment) return requestedPtSize
+    const width = [cardPower, '/', cardToughness].reduce<number>((sum, part) =>
+      sum + measurePtTextWidth(String(part ?? ''), ptStack, ptFontStyleKonva, requestedPtSize), 0)
+    const available = ptInnerWEff - 2 * ptTextPadX
+    return width > available ? floorToHalfPx(requestedPtSize * available / width) : requestedPtSize
+  }, [pkmnPtSplit, supportsFloatingTextTreatment, requestedPtSize, cardPower, cardToughness, ptStack, ptFontStyleKonva,
+    ptInnerWEff, measurePtTextWidth, floorToHalfPx, fontsLoaded])
 
   const boxedPtLayout = useMemo(() => {
     if (pkmnPtSplit || spaceGothicPtInk || supportsFloatingTextTreatment) return null
@@ -497,7 +493,7 @@ function PowerToughnessOverlayLayer() {
 
   const floatingPtLayout = useMemo(() => {
     if ((!supportsFloatingTextTreatment && !spaceGothicPtInk) || pkmnPtSplit) return null
-    const fontStyle = standardFullArt ? 'bold' : ptFontStyleKonva
+    const fontStyle = ptFontStyleKonva
     return layoutPtSlashCenteredText({
       power: String(cardPower ?? ''),
       toughness: String(cardToughness ?? ''),
@@ -532,10 +528,14 @@ function PowerToughnessOverlayLayer() {
     fontsLoaded,
   ])
 
+  const readability = useReadability()
   if (!showPowerToughnessEffective) {
     return null
   }
 
+  const look = treatment(readability, 'pt', layoutRegionToStageRect(activeRegions.art),
+    { x: ptInnerXEff, y: ptInnerYEff, width: ptInnerWEff, height: ptInnerHEff },
+    ptTypography.colorManual ? ptFill : secondaryStyleFill, ptTypography.colorManual, ptDisplayFontSize, standardFullArt ? 1 : 0)
   const halfW = ptInnerWEff / 2
   const battleDefenseText = String(battleDefense ?? '').trim()
 
@@ -587,12 +587,12 @@ function PowerToughnessOverlayLayer() {
             width={lowerRightRect.width}
             height={lowerRightRect.height}
             fontFamily={ptStack}
-            fontStyle="bold"
-            fontSize={Math.round(
+            fontStyle={ptFontStyleKonva}
+            fontSize={Math.round(typographyPtToStagePx(ptTypography.sizePt,
               Math.min(lowerRightRect.width, lowerRightRect.height) *
                 (battleDefenseText.length >= 2 ? 0.4 : 0.48),
-            )}
-            fill="#ffffff"
+            ))}
+            fill={resolveTypographyInkColor(ptTypography, '#ffffff')}
             verticalAlign="middle"
             align="center"
             listening={false}
@@ -700,6 +700,7 @@ function PowerToughnessOverlayLayer() {
         !pkmnPtSplit &&
         floatingPtLayout && (
         <Group listening={false}>
+          {look.backing}
           {([floatingPtLayout.power, floatingPtLayout.slash, floatingPtLayout.toughness] as const).map(
             (part, i) => (
               <Text
@@ -710,14 +711,11 @@ function PowerToughnessOverlayLayer() {
                 width={part.width}
                 height={part.height}
                 fontFamily={ptStack}
-                fontStyle={standardFullArt ? 'bold' : ptFontStyleKonva}
+                fontStyle={ptFontStyleKonva}
                 fontSize={ptDisplayFontSize}
-                fill={standardFullArt ? secondaryStyleFill : ptFill}
-                stroke={standardFullArt ? secondaryStyleStroke : undefined}
-                strokeWidth={standardFullArt ? SECONDARY_STYLE_STROKE_WIDTH : 0}
-                shadowColor={standardFullArt ? secondaryStyleShadow : undefined}
-                shadowBlur={standardFullArt ? SECONDARY_STYLE_SHADOW_BLUR : 0}
-                shadowOffset={standardFullArt ? FRAME_SHADOW_OFFSET : undefined}
+                {...(standardFullArt
+                  ? look.props
+                  : { fill: ptFill })}
                 verticalAlign="middle"
                 align="center"
                 listening={false}

@@ -26,14 +26,14 @@ export const EXPORT_PRESETS: readonly ExportPreset[] = [
   {
     id: 'standard',
     label: 'Standard',
-    description: 'Default PNG: full-bleed master, same as before Phase 18.1.',
+    description: 'Export at 600 DPI using the selected margins.',
     pngFilenameSuffixBeforeExt: '',
   },
   {
     id: 'print-ready',
     label: 'Print-ready',
     description:
-      'Same full-bleed 1650×2250 PNG and print metadata as Standard; adds a -print suffix to the filename for shop workflows.',
+      'Use the same 600 DPI output and add -print to the filename.',
     pngFilenameSuffixBeforeExt: '-print',
   },
 ]

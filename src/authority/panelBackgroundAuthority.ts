@@ -1,3 +1,4 @@
+import { isCustomBorderAssetValue } from '../services/customAssets/customAssetAuthority'
 import { getOuterBorderHex } from './colorAuthority'
 import { M15_SOLID_VALUE_PREFIX, M15_TEXTURE_VALUE_PREFIX, outerBorderPngUrl } from '../data/outerBorderOptions'
 import { DEFAULT_PANEL_BOX_HEX } from './boxColorUiAuthority'
@@ -38,6 +39,7 @@ export function effectivePanelBackground(
 export function isPanelBackgroundKey(value: string): boolean {
   const v = value.trim()
   if (/^#[0-9a-f]{6}$/i.test(v)) return true
+  if (isCustomBorderAssetValue(v)) return true
   if (v.startsWith(M15_TEXTURE_VALUE_PREFIX) || v.startsWith(M15_SOLID_VALUE_PREFIX)) return true
   return false
 }

@@ -1,3 +1,5 @@
+import { treatment, useReadability } from './Readability'
+import { RulesFog, wrappedRulesInk } from './RulesFog'
 /**
  * Procedural Saga / Class / Saga Creature chrome:
  * parchment column, vertical chapter/level banner, roman badges, dividers.
@@ -8,7 +10,7 @@ import { Fragment, memo, useCallback, useMemo, useRef, useState } from 'react'
 import { Group, Image, Layer, Rect, Shape, Text } from 'react-konva'
 import { shallow } from 'zustand/shallow'
 import {
-  getActiveLayoutCapabilitiesFromState,
+  getActiveLayoutCapabilitiesFromState, getLayoutContract, layoutRegionToStageRect,
 } from '../../../authority/layoutRegistry'
 import {
   addSagaBannerPath,
@@ -72,6 +74,7 @@ function lightenHex(hex: string, amount: number): string {
 const SAGA_CHAPTER_AUTO_INK = '#1c1612'
 
 function SagaClassChromeLayer() {
+  const readability = useReadability()
   const rulesOpacity = useCardStore((s) => s.cardData.rulesPanelTransparent ? s.cardData.rulesPanelOpacity / 100 : 1)
   const {
     currentLayout,
@@ -216,7 +219,9 @@ function SagaClassChromeLayer() {
   const reminderFontMin = creatureLayout ? 12 : 14
   const stageFontFamily = chapterFace.fontStack
   const stageFontStyle = chapterFace.fontStyle
-  const stageInk = chapterInk
+  const look = treatment(readability, 'rules', layoutRegionToStageRect(getLayoutContract(activeLayout).regions.art),
+    parchment, chapterInk, sagaChapterTypography.colorManual, stageFontMax, 1 - rulesOpacity)
+  const stageInk = look.fill
 
   const measureCtxRef = useRef<CanvasRenderingContext2D | null>(null)
   const ensureMeasureCtx = useCallback(() => {
@@ -475,6 +480,7 @@ function SagaClassChromeLayer() {
       })}
 
       {/* Reminder: clip to its tan band (creature) or parchment (saga/class). */}
+      {look.backing}
       <Group
         listening={false}
         clipX={creatureLayout ? reminderBox.x : parchment.x}
@@ -492,7 +498,7 @@ function SagaClassChromeLayer() {
           fontFamily={stageFontFamily}
           fontStyle="italic"
           fontSize={reminderFontSize}
-          fill={stageInk}
+          {...(look.opacity ? wrappedRulesInk(stageInk, look.opacity) : look.props)}
           wrap="word"
           verticalAlign="middle"
         />
@@ -520,6 +526,8 @@ function SagaClassChromeLayer() {
         clipWidth={parchment.width}
         clipHeight={parchment.height}
       >
+        {stageRenders.map((band, index) => <RulesFog key={index} items={band.items}
+          ink={stageInk} size={band.fontSize} opacity={look.opacity} />)}
         {stageRenders.map((bandRender, bandIdx) =>
           bandRender.items.map((it, idx) =>
             it.kind === 'icon'
@@ -538,7 +546,7 @@ function SagaClassChromeLayer() {
                       fontFamily={stageFontFamily}
                       fontStyle={stageFontStyle}
                       fontSize={bandRender.fontSize}
-                      fill={stageInk}
+                      {...look.props}
                     />
                   ) : (
                     <Fragment key={`ch-${bandIdx}-icon-${idx}-${it.key}`}>
@@ -565,7 +573,7 @@ function SagaClassChromeLayer() {
                   fontFamily={stageFontFamily}
                   fontStyle={stageFontStyle}
                   fontSize={bandRender.fontSize}
-                  fill={stageInk}
+                  {...look.props}
                 />
               ),
           ),

@@ -157,9 +157,12 @@ async function renderSheetCanvas(
   })
 
   if (includeBleedInExport) {
-    ctx.fillStyle = '#0e0c12'
+    const pad = printFeatureAuthority.cutGuides.outlinePx
     placements.forEach((placement) => {
       createPrintCutMarks(placement).forEach((mark) => {
+        ctx.fillStyle = '#fff'
+        ctx.fillRect(mark.xPx - pad, mark.yPx - pad, mark.widthPx + 2 * pad, mark.heightPx + 2 * pad)
+        ctx.fillStyle = '#0e0c12'
         ctx.fillRect(mark.xPx, mark.yPx, mark.widthPx, mark.heightPx)
       })
     })
