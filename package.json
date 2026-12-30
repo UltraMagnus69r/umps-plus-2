@@ -1,7 +1,7 @@
 {
   "name": "pipmint",
   "private": true,
-  "version": "0.5.9",
+  "version": "1.0.0",
   "description": "PipMint · Custom Card Creator",
   "author": "UltraMagnus",
   "desktopName": "pipmint.desktop",
@@ -21,9 +21,10 @@
     "android:build": "npm run build && npx cap sync android && cd android && ./gradlew assembleDebug",
     "android:apk": "npm run android:build",
     "electron:dev": "npm run build && electron .",
-    "desktop:linux": "npm run build && electron-builder --linux deb rpm --publish never",
+    "desktop:linux": "bash scripts/linux-packages.sh",
+    "release:linux": "bash scripts/release-linux.sh",
     "desktop:win": "npm run build && electron-builder --win nsis portable zip --publish never",
-    "desktop:build": "npm run build && electron-builder --linux deb rpm --win nsis portable zip --publish never",
+    "desktop:build": "npm run desktop:linux && npm run desktop:win",
     "desktop:dir": "npm run build && electron-builder --linux dir --win dir --publish never",
     "desktop": "npm run build && electron ."
   },
@@ -80,7 +81,8 @@
     "linux": {
       "target": [
         "deb",
-        "rpm"
+        "rpm",
+        "AppImage"
       ],
       "category": "Graphics",
       "executableName": "pipmint",
@@ -90,6 +92,7 @@
       "icon": "build/icons"
     },
     "deb": {
+      "compression": "gz",
       "priority": "optional"
     },
     "win": {
@@ -132,6 +135,7 @@
       "artifactName": "${productName}-Portable-${version}.${ext}"
     },
     "rpm": {
+      "compression": "gzip",
       "artifactName": "${productName}-${version}.${arch}.${ext}",
       "packageName": "pipmint"
     },

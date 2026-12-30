@@ -1,6 +1,6 @@
 # PipMint desktop (no login)
 
-PipMint’s studio ships as a local Electron app. It does **not** use Cloudflare Access, a website login, or the OpenAI Generate Art password. Those only apply to https://pipmint.geektechnow.com. Generate Art stays on the website; the desktop app uses **upload** for artwork.
+PipMint runs locally without a login. Cloudflare Access protects the hosted studio. Both use uploaded artwork.
 
 Installers are local files (not store publish). Attach them to a [GitHub Release](https://github.com/UltraMagnus69r/umps-plus-2/releases) so Help → Check for Updates can find them.
 
@@ -53,15 +53,13 @@ plus `manifest.json`. On Linux that is typically `~/.config/PipMint/custom-asset
 
 ```bash
 npm install
-npm run desktop:linux   # .rpm + .deb → dist-desktop/
+npm run desktop:linux   # All Linux formats and the matching website
 npm run desktop:win     # NSIS + portable + zip (needs Wine on Linux)
 ```
 
-Linux RPM artifact path after a successful build:
+Linux candidates go to `dist-desktop/linux-<version>/` alongside `dist-desktop/web-<version>/`. Use Node 22, GNU tar, zstd, rpm, rpmbuild, cpio, fakeroot and dpkg-deb. The build compares application hashes across packages and generates SHA256SUMS.
 
-`dist-desktop/PipMint-0.5.0.x86_64.rpm`
-
-(also `dist-desktop/pipmint_0.5.0_amd64.deb`, plus Windows artifacts when those targets are built).
+For an approved production release, push the versioned commit first, authenticate gh and Wrangler, then run `npm run release:linux`. This stages the Linux files in a GitHub draft, records the previous website deployment, deploys the matching website and publishes the draft after checking the deployment message. If publishing fails after deployment, finish the draft or roll back using the recorded deployment ID.
 
 On Fedora without Wine, package the Windows tree then wrap NSIS in a container:
 

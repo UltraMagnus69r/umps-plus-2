@@ -243,7 +243,7 @@ function installMenu() {
               type: 'info',
               title: 'PipMint',
               message: `PipMint ${app.getVersion()}`,
-              detail: 'Custom Card Creator. This desktop app runs locally and does not require a website login, Cloudflare Access, or an OpenAI password. Generate Art stays optional on the hosted site. Custom borders, watermarks, and expansion symbols are stored under this app’s userData folder.',
+              detail: 'Custom Card Creator. This desktop app runs locally and does not require a website login or Cloudflare Access. Custom borders, watermarks, and expansion symbols are stored under this app’s userData folder.',
             })
           },
         },

@@ -25,7 +25,7 @@ const STEPS = [
   { label: 'Style', heading: 'Choose a style', hint: 'Preview frames with your pointer or keyboard. Select a frame to apply it.' },
   { label: 'Card Details', heading: 'Give your card a name', hint: 'Add the name, mana cost, and type that appear on the face.' },
   { label: 'Rules & Stats', heading: 'Decide what your card does', hint: 'Add rules and the stats your frame uses. Flavor and collector details are optional.' },
-  { label: 'Art', heading: 'Add your artwork', hint: 'Upload or generate an image, then drag or zoom it in the preview. You can continue with a blank art area.' },
+  { label: 'Art', heading: 'Add your artwork', hint: 'Upload an image, then drag or zoom it in the preview. You can continue with a blank art area.' },
   { label: 'Review & Finish', heading: 'Your card is ready to review', hint: 'Save an editable copy, download a PNG or PDF, or arrange it on a print sheet.' },
 ] as const
 

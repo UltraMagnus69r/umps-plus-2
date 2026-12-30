@@ -81,7 +81,7 @@ import {
   type NameplateBoxShape,
 } from '../authority/nameplateShapeAuthority'
 import { processUploadedImage } from '../authority/imageProcessingAuthority'
-import type { ImageSize } from '../authority/generatedArtSizes'
+import type { ImageSize } from '../authority/imageProcessingAuthority'
 import {
   DEFAULT_PLANESWALKER_CARD_FIELDS,
   normalizePlaneswalkerAbilities,

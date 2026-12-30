@@ -1,4 +1,4 @@
-import type { ImageSize } from './generatedArtSizes'
+export type ImageSize = { width: number; height: number }
 
 const ACCEPTED_INPUT_MIME_TYPES = new Set(['image/png', 'image/jpeg', 'image/jpg', 'image/webp'])
 const OUTPUT_MIME_TYPE = 'image/png'

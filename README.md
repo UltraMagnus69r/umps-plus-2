@@ -1,10 +1,10 @@
 # PipMint
 
-**PipMint · Custom Card Creator** (v0.5.0)
+**PipMint · Custom Card Creator** (1.0.0 release candidate)
 
 Custom Magic-style card studio for web, desktop (Electron), and Android (Capacitor).
 
-The **desktop app does not require a login**. Cloudflare Access and the Generate Art password apply only to the hosted site.
+The **desktop app does not require a login**. Cloudflare Access applies only to the hosted site.
 
 ## Get installers
 
@@ -12,18 +12,21 @@ Prebuilt packages go on **[GitHub Releases](https://github.com/UltraMagnus69r/um
 
 | File | Platform |
 |------|----------|
-| `PipMint-Setup-0.5.0.exe` | Windows installer |
-| `PipMint-Portable-0.5.0.exe` | Windows portable (no install) |
-| `PipMint-0.5.0.x86_64.rpm` | Fedora / Bazzite / RHEL |
-| `pipmint_0.5.0_amd64.deb` | Debian / Ubuntu (when built) |
+| `PipMint-Setup-*.exe` | Windows installer |
+| `PipMint-Portable-*.exe` | Windows portable (no install) |
+| `PipMint-1.0.0.x86_64.rpm` | Fedora / Bazzite / RHEL |
+| `pipmint_1.0.0_amd64.deb` | Debian / Ubuntu  |
+| `PipMint-*.AppImage` | Portable Linux executable |
+| `pipmint-*.pkg.tar.zst` or `.pkg` | Arch Linux and derivatives |
+| `PipMint-*.tar` or `.tar.zst` | Portable Linux folder |
 
-**Fedora:** `sudo dnf install ./PipMint-0.5.0.x86_64.rpm`
+**Fedora:** `sudo dnf install ./PipMint-1.0.0.x86_64.rpm`
 
-**Bazzite:** `rpm-ostree install ./PipMint-0.5.0.x86_64.rpm` then reboot.
+**Bazzite:** `rpm-ostree install ./PipMint-1.0.0.x86_64.rpm` then reboot.
 
-**Windows:** run `PipMint-Setup-0.5.0.exe`, or use the portable `.exe`.
+**Windows:** run `PipMint-Setup-*.exe`, or use the portable `.exe`.
 
-Linux build output (local): `dist-desktop/PipMint-0.5.0.x86_64.rpm`
+Linux build output (local): `dist-desktop/linux-1.0.0/`
 
 Desktop **File → Settings** stores permanent custom borders / watermarks / expansion symbols under Electron `userData/custom-assets/` (no website login).
 
@@ -45,7 +48,7 @@ npm run build
 Other packages:
 
 ```bash
-npm run desktop:linux   # .deb + .rpm
+npm run desktop:linux   # Linux packages and matching web build
 npm run desktop:win     # NSIS + portable + zip
 npm run android:apk     # Capacitor debug APK
 ```

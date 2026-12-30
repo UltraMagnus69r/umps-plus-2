@@ -1,0 +1,16 @@
+PipMint for Linux • x86-64
+Choose one format. Run sha256sum -c SHA256SUMS in this folder to verify the complete bundle.
+These local builds are unsigned. Only install files you trust.
+
+Fedora          sudo dnf install ./PipMint-*.rpm
+Debian/Ubuntu   sudo apt install ./pipmint_*.deb
+Arch            sudo pacman -U ./pipmint-*.pkg.tar.zst
+Arch alternate  sudo pacman -U ./pipmint-*.pkg
+AppImage        chmod +x PipMint-*.AppImage
+                ./PipMint-*.AppImage
+Portable        tar -xf PipMint-*.tar
+or compressed   tar --zstd -xf PipMint-*.tar.zst
+                Open the extracted directory and run ./pipmint as your regular user.
+
+The two Arch files are equivalent. The two portable archives are equivalent.
+AppImage may require FUSE 2. If FUSE is unavailable, try the portable archive.

@@ -1,5 +1,5 @@
 name = "pipmint"
-main = "./worker/art-generation.ts"
+main = "./worker/site.ts"
 compatibility_date = "2026-11-30"
 workers_dev = false
 preview_urls = false
@@ -13,8 +13,3 @@ directory = "./dist"
 binding = "ASSETS"
 run_worker_first = true
 not_found_handling = "none"
-
-[[ratelimits]]
-name = "ART_RATE_LIMIT"
-namespace_id = "20261208"
-simple = { limit = 5, period = 60 }
