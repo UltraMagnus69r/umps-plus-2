@@ -1,3 +1,5 @@
+import { exportPack, importPack } from '../../services/stylePacks'
+import { pickFile } from '../../services/desktop/pickFiles'
 import { useEffect, useState } from 'react'
 import { useCardStore } from '../../store/useCardStore'
 import { groups, selectStyle, styleLibrary, type Group, type Style } from '../../services/cardStyles'
@@ -25,7 +27,10 @@ export default function StyleLibrary() {
     if (!key || busy || (remove && !window.confirm('Delete saved style “' + key + '”?'))) return
     setBusy(true)
     try {
-      if (remove) await styleLibrary('readwrite', store => store.delete(key))
+      if (remove) {
+        await styleLibrary('readwrite', store => store.delete(key))
+        setRemoved(active ?? null)
+      }
       else {
         const card = useCardStore.getState().cardData
         const style: Style = { name: key, layout: card.layout, values: selectStyle(card, groups) }
@@ -38,6 +43,54 @@ export default function StyleLibrary() {
     } catch (e) {
       report(e instanceof DOMException && e.name === 'ConstraintError'
         ? 'Name already used. Choose another.' : 'Could not update styles. Check local storage.')
+    } finally { setBusy(false) }
+  }
+
+  const [removed, setRemoved] = useState<Style | null>(null)
+
+  async function manage(op: 'Rename' | 'Duplicate' | 'Replace' | 'Restore' | 'Export pack' | 'Import pack') {
+    setBusy(true)
+    report('')
+    try {
+      if (op === 'Export pack') {
+        await exportPack(items)
+        report('Exported all saved styles.')
+        return
+      }
+      if (op === 'Import pack') {
+        const file = await pickFile({accept: '.json', title: op})
+        if (!file) return
+        const imported = await importPack(file, items)
+        choose(imported[0].name)
+        report('Imported ' + imported.length + ' style(s). Matching names get numbered copies.')
+      } else if (op === 'Restore' && removed) {
+        await styleLibrary('readwrite', store => store.add(removed))
+        choose(removed.name)
+        setRemoved(null)
+        report('Style restored.')
+      } else if (active) {
+        if (op === 'Replace') {
+          if (!window.confirm('Replace “' + choice + '” with the current card’s style?')) return
+          const card = useCardStore.getState().cardData
+          await styleLibrary('readwrite', store => store.put({name: choice, layout: card.layout, values: selectStyle(card, groups)}))
+          report('Style replaced.')
+        } else {
+          const next = name.trim()
+          if (!next || duplicate) return
+          await styleLibrary('readwrite', store => {
+            store.add({...active, name: next})
+            if (op === 'Rename') store.delete(choice)
+            return store.count()
+          })
+          choose(next)
+          setName('')
+          report(op === 'Rename' ? 'Style renamed.' : 'Style duplicated.')
+        }
+      }
+      await refresh()
+    } catch (error) {
+      report(error instanceof DOMException && error.name === 'ConstraintError' ? 'That name is already used.'
+        : error instanceof Error ? error.message : 'Could not update the style library.')
     } finally { setBusy(false) }
   }
 
@@ -67,7 +120,18 @@ export default function StyleLibrary() {
         <option value="">Choose a style…</option>
         {items.map(item => <option key={item.name} value={item.name}>{item.name}</option>)}
       </select>}
+      <div className="flex flex-wrap gap-2 text-xs">
+        {(['Import pack', 'Export pack', 'Restore'] as const).map(op =>
+          (op !== 'Restore' || removed) && <button key={op} type="button" className="sidebar-btn-secondary rounded-lg p-2 disabled:opacity-40"
+            disabled={busy || (op === 'Export pack' && !items.length)} onClick={() => void manage(op)}>{op}</button>)}
+      </div>
       {active && <>
+        <p className="text-xs">Enter a new style name above to rename or duplicate. Replace uses this card’s settings.</p>
+        <div className="flex gap-2 text-xs">
+          {(['Rename','Duplicate','Replace'] as const).map(op => <button key={op} type="button"
+            className="sidebar-btn-secondary rounded-lg p-2 disabled:opacity-40"
+            disabled={busy || (op !== 'Replace' && (!name.trim() || duplicate))} onClick={() => void manage(op)}>{op}</button>)}
+        </div>
         <p className="text-xs">From {active.layout.family} / {active.layout.variant}
           {mismatch && '. Different layout. Some settings may be hidden.'}</p>
         <fieldset className="flex flex-wrap gap-2 text-xs"><legend className="mb-1">Apply these settings</legend>

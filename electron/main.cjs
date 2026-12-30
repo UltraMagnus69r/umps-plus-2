@@ -332,7 +332,7 @@ function configureUpdater() {
 }
 
 function checkForUpdates({ userRequested }) {
-  if (app.getVersion() === "1.0.1") {
+  if (app.getVersion() !== "1.0.0") {
     if (userRequested) dialog.showMessageBox({ message: "Local WIP build", detail: "Install test updates manually. Public updates are disabled for this build." })
     return
   }

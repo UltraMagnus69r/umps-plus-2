@@ -1,3 +1,4 @@
+import CardLibrary from './CardLibrary'
 import { useCallback, useId, useState } from 'react'
 import {
   Check,
@@ -146,6 +147,7 @@ export default function StudioSaveSheet({ open, onClose, onCardSaved, exportOnly
           </button>
         </div>
 
+        {!exportOnly && <CardLibrary onLoad={onClose} />}
         <label className="mb-1 block text-[0.75rem] font-semibold text-[var(--text-secondary)]" htmlFor="studio-filename">
           Filename
         </label>

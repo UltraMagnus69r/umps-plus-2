@@ -1,6 +1,6 @@
 # PipMint
 
-**PipMint · Custom Card Creator** (1.0.1 WIP)
+**PipMint · Custom Card Creator** (1.0.2 WIP)
 
 Development branch. 1.0.0 is the sole public candidate. Use `npm run desktop:wip` for a local RPM. Keep test binaries, tags and web previews out of public releases. See [the roadmap](PipMint-Roadmap.html).
 Custom Magic-style card studio for web, desktop (Electron), and Android (Capacitor).
@@ -55,3 +55,13 @@ npm run android:apk     # Capacitor debug APK
 ```
 
 Requires Node.js 18+ (Electron / Android tooling as documented in each script).
+
+## 1.0.2 local testing
+
+Open **Frame → Saved styles** in Creator or **Look → Frame → Saved styles** in Advanced. Select a style and enter a new name to rename or duplicate it. Replace uses the current face. Restore recovers the most recently deleted style while the panel remains mounted.
+
+Export pack writes all saved styles and the referenced custom border images as JSON. Import pack adds numbered copies for duplicate names. Packs are limited to 500 styles and 100 MB. Custom border images travel as static PNGs. Card artwork, text, set symbols and watermarks stay with the destination card.
+
+Open **Card library** under Frame or Save. Save current copy captures a thumbnail and a separate editable snapshot. Changes to an opened copy require saving a new copy. Import JSON accepts multiple editable card files, including duplicates. Imported previews use embedded art. Store backups outside the app with the JSON button. Clearing local site data removes the library.
+
+For the browser smoke test, serve the build at http://127.0.0.1:51493 and run `node scripts/check-library.cjs` with Playwright and Chromium available. The test uses a temporary browser profile.

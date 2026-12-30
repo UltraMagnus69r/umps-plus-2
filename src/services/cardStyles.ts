@@ -38,9 +38,9 @@ export function selectStyle(data: Partial<CardData>, selected: Group[]) {
 }
 
 // Store separately from autosave so resetting a card never removes saved styles.
-export function styleLibrary<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) => IDBRequest<T>) {
+export function styleLibrary<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) => IDBRequest<T>, database = "pipmint-styles") {
   return new Promise<T>((resolve, reject) => {
-    const open = indexedDB.open('pipmint-styles', 1)
+    const open = indexedDB.open(database, 1)
     open.onupgradeneeded = () => open.result.createObjectStore('styles', { keyPath: 'name' })
     open.onerror = () => reject(open.error)
     open.onsuccess = () => {

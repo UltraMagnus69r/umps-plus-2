@@ -1,3 +1,4 @@
+import CardLibrary from './CardLibrary'
 import StyleLibrary from './StyleLibrary'
 import { lazy, memo, startTransition, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
@@ -530,6 +531,7 @@ const activeLayoutCapabilities = useMemo(
     <div className="space-y-2" onFocusCapture={scrollFieldIntoView}>
       <CardFaceControls />
       <StyleLibrary />
+      <CardLibrary />
       <LayoutThumbnailPicker
         layout={activeLayout}
         onPreview={creatorSections ? (next) => useCardStore.setState({ creatorLayoutPreview: next ? normalizeRequestedLayoutSwitch(activeLayout, next) : null }) : undefined}
