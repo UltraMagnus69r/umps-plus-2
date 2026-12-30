@@ -1,7 +1,8 @@
 # PipMint
 
-**PipMint · Custom Card Creator** (1.0.0 release candidate)
+**PipMint · Custom Card Creator** (1.0.1 WIP)
 
+Development branch. 1.0.0 is the sole public candidate. Use `npm run desktop:wip` for a local RPM. Keep test binaries, tags and web previews out of public releases. See [the roadmap](PipMint-Roadmap.html).
 Custom Magic-style card studio for web, desktop (Electron), and Android (Capacitor).
 
 The **desktop app does not require a login**. Cloudflare Access applies only to the hosted site.

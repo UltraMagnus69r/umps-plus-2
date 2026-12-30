@@ -1,3 +1,4 @@
+import StyleLibrary from './StyleLibrary'
 import { lazy, memo, startTransition, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   ChevronDown,
@@ -528,6 +529,7 @@ const activeLayoutCapabilities = useMemo(
   >
     <div className="space-y-2" onFocusCapture={scrollFieldIntoView}>
       <CardFaceControls />
+      <StyleLibrary />
       <LayoutThumbnailPicker
         layout={activeLayout}
         onPreview={creatorSections ? (next) => useCardStore.setState({ creatorLayoutPreview: next ? normalizeRequestedLayoutSwitch(activeLayout, next) : null }) : undefined}

@@ -1,8 +1,8 @@
 {
   "name": "pipmint",
   "private": true,
-  "version": "1.0.0",
-  "description": "PipMint · Custom Card Creator",
+  "version": "1.0.1",
+  "description": "PipMint · Custom Card Creator (WIP for local testing)",
   "author": "UltraMagnus",
   "desktopName": "pipmint.desktop",
   "type": "module",
@@ -22,6 +22,7 @@
     "android:apk": "npm run android:build",
     "electron:dev": "npm run build && electron .",
     "desktop:linux": "bash scripts/linux-packages.sh",
+    "desktop:wip": "npm run build && electron-builder --linux rpm --x64 --publish never",
     "release:linux": "bash scripts/release-linux.sh",
     "desktop:win": "npm run build && electron-builder --win nsis portable zip --publish never",
     "desktop:build": "npm run desktop:linux && npm run desktop:win",
@@ -86,7 +87,7 @@
       ],
       "category": "Graphics",
       "executableName": "pipmint",
-      "synopsis": "PipMint Custom Card Creator",
+      "synopsis": "PipMint Custom Card Creator (WIP)",
       "description": "Desktop build of PipMint — Custom Card Creator.",
       "maintainer": "UltraMagnus",
       "icon": "build/icons"

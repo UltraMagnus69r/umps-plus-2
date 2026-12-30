@@ -242,7 +242,7 @@ function installMenu() {
             void dialog.showMessageBox({
               type: 'info',
               title: 'PipMint',
-              message: `PipMint ${app.getVersion()}`,
+              message: `PipMint ${app.getVersion()} (WIP · local testing)`,
               detail: 'Custom Card Creator. This desktop app runs locally and does not require a website login or Cloudflare Access. Custom borders, watermarks, and expansion symbols are stored under this app’s userData folder.',
             })
           },
@@ -332,6 +332,10 @@ function configureUpdater() {
 }
 
 function checkForUpdates({ userRequested }) {
+  if (app.getVersion() === "1.0.1") {
+    if (userRequested) dialog.showMessageBox({ message: "Local WIP build", detail: "Install test updates manually. Public updates are disabled for this build." })
+    return
+  }
   userRequestedUpdateCheck = userRequested
   if (!app.isPackaged) {
     if (userRequested) {

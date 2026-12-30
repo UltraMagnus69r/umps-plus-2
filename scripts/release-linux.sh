@@ -3,6 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 v=$(node -p "require('./package.json').version")
+test "$v" = 1.0.0 || { echo "WIP builds are local only. Production publishing disabled." >&2; exit 1; }
 tag=linux-$v
 rev=$(git rev-parse HEAD)
 git diff --quiet HEAD || { echo 'Commit the release changes first.' >&2; exit 1; }
