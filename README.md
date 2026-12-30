@@ -1,6 +1,6 @@
 # PipMint
 
-**PipMint · Custom Card Creator** (1.0.2 WIP)
+**PipMint · Custom Card Creator** (1.0.3 WIP)
 
 Development branch. 1.0.0 is the sole public candidate. Use `npm run desktop:wip` for a local RPM. Keep test binaries, tags and web previews out of public releases. See [the roadmap](PipMint-Roadmap.html).
 Custom Magic-style card studio for web, desktop (Electron), and Android (Capacitor).
@@ -65,3 +65,13 @@ Export pack writes all saved styles and the referenced custom border images as J
 Open **Card library** under Frame or Save. Save current copy captures a thumbnail and a separate editable snapshot. Changes to an opened copy require saving a new copy. Import JSON accepts multiple editable card files, including duplicates. Imported previews use embedded art. Store backups outside the app with the JSON button. Clearing local site data removes the library.
 
 For the browser smoke test, serve the build at http://127.0.0.1:51493 and run `node scripts/check-library.cjs` with Playwright and Chromium available. The test uses a temporary browser profile.
+
+## 1.0.3 WIP • Set Studio
+
+Open **Card library → Set Studio** in either editor. Create a named set using a unique 2–8 character alphanumeric code. Select library entries in numbering order. **Select visible** uses displayed order. Changing the search clears the selection. Each library entry can be added once per set. Duplicate an entry in the library for an alternate printing.
+
+Start at 1 for 001. Numbers already in use by unselected cards are skipped. Choose an optional cycle, saved style and style groups. The symbol and watermark option copies both from the current editor, including empty values. **Review batch** shows the first twelve proposed numbers before confirmation. Both faces share the same number and chosen settings. **Undo last batch** restores one previous set state across sessions.
+
+Set Studio saves independent editable snapshots on the device. Library thumbnails are source references. Opening a set copy loads the edited version into the editor, and JSON exports the resulting copy. Subsequent manual edits in the editor do not overwrite the stored set member. Back up individual JSONs externally. A portable set bundle is still pending.
+
+Run `node scripts/check-sets.cjs` with the same local server and Playwright setup as the library test.

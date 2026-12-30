@@ -1,14 +1,11 @@
+import SetStudio from './SetStudio'
+import { libraryDB as db, type LibraryEntry as Entry } from '../../services/setStudio'
 import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { styleLibrary } from '../../services/cardStyles'
 import { pickFiles } from '../../services/desktop/pickFiles'
 import { migrateDesignPayload, useCardStore, type DesignSnapshot } from '../../store/useCardStore'
 import { saveDesign } from '../../utils/fileUtils'
 
-type Entry = { name: string; title: string; info: string; preview: string; saved: number }
-function db<T>(mode: IDBTransactionMode, action: (s: IDBObjectStore) => IDBRequest<T>) {
-  return styleLibrary(mode, action, 'pipmint-card-library')
-}
 
 // Keep thumbnails separate so browsing never loads full-size card artwork.
 async function saveCopy(snapshot: DesignSnapshot, preview: string, title?: string) {
@@ -63,6 +60,7 @@ async function importCards() {
 const button = 'sidebar-btn-secondary rounded-lg px-3 py-2 text-xs disabled:opacity-50'
 export default function CardLibrary({onLoad}: {onLoad?: () => void}) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const [sets, showSets] = useState(false)
   const [entries, setEntries] = useState<Entry[]>([])
   const [query, search] = useState('')
   const [status, report] = useState('')
@@ -113,14 +111,17 @@ export default function CardLibrary({onLoad}: {onLoad?: () => void}) {
   const visible = entries.filter(e => (e.title + ' ' + e.info).toLowerCase().includes(query.trim().toLowerCase()))
   return <>
     <button type="button" className={button + ' w-full my-1'} onClick={() => {
+      showSets(false)
       dialog.current?.showModal()
       void run(async () => '')
     }}>Card library</button>
     {createPortal(<dialog ref={dialog} aria-label="Card library" className="m-auto w-[min(94vw,960px)] max-h-[86vh] rounded-2xl bg-[var(--surface-inset)] p-5 text-[var(--text-primary)] shadow-xl backdrop:bg-black/50">
       <header className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold">Card library · {entries.length}</h2>
+        <h2 className="text-lg font-semibold">{sets ? "Set Studio" : "Card library · " + entries.length}</h2>
+        <button type="button" className={button} disabled={busy} onClick={()=>showSets(!sets)}>{sets ? "Back to library" : "Set Studio"}</button>
         <button type="button" className={button} onClick={() => dialog.current?.close()}>Close library</button>
       </header>
+      {sets ? <SetStudio entries={entries} onOpen={()=>{dialog.current?.close();onLoad?.()}}/> : <>
       <p className="my-2 text-xs">Copies stay on this device. Export JSON for backup. Imported cards show embedded artwork when available.</p>
       <fieldset disabled={busy} className="flex flex-wrap gap-2">
         <input type="search" aria-label="Search library" placeholder="Search name, set, rarity, type or frame" value={query}
@@ -140,6 +141,7 @@ export default function CardLibrary({onLoad}: {onLoad?: () => void}) {
             <button key={op} type="button" disabled={busy} className={button} onClick={() => void run(() => handle(entry,op))}>{op}</button>)}</div>
         </article>)}
       </div>
+      </>}
     </dialog>, document.body)}
   </>
 }

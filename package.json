@@ -1,7 +1,7 @@
 {
   "name": "pipmint",
   "private": true,
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "PipMint · Custom Card Creator (WIP for local testing)",
   "author": "UltraMagnus",
   "desktopName": "pipmint.desktop",
